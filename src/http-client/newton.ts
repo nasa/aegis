@@ -3,6 +3,15 @@ import { clientFetchWithTimeout } from "utils/fetch-with-timeout";
 /** A Newton route answers in well under a second; longer means Newton isn't answering. */
 const NEWTON_REQUEST_TIMEOUT_MS = 20_000;
 
+/** Poll intervals while a job is unfinished: 2, 4, 8, then every 10 s. */
+export const NEWTON_POLL_BACKOFF_MS = [2_000, 4_000, 8_000, 10_000] as const;
+
+export const newtonPollDelayMs = (attempt: number): number =>
+  NEWTON_POLL_BACKOFF_MS[Math.min(Math.max(0, attempt), NEWTON_POLL_BACKOFF_MS.length - 1)];
+
+export const isNewtonTraverseFinished = (result: Pick<NewtonTraverseResult, "status">): boolean =>
+  result.status === "succeeded" || result.status === "failed" || result.status === "cancelled";
+
 type LoadTestOptions = { serverURL?: string; cookies?: string };
 
 async function errorMessage(response: globalThis.Response): Promise<string> {

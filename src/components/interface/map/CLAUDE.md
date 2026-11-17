@@ -274,11 +274,13 @@ Key behaviors:
 > **The edit-drag detach hazard (recurring).** While a line feature is under OL `Modify`, any
 > `feature.changed()` fires OL's internal `handleFeatureChange_`, which **clears `dragSegments_`
 > and detaches the drag**. Because `reconcileFeatures` calls `feature.changed()` on any
-> geometry/prop change, `TraverseLines`, `WalkbackLines`, and `MeasurementLines` all set the
-> feature's **geometry to `null` and withhold per-tick props** (segment bearings/distances) while
-> their feature is being edited. The stale withheld props linger (merge-not-replace, §4), so the
+> geometry/prop change, `TraverseLines`, `WalkbackLines`, `MeasurementLines`, and
+> `PathPlannerLines` all set the feature's **geometry to `null` and withhold per-tick props**
+> (segment bearings/distances, blocked points) while their feature is being edited. Props are
+> compared by reference, so pass primitives (not freshly built arrays) for anything that stays
+> on the feature during an edit. The stale withheld props linger (merge-not-replace, §4), so the
 > style functions **deliberately ignore** the stale arrays during editing and recompute live. If
-> you touch any of these three behaviors or the reconciler, preserve this dance.
+> you touch any of these behaviors or the reconciler, preserve this dance.
 
 Every interactive behavior computes `editActive = !!mapDirective` and disables its own
 click/hover/drag while any directive is active, so reference features stay visible but
