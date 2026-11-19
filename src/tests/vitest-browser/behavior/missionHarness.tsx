@@ -95,6 +95,14 @@ export const test = base.extend<BrowserMissionFixtures>({
           );
         case "/api/v1/mission/schema":
           return success(missionSchema);
+        case "/api/v1/newton/coverage":
+          return success({
+            supported: false,
+            reason: "disabled",
+            planet: null,
+            probedBy: null,
+            maps: [],
+          } satisfies NewtonCoverage);
         case "/api/v1/terrain-profile":
         case "/api/v1/terrain-profile/batch": {
           const body = JSON.parse(String(init?.body));

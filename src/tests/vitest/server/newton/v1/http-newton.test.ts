@@ -5,6 +5,7 @@ import {
   newtonHealth,
   newtonOptionsFromEnv,
   newtonPostTraverse,
+  newtonProbePoint,
   NEWTON_DEFAULT_TIMEOUT_MS,
   parseNewtonError,
 } from "server/newton/v1/http-newton";
@@ -255,7 +256,27 @@ describe("newtonGetTraverse", () => {
   });
 });
 
-describe("health", () => {
+describe("probe and health", () => {
+  it("probes a point", async () => {
+    const fetchFn = mockFetch("probeInside", "probeOutside");
+    const inside = await newtonProbePoint(
+      { planet: "moon", lon: 33.5021945, lat: -84.223397 },
+      options(fetchFn)
+    );
+    expect(fetchFn.mock.calls[0][0]).toBe(
+      `${BASE_URL}/traverses/maps/probe?planet=moon&lon=33.5021945&lat=-84.223397`
+    );
+    expect(inside.kind === "ok" && inside.data.maps.map((m) => m.name).sort()).toEqual([
+      "ms3_elevation",
+      "ms3_slope",
+    ]);
+    const outside = await newtonProbePoint(
+      { planet: "moon", lon: -17.5, lat: -3.6 },
+      options(fetchFn)
+    );
+    expect(outside.kind === "ok" && outside.data.maps).toEqual([]);
+  });
+
   it("returns health with the terrain cache", async () => {
     const fetchFn = mockFetch("health");
     const result = await newtonHealth(options(fetchFn));

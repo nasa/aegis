@@ -108,3 +108,19 @@ export function getNewtonTraverses(
     traverseIds.length
   );
 }
+
+/** Whether Newton has a slope map over the mission's area. */
+export async function getNewtonCoverage(
+  missionId: number
+): Promise<WrappedResponse<NewtonCoverage>> {
+  const response = await clientFetchWithTimeout(
+    `/api/v1/newton/coverage?missionId=${missionId}`,
+    undefined,
+    NEWTON_REQUEST_TIMEOUT_MS
+  );
+  try {
+    return (await response.json()) as WrappedResponse<NewtonCoverage>;
+  } catch {
+    return { status: "error", message: `${response.status} ${response.statusText}` };
+  }
+}

@@ -13,6 +13,7 @@ import {
   newtonHealth,
   newtonOptionsFromEnv,
   newtonPostTraverse,
+  newtonProbePoint,
 } from "server/newton/v1/http-newton";
 import { buildTraverseProblem } from "server/newton/v1/convert";
 import { toNewtonTraverseResult } from "server/newton/traverses";
@@ -31,6 +32,14 @@ describe.skipIf(!live)("Newton live smoke test", () => {
   it("reports health", async () => {
     const result = await newtonHealth(options);
     expect(result).toMatchObject({ kind: "ok", data: { status: "ok" } });
+  });
+
+  it("probes a point inside ms3", async () => {
+    const result = await newtonProbePoint(
+      { planet: "moon", lon: START.lng ?? 0, lat: START.lat ?? 0 },
+      options
+    );
+    expect(result.kind === "ok" && result.data.maps.some((m) => m.type === "slope")).toBe(true);
   });
 
   it("returns a cached traverse without starting a job", async () => {

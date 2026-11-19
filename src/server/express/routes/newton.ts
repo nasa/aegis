@@ -4,6 +4,7 @@ import express from "express";
 import { asError } from "@emss/utils";
 
 import { buildTraverseProblem } from "server/newton/v1/convert";
+import { getNewtonCoverage } from "server/newton/coverage";
 import { newtonHealth } from "server/newton/v1/http-newton";
 import {
   NEWTON_BATCH_CONCURRENCY,
@@ -29,6 +30,7 @@ const TRAVERSE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 const ROUTES: Record<NewtonApiRoute, { routeName: string; httpMethod: "GET" | "POST" }> = {
   postTraverses: { routeName: "newton/traverses", httpMethod: "POST" },
   getTraverses: { routeName: "newton/traverses", httpMethod: "GET" },
+  getCoverage: { routeName: "newton/coverage", httpMethod: "GET" },
   health: { routeName: "newton/health", httpMethod: "GET" },
 };
 
@@ -123,6 +125,12 @@ function logRouteError(
         ...fields,
       });
       return;
+    case "getCoverage":
+      serverLogger.apiRoute({
+        logId: "api-route:newton/coverage:GET:failedToGetNewtonCoverage",
+        ...fields,
+      });
+      return;
     case "health":
       serverLogger.apiRoute({
         logId: "api-route:newton/health:GET:failedNewtonHealthCheck",
@@ -150,8 +158,8 @@ function answerError(
 }
 
 /**
- * Validates the mission id and the caller's `view` permission on it, and that Newton is
- * configured. Answers and returns null when the request can't go ahead.
+ * Validates the mission id and the caller's `view` permission on it. Answers and returns
+ * null when the request can't go ahead.
  */
 function viewableMissionId(
   req: Request,
@@ -176,6 +184,12 @@ function viewableMissionId(
       case "getTraverses":
         serverLogger.apiRoute({
           logId: "api-route:newton/traverses:GET:rejectedInvalidMissionId",
+          ...fields,
+        });
+        break;
+      case "getCoverage":
+        serverLogger.apiRoute({
+          logId: "api-route:newton/coverage:GET:rejectedInvalidMissionId",
           ...fields,
         });
     }
@@ -207,56 +221,100 @@ function viewableMissionId(
           logId: "api-route:newton/traverses:GET:unauthorizedRequestMissingViewPermission",
           ...fields,
         });
+        break;
+      case "getCoverage":
+        serverLogger.apiRoute({
+          logId: "api-route:newton/coverage:GET:unauthorizedRequestMissingViewPermission",
+          ...fields,
+        });
     }
     res.status(401).json({ status: "failure", message: "Unauthorized" });
-    return null;
-  }
-  if (!isNewtonEnabled()) {
-    const fields = {
-      ...routeLogFields(req, route, missionId),
-      logLevel: "notice",
-      responseStatus: 503,
-      message: "Newton is not configured",
-    } as const;
-    switch (route) {
-      case "postTraverses":
-        serverLogger.apiRoute({
-          logId: "api-route:newton/traverses:POST:rejectedNewtonNotConfigured",
-          ...fields,
-        });
-        break;
-      case "getTraverses":
-        serverLogger.apiRoute({
-          logId: "api-route:newton/traverses:GET:rejectedNewtonNotConfigured",
-          ...fields,
-        });
-    }
-    res.status(503).json({ status: "error", message: "Newton is not configured" });
     return null;
   }
   return missionId;
 }
 
-/** `viewableMissionId`, then loads the mission to read its planet, for building requests. */
+/** `viewableMissionId`, then loads the mission. */
+async function viewableMission(
+  req: Request,
+  res: Response,
+  route: NewtonMissionDocApiRoute
+): Promise<{ missionId: number; mission: Mission } | null> {
+  const missionId = viewableMissionId(req, res, route);
+  if (!missionId) return null;
+  const handle = await getAutomergeMissionHandle(missionId);
+  if (!handle) {
+    const fields = {
+      ...routeLogFields(req, route, missionId),
+      logLevel: "notice",
+      responseStatus: 404,
+      message: `Mission ${missionId} not found`,
+    } as const;
+    switch (route) {
+      case "postTraverses":
+        serverLogger.apiRoute({
+          logId: "api-route:newton/traverses:POST:missionDocumentNotFound",
+          ...fields,
+        });
+        break;
+      case "getCoverage":
+        serverLogger.apiRoute({
+          logId: "api-route:newton/coverage:GET:missionDocumentNotFound",
+          ...fields,
+        });
+    }
+    res.status(404).json({ status: "failure", message: `Mission ${missionId} not found` });
+    return null;
+  }
+  return { missionId, mission: handle.doc() };
+}
+
+/** Answers `503` and returns false when Newton isn't configured. */
+function newtonEnabled(
+  req: Request,
+  res: Response,
+  route: "postTraverses" | "getTraverses"
+): boolean {
+  if (isNewtonEnabled()) return true;
+  const fields = {
+    ...routeLogFields(req, route),
+    logLevel: "notice",
+    responseStatus: 503,
+    message: "Newton is not configured",
+  } as const;
+  switch (route) {
+    case "postTraverses":
+      serverLogger.apiRoute({
+        logId: "api-route:newton/traverses:POST:rejectedNewtonNotConfigured",
+        ...fields,
+      });
+      break;
+    case "getTraverses":
+      serverLogger.apiRoute({
+        logId: "api-route:newton/traverses:GET:rejectedNewtonNotConfigured",
+        ...fields,
+      });
+  }
+  res.status(503).json({ status: "error", message: "Newton is not configured" });
+  return false;
+}
+
+/** `viewableMissionId` for Newton job polls, which don't need the mission doc. */
+function traverseMissionId(req: Request, res: Response, route: "getTraverses"): number | null {
+  if (!newtonEnabled(req, res, route)) return null;
+  return viewableMissionId(req, res, route);
+}
+
+/** `viewableMission`, then checks Newton supports the mission's planet, for building requests. */
 async function missionPlanet(
   req: Request,
   res: Response
 ): Promise<{ missionId: number; planet: Newton.Planet } | null> {
-  const missionId = viewableMissionId(req, res, "postTraverses");
-  if (!missionId) return null;
-  const handle = await getAutomergeMissionHandle(missionId);
-  if (!handle) {
-    serverLogger.apiRoute({
-      logId: "api-route:newton/traverses:POST:missionDocumentNotFound",
-      ...routeLogFields(req, "postTraverses", missionId),
-      logLevel: "notice",
-      responseStatus: 404,
-      message: `Mission ${missionId} not found`,
-    });
-    res.status(404).json({ status: "failure", message: `Mission ${missionId} not found` });
-    return null;
-  }
-  const planet = newtonPlanet(handle.doc()?.planet);
+  if (!newtonEnabled(req, res, "postTraverses")) return null;
+  const found = await viewableMission(req, res, "postTraverses");
+  if (!found) return null;
+  const { missionId, mission } = found;
+  const planet = newtonPlanet(mission?.planet);
   if (!planet) {
     const message = "Newton doesn't support this mission's planet";
     serverLogger.apiRoute({
@@ -333,7 +391,7 @@ router.get("/traverses", async (req: Request, res: Response): Promise<void> => {
   const route = "getTraverses";
   let missionId: number;
   try {
-    missionId = viewableMissionId(req, res, route);
+    missionId = traverseMissionId(req, res, route);
     if (!missionId) return;
     const ids = traverseIdsFromQuery(req);
     const raw = req.query.raw === "1";
@@ -341,6 +399,48 @@ router.get("/traverses", async (req: Request, res: Response): Promise<void> => {
       getNewtonTraverseResult(id, raw)
     );
     res.status(200).json({ status: "success", message: "Newton traverses", data });
+  } catch (error) {
+    answerError(req, res, route, error, missionId);
+  }
+});
+
+/**
+ * Whether Newton has a slope map over the mission's area. "No" answers are `200` with
+ * `supported: false`; a Newton outage is `503`.
+ */
+router.get("/coverage", async (req: Request, res: Response): Promise<void> => {
+  const route = "getCoverage";
+  let missionId: number;
+  try {
+    const found = await viewableMission(req, res, route);
+    if (!found) return;
+    missionId = found.missionId;
+    const planet = newtonPlanet(found.mission?.planet);
+    const unsupported = (reason: NewtonCoverageReason): NewtonCoverage => ({
+      supported: false,
+      reason,
+      planet,
+      probedBy: null,
+      maps: [],
+    });
+    const answer = (data: NewtonCoverage) => {
+      res.status(200).json({ status: "success", message: "Newton coverage", data });
+    };
+    if (!isNewtonEnabled()) {
+      answer(unsupported("disabled"));
+      return;
+    }
+    if (!planet) {
+      answer(unsupported("unsupported_planet"));
+      return;
+    }
+    const result = await getNewtonCoverage(missionId, found.mission, planet);
+    if (result.kind === "unavailable") {
+      res.status(503).json({ status: "error", message: "Newton is unavailable" });
+      logRouteError(req, route, 503, new Error(result.message), missionId);
+      return;
+    }
+    answer(result.coverage);
   } catch (error) {
     answerError(req, res, route, error, missionId);
   }
