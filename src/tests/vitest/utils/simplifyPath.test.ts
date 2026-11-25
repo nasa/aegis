@@ -40,6 +40,39 @@ describe("simplifyPath", () => {
   });
 });
 
+describe("simplifyPath near the south pole", () => {
+  const DEG = Math.PI / 180;
+  /** Inverse south polar stereographic, `x`/`y` in metres from the pole. */
+  const fromPolar = (x: number, y: number): AEGISPoint => ({
+    lat: -90 + (2 * Math.atan(Math.hypot(x, y) / (2 * MOON))) / DEG,
+    lng: Math.atan2(x, y) / DEG,
+  });
+  /** `n + 1` evenly spaced points on the straight line from `[x0, y0]` to `[x1, y1]`. */
+  const polarLine = (x0: number, y0: number, x1: number, y1: number, n: number) =>
+    Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]);
+
+  it("reduces a straight line passing near the pole to its ends", () => {
+    const path = polarLine(-2000, 300, 2000, 300, 4000).map(([x, y]) => fromPolar(x, y));
+    expect(simplifyPath(path, 0.5, MOON)).toEqual([path[0], path[4000]]);
+  });
+
+  it("keeps a detour on a path heading away from the pole", () => {
+    const path = polarLine(0, 200, 0, 4200, 4000).map(([x, y], i) =>
+      fromPolar(i === 2000 ? 4 : x, y)
+    );
+    expect(simplifyPath(path, 0.5, MOON)).toContainEqual(path[2000]);
+  });
+
+  it("measures the tolerance in metres at any latitude", () => {
+    const line = polarLine(0, 1000, 1000, 1000, 1000);
+    const withBump = (offset: number) =>
+      line.map(([x, y], i) => fromPolar(x, i === 500 ? y + offset : y));
+    expect(simplifyPath(withBump(0.4), 0.5, MOON)).toHaveLength(2);
+    const bumped = withBump(0.6);
+    expect(simplifyPath(bumped, 0.5, MOON)).toContainEqual(bumped[500]);
+  });
+});
+
 describe("simplifyPathToEndpoints", () => {
   it("snaps the ends to the given points", () => {
     const start = at(0.01, 0.01);

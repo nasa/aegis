@@ -1,8 +1,29 @@
 import { getDistanceBetweenTwoCoordinates } from "utils/mapping/geoMath";
 
+const DEG = Math.PI / 180;
+
+const toUnitVector = ({ lat, lng }: AEGISPoint): Vec3 => {
+  const cosLat = Math.cos(lat * DEG);
+  return [cosLat * Math.cos(lng * DEG), cosLat * Math.sin(lng * DEG), Math.sin(lat * DEG)];
+};
+
+const dot = (u: Vec3, v: Vec3): number => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+
+const cross = (u: Vec3, v: Vec3): Vec3 => [
+  u[1] * v[2] - u[2] * v[1],
+  u[2] * v[0] - u[0] * v[2],
+  u[0] * v[1] - u[1] * v[0],
+];
+
+const norm = (v: Vec3): number => Math.hypot(v[0], v[1], v[2]);
+
+/** Angle between unit vectors, accurate for tiny angles. */
+const angleBetween = (u: Vec3, v: Vec3): number => Math.atan2(norm(cross(u, v)), dot(u, v));
+
 /**
- * Douglas–Peucker in a local tangent plane (metres). The first and last vertices are
- * always kept.
+ * Douglas–Peucker on the sphere: a vertex's distance is its cross-track distance (metres) to
+ * the great circle through the span's ends, so it is exact at any latitude, including the
+ * poles. The first and last vertices are always kept.
  */
 export function simplifyPath(
   path: readonly AEGISPoint[],
@@ -10,12 +31,8 @@ export function simplifyPath(
   radius: number
 ): AEGISPoint[] {
   if (path.length <= 2) return path.map((p) => ({ lat: p.lat, lng: p.lng }));
-  const rad = Math.PI / 180;
-  const cosLat = Math.cos(path[0].lat * rad);
-  const xy = path.map((p) => [
-    (p.lng - path[0].lng) * rad * radius * cosLat,
-    (p.lat - path[0].lat) * rad * radius,
-  ]);
+  const points = path.map(toUnitVector);
+  const toleranceRad = toleranceM / radius;
 
   const keep = new Uint8Array(path.length);
   keep[0] = 1;
@@ -23,23 +40,22 @@ export function simplifyPath(
   const stack: [number, number][] = [[0, path.length - 1]];
   while (stack.length) {
     const [a, b] = stack.pop();
-    const [ax, ay] = xy[a];
-    const dx = xy[b][0] - ax;
-    const dy = xy[b][1] - ay;
-    const len = Math.hypot(dx, dy);
+    const pole = cross(points[a], points[b]);
+    const poleLength = norm(pole);
+    // Coincident ends (a loop): measure the distance from the start instead.
+    const isLoop = poleLength < 1e-15;
     let maxDist = -1;
     let maxIndex = -1;
     for (let i = a + 1; i < b; i++) {
-      const d =
-        len === 0
-          ? Math.hypot(xy[i][0] - ax, xy[i][1] - ay)
-          : Math.abs((xy[i][0] - ax) * dy - (xy[i][1] - ay) * dx) / len;
+      const d = isLoop
+        ? angleBetween(points[i], points[a])
+        : Math.abs(Math.asin(Math.min(1, Math.max(-1, dot(points[i], pole) / poleLength))));
       if (d > maxDist) {
         maxDist = d;
         maxIndex = i;
       }
     }
-    if (maxDist > toleranceM) {
+    if (maxDist > toleranceRad) {
       keep[maxIndex] = 1;
       stack.push([a, maxIndex], [maxIndex, b]);
     }
