@@ -124,14 +124,10 @@ function answerError(
 }
 
 /**
- * Validates the mission and the caller's `view` permission on it, then reads the mission's
- * planet. Answers and returns null when the request can't go ahead.
+ * Validates the mission id and the caller's `view` permission on it, and that Newton is
+ * configured. Answers and returns null when the request can't go ahead.
  */
-async function missionPlanet(
-  req: Request,
-  res: Response,
-  routeName: string
-): Promise<{ missionId: number; planet: Newton.Planet } | null> {
+function viewableMissionId(req: Request, res: Response, routeName: string): number | null {
   const httpMethod = req.method as HttpMethod;
   const missionId = missionIdFromRequest(req);
   if (!missionId) {
@@ -171,12 +167,23 @@ async function missionPlanet(
     res.status(503).json({ status: "error", message: "Newton is not configured" });
     return null;
   }
+  return missionId;
+}
+
+/** `viewableMissionId`, then loads the mission to read its planet, for building requests. */
+async function missionPlanet(
+  req: Request,
+  res: Response,
+  routeName: string
+): Promise<{ missionId: number; planet: Newton.Planet } | null> {
+  const missionId = viewableMissionId(req, res, routeName);
+  if (!missionId) return null;
   const handle = await getAutomergeMissionHandle(missionId);
   if (!handle) {
     serverLogger.apiRoute({
       logId: "api-route:newton:missionDocumentNotFound",
       logLevel: "notice",
-      httpMethod,
+      httpMethod: req.method as HttpMethod,
       responseStatus: 404,
       routeName,
       appUsername: req.session?.appUser?.username,
@@ -258,9 +265,8 @@ router.get("/traverses", async (req: Request, res: Response): Promise<void> => {
   const routeName = "newton/traverses";
   let missionId: number;
   try {
-    const mission = await missionPlanet(req, res, routeName);
-    if (!mission) return;
-    missionId = mission.missionId;
+    missionId = viewableMissionId(req, res, routeName);
+    if (!missionId) return;
     const ids = traverseIdsFromQuery(req);
     const raw = req.query.raw === "1";
     const data = await mapWithConcurrency(ids, NEWTON_BATCH_CONCURRENCY, (id) =>
@@ -280,9 +286,8 @@ router.delete("/traverses/:traverseId", async (req: Request, res: Response): Pro
   const routeName = "newton/traverses/:traverseId";
   let missionId: number;
   try {
-    const mission = await missionPlanet(req, res, routeName);
-    if (!mission) return;
-    missionId = mission.missionId;
+    missionId = viewableMissionId(req, res, routeName);
+    if (!missionId) return;
     const { traverseId } = req.params;
     if (typeof traverseId !== "string" || !TRAVERSE_ID.test(traverseId)) {
       throw new RequestError("invalid traverse id", 400);

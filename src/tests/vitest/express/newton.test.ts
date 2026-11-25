@@ -242,6 +242,7 @@ describe("GET /traverses", () => {
       { traverseId: ID, raw: false },
       { traverseId: ID2, raw: false },
     ]);
+    expect(mocks.getAutomergeMissionHandle).not.toHaveBeenCalled();
 
     await supertest(app).get(getUrl(ID, "&raw=1"));
     expect(mocks.getNewtonTraverseResult).toHaveBeenLastCalledWith(ID, true);
@@ -279,6 +280,7 @@ describe("DELETE /traverses/:traverseId", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual(cancelled);
     expect(mocks.cancelNewtonTraverse).toHaveBeenCalledWith(ID);
+    expect(mocks.getAutomergeMissionHandle).not.toHaveBeenCalled();
   });
 
   it("answers Newton's failure status", async () => {
