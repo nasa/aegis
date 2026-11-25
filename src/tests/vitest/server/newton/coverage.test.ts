@@ -53,7 +53,7 @@ afterEach(() => {
 const mission = (overrides: Partial<Mission> = {}): Mission =>
   ({
     id: 50,
-    planetRadius: 1_737_400,
+    planet: "moon",
     landerLocation: { lat: -84.223397, lng: 33.5021945 },
     demFilePath: "Data/dem.tif",
     ...overrides,

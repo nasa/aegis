@@ -43,7 +43,7 @@ vi.mock("utils/useDocSelector", async (importOriginal) => {
   return {
     ...actual,
     useMissionDocSelector: (selector: (m: Partial<Mission>) => unknown) =>
-      selector({ planetRadius: 1737400, usingLGRSCoordinates: false }),
+      selector({ planet: "moon" }),
   };
 });
 

@@ -26,7 +26,7 @@ import {
 import { isRetryableStatus } from "utils/fetch-with-timeout";
 import { getAccurateNow } from "utils/formatting";
 import { clientLogger } from "utils/logging/clientLogger";
-import { newtonInputSignature, planetFromRadius } from "utils/newtonInputs";
+import { newtonInputSignature, newtonPlanet } from "utils/newtonInputs";
 import {
   pathLengthMeters,
   pathPlanErrorFromResponse,
@@ -155,9 +155,9 @@ const findPlan = (state: RootState, uuid: string) =>
 /** The signature for a plan's current inputs, or null when Newton can't plan it. */
 function planSignature(
   plan: PathPlan,
-  mission: Pick<Mission, "planetRadius"> | undefined
+  mission: Pick<Mission, "planet"> | undefined
 ): { signature: string; waypoints: AEGISPoint[] } | null {
-  const planet = planetFromRadius(mission?.planetRadius);
+  const planet = newtonPlanet(mission?.planet);
   if (!planet) return null;
   const waypoints = plan.points;
   return { signature: newtonInputSignature(planet, waypoints, plan.params), waypoints };
@@ -225,7 +225,7 @@ export const thunkRunPathPlanRequest = appCreateAsyncThunk<{ uuid: string }>(
           );
           return;
         }
-        if (!(pathLengthMeters(plan.points, mission.planetRadius) >= NEWTON_TOOL_MIN_DISTANCE_M)) {
+        if (!(pathLengthMeters(plan.points, mission.planet) >= NEWTON_TOOL_MIN_DISTANCE_M)) {
           dropJob(runtime);
           dispatch(pathPlanIdle(uuid));
           continue;
@@ -308,12 +308,12 @@ export const thunkRunPathPlanRequest = appCreateAsyncThunk<{ uuid: string }>(
 
 /** The inputs Newton coverage depends on; a change means checking again. */
 export const newtonCoverageKey = (
-  mission: Pick<Mission, "id" | "demFilePath" | "planetRadius" | "landerLocation">
+  mission: Pick<Mission, "id" | "demFilePath" | "planet" | "landerLocation">
 ): string =>
   JSON.stringify([
     mission.id,
     mission.demFilePath ?? "",
-    mission.planetRadius ?? null,
+    mission.planet ?? null,
     mission.landerLocation?.lat ?? null,
     mission.landerLocation?.lng ?? null,
   ]);

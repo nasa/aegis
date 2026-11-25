@@ -113,9 +113,9 @@ describe("point names and lengths", () => {
   });
 
   test("sums the legs through every point", () => {
-    const direct = pathLengthMeters([start, goal], 1737400);
-    expect(pathLengthMeters([start, mid, goal], 1737400)).toBeGreaterThan(direct);
-    expect(pathLengthMeters([start], 1737400)).toBe(0);
+    const direct = pathLengthMeters([start, goal], "moon");
+    expect(pathLengthMeters([start, mid, goal], "moon")).toBeGreaterThan(direct);
+    expect(pathLengthMeters([start], "moon")).toBe(0);
   });
 });
 
@@ -134,12 +134,12 @@ describe("isPathPlanResultCurrent", () => {
   };
 
   test("matches the result's signature to the plan's inputs", () => {
-    expect(isPathPlanResultCurrent(plan(signature), 1737400)).toBe(true);
-    expect(isPathPlanResultCurrent(plan(signature, { slopeLimit: 10 }), 1737400)).toBe(false);
-    expect(isPathPlanResultCurrent(plan(null), 1737400)).toBe(false);
-    expect(isPathPlanResultCurrent(plan(signature), 3389500)).toBe(false);
+    expect(isPathPlanResultCurrent(plan(signature), "moon")).toBe(true);
+    expect(isPathPlanResultCurrent(plan(signature, { slopeLimit: 10 }), "moon")).toBe(false);
+    expect(isPathPlanResultCurrent(plan(null), "moon")).toBe(false);
+    expect(isPathPlanResultCurrent(plan(signature), "mars")).toBe(false);
     expect(
-      isPathPlanResultCurrent({ ...plan(signature), points: [start, mid, goal] }, 1737400)
+      isPathPlanResultCurrent({ ...plan(signature), points: [start, mid, goal] }, "moon")
     ).toBe(false);
   });
 });

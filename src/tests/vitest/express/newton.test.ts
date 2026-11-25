@@ -405,7 +405,7 @@ describe("GET /coverage", () => {
     const response = await supertest(app).get(COVERAGE);
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual(covered);
-    expect(mocks.getNewtonCoverage).toHaveBeenCalledWith(7, { planetRadius }, "moon");
+    expect(mocks.getNewtonCoverage).toHaveBeenCalledWith(7, { planet }, "moon");
   });
 
   it("is unsupported, with a 200, when Newton isn't configured", async () => {
@@ -417,7 +417,7 @@ describe("GET /coverage", () => {
   });
 
   it("is unsupported, with a 200, for a planet Newton doesn't know", async () => {
-    planetRadius = 3_389_500;
+    planet = "mars";
     const response = await supertest(app).get(COVERAGE);
     expect(response.status).toBe(200);
     expect(response.body.data).toMatchObject({

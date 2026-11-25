@@ -19,13 +19,13 @@ import {
   thunkUpdatePathPlanPoints,
 } from "store/thunk/thunkPathPlanner";
 import { formatLgrsFromLatLon, LGRS_DISPLAY_PRECISION_METERS } from "utils/lgrs/display";
+import { resolveMissionGridSystem } from "utils/lgrs/system";
 import { newtonInputSignature } from "utils/newtonInputs";
 import { createReactHarness, type ReactHarness } from "./map/helpers/reactBrowserHarness";
 
 const mission = {
   id: 7,
-  planetRadius: 1737400,
-  gridRenderMode: "dynamic-lgrs",
+  planet: "moon",
   landerLocation: { lat: -89.5, lng: 10 },
 } as Partial<Mission>;
 
@@ -144,7 +144,12 @@ describe("PathPlanner panel", () => {
 
   it("lists the start and goal in lat/lng and LGRS", async () => {
     await store.dispatch(thunkUpdatePathPlanPoints({ uuid: plan().uuid, path: [START, GOAL] }));
-    const lgrs = formatLgrsFromLatLon(GOAL, LGRS_DISPLAY_PRECISION_METERS, "full");
+    const lgrs = formatLgrsFromLatLon(
+      resolveMissionGridSystem({ planet: "moon", earthGridLabelScheme: undefined }),
+      GOAL,
+      LGRS_DISPLAY_PRECISION_METERS,
+      "full"
+    );
     expect(lgrs).toBeTruthy();
     await vi.waitFor(() => {
       expect(textOf("path-plan-point-goal")).toBe(`Goal-89.510000, 10.200000LGRS ${lgrs}`);

@@ -1,14 +1,15 @@
 /** Newton Path Planner helpers: result matching and user-facing failure messages. */
 import { getDistanceBetweenTwoCoordinates } from "utils/mapping/geoMath";
-import { newtonInputSignature, planetFromRadius } from "utils/newtonInputs";
+import { newtonInputSignature, newtonPlanet } from "utils/newtonInputs";
+import { getPlanetRadius } from "utils/planets";
 
 /** Is `result` (by default the plan's latest) for the plan's current points and params? */
 export function isPathPlanResultCurrent(
   plan: Pick<PathPlan, "points" | "params" | "request">,
-  planetRadius: number | null | undefined,
+  missionPlanet: Planet | null | undefined,
   result: PathPlanResult | null = plan.request.result
 ): boolean {
-  const planet = planetFromRadius(planetRadius);
+  const planet = newtonPlanet(missionPlanet);
   if (!planet || !result) return false;
   return result.inputSignature === newtonInputSignature(planet, plan.points, plan.params);
 }
@@ -16,8 +17,9 @@ export function isPathPlanResultCurrent(
 /** Great-circle length of the line through `points`. */
 export function pathLengthMeters(
   points: readonly AEGISPoint[],
-  planetRadius: number | null | undefined
+  planet: Planet | null | undefined
 ): number {
+  const planetRadius = getPlanetRadius({ planet });
   let meters = 0;
   for (let i = 0; i < points.length - 1; i++) {
     meters += getDistanceBetweenTwoCoordinates(points[i], points[i + 1], planetRadius) ?? 0;

@@ -17,7 +17,7 @@ import { createReactHarness, type ReactHarness } from "./map/helpers/reactBrowse
 
 const mission = {
   id: 50,
-  planetRadius: 1737400,
+  planet: "moon",
   demFilePath: "Data/dem.tif",
   landerLocation: { lat: -84.2, lng: 33.5 },
 } as Partial<Mission>;

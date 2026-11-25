@@ -18,7 +18,13 @@ import {
   thunkUpdatePathPlanParams,
 } from "store/thunk/thunkPathPlanner";
 import { formatLatLng } from "utils/coordinateEntry";
-import { formatLgrsFromLatLon, LGRS_DISPLAY_PRECISION_METERS } from "utils/lgrs/display";
+import {
+  formatLgrsFromLatLon,
+  GRID_LABEL_SCHEME_NAMES,
+  LGRS_DISPLAY_PRECISION_METERS,
+} from "utils/lgrs/display";
+import { useMissionCoordinateSystem } from "components/interface/map/hooks/useMissionGridSystem";
+import { useResolvedMissionGrid } from "components/interface/map/hooks/useResolvedMissionGrid";
 import { isPathPlanResultCurrent, pathLengthMeters, pathPlanPointName } from "utils/pathPlanner";
 
 /** Is the plan waiting on AEGIS or Newton (shows a spinner)? */
@@ -104,24 +110,29 @@ const SlopeLimitField: FunctionComponent<{ plan: PathPlan; enabled: boolean }> =
   );
 };
 
-/** Lat/lng, and LGRS when the point has an LGRS coordinate. */
+/** Lat/lng, and the grid coordinate when the mission has a grid system. */
 const PathPlanPoint: FunctionComponent<{
   label: string;
   point: AEGISPoint;
-  dynamicLgrs: boolean;
-}> = ({ label, point, dynamicLgrs }) => {
+  gridSystem: LgrsGridSystem | null;
+  gridStyle: LgrsDisplayStyle;
+}> = ({ label, point, gridSystem, gridStyle }) => {
   const testId = `path-plan-point-${label.toLowerCase().replace(/\s+/g, "-")}`;
-  const lgrs = formatLgrsFromLatLon(
-    point,
-    LGRS_DISPLAY_PRECISION_METERS,
-    dynamicLgrs ? "full" : "condensed"
-  );
+  const gridName =
+    gridSystem?.id === "earth-wgs84" ? GRID_LABEL_SCHEME_NAMES[gridSystem.scheme] : "LGRS";
+  const grid = gridSystem
+    ? formatLgrsFromLatLon(gridSystem, point, LGRS_DISPLAY_PRECISION_METERS, gridStyle)
+    : null;
   return (
     <div className={styles.summaryRow} data-testid={testId}>
       <span className={styles.summaryTitle}>{label}</span>
       <span className={styles.pointValues}>
         <span>{formatLatLng(point)}</span>
-        <span>LGRS {lgrs ?? "—"}</span>
+        {gridSystem && (
+          <span>
+            {gridName} {grid ?? "—"}
+          </span>
+        )}
       </span>
     </div>
   );
@@ -140,19 +151,18 @@ const SummaryRow: FunctionComponent<{
 
 /** The plan's points on the left; the shown path's details on the right. */
 const PathPlanSummary: FunctionComponent<{ plan: PathPlan }> = ({ plan }) => {
-  const planetRadius = useMissionDocSelector((mission) => mission.planetRadius, refEqual);
-  const dynamicLgrs = useMissionDocSelector(
-    (mission) => mission.gridRenderMode === "dynamic-lgrs",
-    refEqual
-  );
-  const straightMeters = pathLengthMeters(plan.points, planetRadius);
+  const planet = useMissionDocSelector((mission) => mission.planet, refEqual);
+  const gridSystem = useMissionCoordinateSystem();
+  const gridStyle: LgrsDisplayStyle =
+    useResolvedMissionGrid().kind === "dynamic-lgrs" ? "full" : "condensed";
+  const straightMeters = pathLengthMeters(plan.points, planet);
   // The path on the map: the newest one found, which may be for older points.
   const shown = plan.request.pathResult;
-  const current = !!shown && isPathPlanResultCurrent(plan, planetRadius, shown);
+  const current = !!shown && isPathPlanResultCurrent(plan, planet, shown);
   const pathMeters = shown?.segmentDistances
     ? shown.segmentDistances.reduce((sum, meters) => sum + meters, 0)
     : null;
-  const pathStraightMeters = shown ? pathLengthMeters(shown.waypoints, planetRadius) : null;
+  const pathStraightMeters = shown ? pathLengthMeters(shown.waypoints, planet) : null;
   const older = shown && !current ? " (older path)" : "";
 
   return (
@@ -163,7 +173,8 @@ const PathPlanSummary: FunctionComponent<{ plan: PathPlan }> = ({ plan }) => {
             key={index}
             label={pathPlanPointName(index, plan.points.length)}
             point={point}
-            dynamicLgrs={dynamicLgrs}
+            gridSystem={gridSystem}
+            gridStyle={gridStyle}
           />
         ))}
       </div>

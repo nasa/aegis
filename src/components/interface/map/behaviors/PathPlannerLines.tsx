@@ -23,11 +23,13 @@ import { useAppDispatch } from "utils/useAppDispatch";
 import { useMissionDocSelector } from "utils/useDocSelector";
 import { thunkPolylineOnClick } from "store/thunk/thunkMap";
 import { isPathPlanResultCurrent } from "utils/pathPlanner";
+import { getPlanetRadius } from "utils/planets";
 import { getDistanceBetweenTwoCoordinates, getSegmentBearing } from "utils/mapping/geoMath";
 
 import { useMapContext } from "../MapProvider";
 import { useFeatureSourcesContext } from "../FeatureSourcesProvider";
 import { useCoordConverters } from "../hooks/useCoordConverters";
+import { useMissionCoordinateSystem } from "../hooks/useMissionGridSystem";
 import { reconcileFeatures, type FeatureDescriptor } from "../utils/featureReconciler";
 import { pathPlanNewtonStyle, pathPlanPinStyles } from "../utils/styles/pathPlanner";
 import { buildMeasurementStyleFunction } from "../utils/styles/polylines";
@@ -44,8 +46,9 @@ export function PathPlannerLines(): null {
   const plans = useAppSelector((s) => s.pathPlanner.plans, deepEqual);
   const selectedPlanUuid = useAppSelector((s) => s.pathPlanner.selectedPlanUuid, refEqual);
   const mapDirective = useAppSelector((s) => s.map.mapDirective, refEqual);
-  const planetRadius = useMissionDocSelector((m) => m.planetRadius, refEqual);
-  const usingLGRSCoordinates = useMissionDocSelector((m) => m.usingLGRSCoordinates, refEqual);
+  const planet = useMissionDocSelector((m) => m.planet, refEqual);
+  const planetRadius = getPlanetRadius({ planet });
+  const gridSystem = useMissionCoordinateSystem();
   const editActive = !!mapDirective;
 
   // Newton paths live on their own source so the straight line's source holds only
@@ -122,11 +125,11 @@ export function PathPlannerLines(): null {
         planUuid: plan.uuid,
         current:
           plan.request.status === "ready" &&
-          isPathPlanResultCurrent(plan, planetRadius, plan.request.pathResult),
+          isPathPlanResultCurrent(plan, planet, plan.request.pathResult),
       },
     });
     reconcileFeatures(newtonSource, withPaths, mapper);
-  }, [plansToShow, newtonSource, toMapCoord, planetRadius]);
+  }, [plansToShow, newtonSource, toMapCoord, planet]);
 
   // Segment labels are always computed from the live coords, so a drag never needs new props.
   const getSegmentDistanceMeters = useCallback(
@@ -136,8 +139,8 @@ export function PathPlannerLines(): null {
   );
   const getSegmentBearingDegrees = useCallback(
     (a: Coordinate, b: Coordinate): number =>
-      getSegmentBearing(toAegisPoint(a), toAegisPoint(b), usingLGRSCoordinates),
-    [toAegisPoint, usingLGRSCoordinates]
+      getSegmentBearing(toAegisPoint(a), toAegisPoint(b), gridSystem),
+    [toAegisPoint, gridSystem]
   );
 
   useEffect(() => {

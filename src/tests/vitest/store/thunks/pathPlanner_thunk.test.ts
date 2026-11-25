@@ -610,7 +610,7 @@ describe("Newton coverage", () => {
   const key = newtonCoverageKey({
     id: 50,
     demFilePath: "Data/dem.tif",
-    planetRadius: 1_737_400,
+    planet: "moon",
     landerLocation: START,
   });
 
@@ -633,7 +633,7 @@ describe("Newton coverage", () => {
     const otherDem = newtonCoverageKey({
       id: 50,
       demFilePath: "Data/other.tif",
-      planetRadius: 1_737_400,
+      planet: "moon",
       landerLocation: START,
     });
     await store.dispatch(thunkCheckNewtonCoverage({ missionId: 50, key: otherDem }));
