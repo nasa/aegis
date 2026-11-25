@@ -313,6 +313,21 @@ describe("GET /api/v1/external/dust", () => {
       expect(res.body.status).toBe("success");
       expect(res.body.data.traversesGeoJson).toEqual({});
     });
+
+    test("Returns error if no mission found", async () => {
+      const missingMissionId = 2147483647;
+
+      const res = await supertest(app)
+        .get("/api/v1/external/dust")
+        .set("emss-token", process.env.EMSS_TOKEN)
+        .query({ missionId: missingMissionId });
+
+      expect(res.statusCode).toBe(500);
+      expect(res.body.status).toBe("error");
+      expect(res.body.message).toBe(
+        `Error getting dust data Error: Mission ${missingMissionId} not found`
+      );
+    });
   });
 });
 
