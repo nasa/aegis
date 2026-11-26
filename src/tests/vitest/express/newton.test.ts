@@ -63,6 +63,14 @@ const deleteUrl = (id: string) => `/api/v1/newton/traverses/${id}?missionId=7`;
 
 let planet: Planet;
 
+/** The `apiRoute` calls' log ids, method and route name. */
+const loggedRoutes = () =>
+  mocks.apiRoute.mock.calls.map(([entry]) => ({
+    logId: entry.logId,
+    httpMethod: entry.httpMethod,
+    routeName: entry.routeName,
+  }));
+
 beforeEach(() => {
   vi.clearAllMocks();
   appUser = { username: "newton-test", permissionList: [] };
@@ -297,6 +305,107 @@ describe("DELETE /traverses/:traverseId", () => {
     mocks.hasPerms.mockReturnValue(false);
     expect((await supertest(app).delete(deleteUrl(ID))).status).toBe(401);
     expect(mocks.cancelNewtonTraverse).not.toHaveBeenCalled();
+  });
+});
+
+describe("log ids", () => {
+  const unavailable = () => {
+    throw new Error("boom");
+  };
+
+  it.each([
+    [
+      "POST",
+      "newton/traverses",
+      () =>
+        supertest(app)
+          .post(POST)
+          .send({ traverses: [{ waypoints }] }),
+      "api-route:newton/traverses:POST:failedToSubmitNewtonTraverses",
+      () => mocks.submitNewtonTraverse.mockImplementation(unavailable),
+    ],
+    [
+      "GET",
+      "newton/traverses",
+      () => supertest(app).get(getUrl(ID)),
+      "api-route:newton/traverses:GET:failedToGetNewtonTraverses",
+      () => mocks.getNewtonTraverseResult.mockImplementation(unavailable),
+    ],
+    [
+      "DELETE",
+      "newton/traverses/:traverseId",
+      () => supertest(app).delete(deleteUrl(ID)),
+      "api-route:newton/traverses/:traverseId:DELETE:failedToCancelNewtonTraverse",
+      () => mocks.cancelNewtonTraverse.mockImplementation(unavailable),
+    ],
+    [
+      "GET",
+      "newton/health",
+      () => supertest(app).get("/api/v1/newton/health"),
+      "api-route:newton/health:GET:failedNewtonHealthCheck",
+      () => {
+        appUser = { username: "root", isSuperAdmin: true, permissionList: [] };
+        mocks.newtonHealth.mockImplementation(unavailable);
+      },
+    ],
+  ])(
+    "%s %s logs a failure with its own id",
+    async (httpMethod, routeName, request, logId, fail) => {
+      fail();
+      await request();
+      expect(loggedRoutes()).toEqual([{ logId, httpMethod, routeName }]);
+    }
+  );
+
+  it.each([
+    [
+      "POST",
+      (missionId: string) =>
+        supertest(app)
+          .post(`/api/v1/newton/traverses?missionId=${missionId}`)
+          .send({ traverses: [{ waypoints }] }),
+      "api-route:newton/traverses:POST",
+      "newton/traverses",
+    ],
+    [
+      "GET",
+      (missionId: string) =>
+        supertest(app).get(`/api/v1/newton/traverses?missionId=${missionId}&ids=${ID}`),
+      "api-route:newton/traverses:GET",
+      "newton/traverses",
+    ],
+    [
+      "DELETE",
+      (missionId: string) =>
+        supertest(app).delete(`/api/v1/newton/traverses/${ID}?missionId=${missionId}`),
+      "api-route:newton/traverses/:traverseId:DELETE",
+      "newton/traverses/:traverseId",
+    ],
+  ])(
+    "%s logs rejected requests with its own ids",
+    async (httpMethod, request, prefix, routeName) => {
+      await request("x");
+      mocks.hasPerms.mockReturnValue(false);
+      await request("7");
+      expect(loggedRoutes()).toEqual([
+        { logId: `${prefix}:rejectedInvalidMissionId`, httpMethod, routeName },
+        { logId: `${prefix}:unauthorizedRequestMissingViewPermission`, httpMethod, routeName },
+      ]);
+    }
+  );
+
+  it("logs a missing mission doc on POST", async () => {
+    mocks.getAutomergeMissionHandle.mockResolvedValue(null);
+    await supertest(app)
+      .post(POST)
+      .send({ traverses: [{ waypoints }] });
+    expect(loggedRoutes()).toEqual([
+      {
+        logId: "api-route:newton/traverses:POST:missionDocumentNotFound",
+        httpMethod: "POST",
+        routeName: "newton/traverses",
+      },
+    ]);
   });
 });
 

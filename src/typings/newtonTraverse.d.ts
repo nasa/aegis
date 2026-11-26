@@ -91,6 +91,12 @@ type NewtonTraverseSubmitResponse = NewtonEntryResponse<NewtonTraverseSubmission
 
 type NewtonTraverseResultResponse = NewtonEntryResponse<NewtonTraverseResult>;
 
+/** AEGIS's Newton endpoints, for picking each one's log ids. */
+type NewtonApiRoute = "postTraverses" | "getTraverses" | "deleteTraverse" | "health";
+
+/** The Newton endpoints scoped to a mission by `?missionId=`. */
+type NewtonMissionApiRoute = Exclude<NewtonApiRoute, "health">;
+
 type NewtonHealthReport = {
   enabled: boolean;
   /** Newton's `/health`, or null when it couldn't be reached. */

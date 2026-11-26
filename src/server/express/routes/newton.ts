@@ -27,7 +27,20 @@ export const NEWTON_MAX_BATCH = 100;
 /** Newton's ids are uuids; anything else is refused before it reaches Newton. */
 const TRAVERSE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type HttpMethod = "GET" | "POST" | "DELETE";
+const ROUTES: Record<NewtonApiRoute, { routeName: string; httpMethod: "GET" | "POST" | "DELETE" }> =
+  {
+    postTraverses: { routeName: "newton/traverses", httpMethod: "POST" },
+    getTraverses: { routeName: "newton/traverses", httpMethod: "GET" },
+    deleteTraverse: { routeName: "newton/traverses/:traverseId", httpMethod: "DELETE" },
+    health: { routeName: "newton/health", httpMethod: "GET" },
+  };
+
+/** The `apiRoute` fields every Newton route log shares. */
+const routeLogFields = (req: Request, route: NewtonApiRoute, missionId?: number) => ({
+  ...ROUTES[route],
+  appUsername: req.session?.appUser?.username,
+  missionId,
+});
 
 class RequestError extends Error {
   constructor(
@@ -87,22 +100,44 @@ function traverseIdsFromQuery(req: Request): string[] {
 
 function logRouteError(
   req: Request,
-  routeName: string,
+  route: NewtonApiRoute,
   responseStatus: number,
   error: unknown,
   missionId?: number
 ): void {
-  serverLogger.apiRoute({
-    logId: "api-route:newton:failedNewtonTraverseRequest",
+  const fields = {
+    ...routeLogFields(req, route, missionId),
     logLevel: responseStatus >= 500 ? "error" : "notice",
-    httpMethod: req.method as HttpMethod,
     responseStatus,
-    routeName,
-    appUsername: req.session?.appUser?.username,
-    missionId,
     message: asError(error).message,
     error: responseStatus >= 500 ? asError(error) : undefined,
-  });
+  } as const;
+  // One logId per route, since logIds must be string literals
+  switch (route) {
+    case "postTraverses":
+      serverLogger.apiRoute({
+        logId: "api-route:newton/traverses:POST:failedToSubmitNewtonTraverses",
+        ...fields,
+      });
+      return;
+    case "getTraverses":
+      serverLogger.apiRoute({
+        logId: "api-route:newton/traverses:GET:failedToGetNewtonTraverses",
+        ...fields,
+      });
+      return;
+    case "deleteTraverse":
+      serverLogger.apiRoute({
+        logId: "api-route:newton/traverses/:traverseId:DELETE:failedToCancelNewtonTraverse",
+        ...fields,
+      });
+      return;
+    case "health":
+      serverLogger.apiRoute({
+        logId: "api-route:newton/health:GET:failedNewtonHealthCheck",
+        ...fields,
+      });
+  }
 }
 
 const errorStatus = (error: unknown): number =>
@@ -114,32 +149,51 @@ const errorMessage = (error: unknown): string =>
 function answerError(
   req: Request,
   res: Response,
-  routeName: string,
+  route: NewtonApiRoute,
   error: unknown,
   missionId?: number
 ) {
   const httpStatus = errorStatus(error);
   res.status(httpStatus).json({ status: "error", message: errorMessage(error) });
-  logRouteError(req, routeName, httpStatus, error, missionId);
+  logRouteError(req, route, httpStatus, error, missionId);
 }
 
 /**
  * Validates the mission id and the caller's `view` permission on it, and that Newton is
  * configured. Answers and returns null when the request can't go ahead.
  */
-function viewableMissionId(req: Request, res: Response, routeName: string): number | null {
-  const httpMethod = req.method as HttpMethod;
+function viewableMissionId(
+  req: Request,
+  res: Response,
+  route: NewtonMissionApiRoute
+): number | null {
   const missionId = missionIdFromRequest(req);
   if (!missionId) {
-    serverLogger.apiRoute({
-      logId: "api-route:newton:rejectedInvalidMissionId",
+    const fields = {
+      ...routeLogFields(req, route),
       logLevel: "notice",
-      httpMethod,
       responseStatus: 400,
-      routeName,
-      appUsername: req.session?.appUser?.username,
       message: "Invalid mission ID",
-    });
+    } as const;
+    switch (route) {
+      case "postTraverses":
+        serverLogger.apiRoute({
+          logId: "api-route:newton/traverses:POST:rejectedInvalidMissionId",
+          ...fields,
+        });
+        break;
+      case "getTraverses":
+        serverLogger.apiRoute({
+          logId: "api-route:newton/traverses:GET:rejectedInvalidMissionId",
+          ...fields,
+        });
+        break;
+      case "deleteTraverse":
+        serverLogger.apiRoute({
+          logId: "api-route:newton/traverses/:traverseId:DELETE:rejectedInvalidMissionId",
+          ...fields,
+        });
+    }
     res.status(400).json({ status: "error", message: "Invalid mission ID" });
     return null;
   }
@@ -150,16 +204,32 @@ function viewableMissionId(req: Request, res: Response, routeName: string): numb
     emssToken: emssToken(req),
   });
   if (!permitted) {
-    serverLogger.apiRoute({
-      logId: "api-route:newton:unauthorizedRequestMissingViewPermission",
+    const fields = {
+      ...routeLogFields(req, route, missionId),
       logLevel: "warning",
-      httpMethod,
       responseStatus: 401,
-      routeName,
-      appUsername: req.session?.appUser?.username,
-      missionId,
       message: "Unauthorized",
-    });
+    } as const;
+    switch (route) {
+      case "postTraverses":
+        serverLogger.apiRoute({
+          logId: "api-route:newton/traverses:POST:unauthorizedRequestMissingViewPermission",
+          ...fields,
+        });
+        break;
+      case "getTraverses":
+        serverLogger.apiRoute({
+          logId: "api-route:newton/traverses:GET:unauthorizedRequestMissingViewPermission",
+          ...fields,
+        });
+        break;
+      case "deleteTraverse":
+        serverLogger.apiRoute({
+          logId:
+            "api-route:newton/traverses/:traverseId:DELETE:unauthorizedRequestMissingViewPermission",
+          ...fields,
+        });
+    }
     res.status(401).json({ status: "failure", message: "Unauthorized" });
     return null;
   }
@@ -173,21 +243,17 @@ function viewableMissionId(req: Request, res: Response, routeName: string): numb
 /** `viewableMissionId`, then loads the mission to read its planet, for building requests. */
 async function missionPlanet(
   req: Request,
-  res: Response,
-  routeName: string
+  res: Response
 ): Promise<{ missionId: number; planet: Newton.Planet } | null> {
-  const missionId = viewableMissionId(req, res, routeName);
+  const missionId = viewableMissionId(req, res, "postTraverses");
   if (!missionId) return null;
   const handle = await getAutomergeMissionHandle(missionId);
   if (!handle) {
     serverLogger.apiRoute({
-      logId: "api-route:newton:missionDocumentNotFound",
+      logId: "api-route:newton/traverses:POST:missionDocumentNotFound",
+      ...routeLogFields(req, "postTraverses", missionId),
       logLevel: "notice",
-      httpMethod: req.method as HttpMethod,
       responseStatus: 404,
-      routeName,
-      appUsername: req.session?.appUser?.username,
-      missionId,
       message: `Mission ${missionId} not found`,
     });
     res.status(404).json({ status: "failure", message: `Mission ${missionId} not found` });
@@ -221,10 +287,10 @@ const countBy = <T>(items: T[], key: (item: T) => string): string =>
 
 /** Submits each request to Newton, which queues, caches and de-duplicates them. */
 router.post("/traverses", async (req: Request, res: Response): Promise<void> => {
-  const routeName = "newton/traverses";
+  const route = "postTraverses";
   let missionId: number;
   try {
-    const mission = await missionPlanet(req, res, routeName);
+    const mission = await missionPlanet(req, res);
     if (!mission) return;
     missionId = mission.missionId;
     const { traverses } = (req.body ?? {}) as NewtonTraverseBatchPostData;
@@ -243,8 +309,7 @@ router.post("/traverses", async (req: Request, res: Response): Promise<void> => 
         try {
           return await submitNewtonTraverse(toProblem(mission.planet, body));
         } catch (error) {
-          if (!(error instanceof RequestError))
-            logRouteError(req, routeName, 500, error, missionId);
+          if (!(error instanceof RequestError)) logRouteError(req, route, 500, error, missionId);
           return entryError(error);
         }
       }
@@ -256,16 +321,16 @@ router.post("/traverses", async (req: Request, res: Response): Promise<void> => 
     });
     res.status(200).json({ status: "success", message: "Newton traverses", data });
   } catch (error) {
-    answerError(req, res, routeName, error, missionId);
+    answerError(req, res, route, error, missionId);
   }
 });
 
 /** Newton's jobs by id, `?ids=a,b`. `raw=1` adds Newton's unsimplified paths. */
 router.get("/traverses", async (req: Request, res: Response): Promise<void> => {
-  const routeName = "newton/traverses";
+  const route = "getTraverses";
   let missionId: number;
   try {
-    missionId = viewableMissionId(req, res, routeName);
+    missionId = viewableMissionId(req, res, route);
     if (!missionId) return;
     const ids = traverseIdsFromQuery(req);
     const raw = req.query.raw === "1";
@@ -274,7 +339,7 @@ router.get("/traverses", async (req: Request, res: Response): Promise<void> => {
     );
     res.status(200).json({ status: "success", message: "Newton traverses", data });
   } catch (error) {
-    answerError(req, res, routeName, error, missionId);
+    answerError(req, res, route, error, missionId);
   }
 });
 
@@ -283,10 +348,10 @@ router.get("/traverses", async (req: Request, res: Response): Promise<void> => {
  * "new"`): `cached` and `deduplicated` ids are shared with other callers.
  */
 router.delete("/traverses/:traverseId", async (req: Request, res: Response): Promise<void> => {
-  const routeName = "newton/traverses/:traverseId";
+  const route = "deleteTraverse";
   let missionId: number;
   try {
-    missionId = viewableMissionId(req, res, routeName);
+    missionId = viewableMissionId(req, res, route);
     if (!missionId) return;
     const { traverseId } = req.params;
     if (typeof traverseId !== "string" || !TRAVERSE_ID.test(traverseId)) {
@@ -295,7 +360,7 @@ router.delete("/traverses/:traverseId", async (req: Request, res: Response): Pro
     const result = await cancelNewtonTraverse(traverseId);
     res.status(result.status === "success" ? 200 : (result.httpStatus ?? 503)).json(result);
   } catch (error) {
-    answerError(req, res, routeName, error, missionId);
+    answerError(req, res, route, error, missionId);
   }
 });
 
@@ -322,7 +387,7 @@ router.get("/health", async (req: Request, res: Response): Promise<void> => {
     res.status(200).json({ status: "success", message: "Newton health", data: report });
   } catch (error) {
     res.status(500).json({ status: "error", message: "Newton health check failed" });
-    logRouteError(req, "newton/health", 500, error);
+    logRouteError(req, "health", 500, error);
   }
 });
 
