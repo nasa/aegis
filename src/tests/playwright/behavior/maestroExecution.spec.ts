@@ -181,7 +181,6 @@ test("Maestro start applies policy before freeze and preserves execution identit
     doc.rexes[ids.rexA].posEntries = [];
   });
   const before = await mission.read();
-  const originalOwnerId = before.rexes[ids.rexA].ownerId;
   const socket = await connectMission(request, baseURL!, mission, ids);
   const startedAt = new Date(Date.now() - 5000).toISOString();
   const eventId = `maestro-execution-${randomUUID()}`;
@@ -219,7 +218,6 @@ test("Maestro start applies policy before freeze and preserves execution identit
     expect(firstRex).toMatchObject({
       uuid: ids.rexA,
       evaUuid: ids.rexEvaA,
-      ownerId: originalOwnerId,
       isRunning: true,
       petRunning: true,
       petValueAtStartStop: "+00:00:00",
@@ -269,7 +267,6 @@ test("Maestro start applies policy before freeze and preserves execution identit
       executeEditMode: "limited",
       maestroEventId: eventId,
       maestroEventUrl: eventUrl,
-      ownerId: originalOwnerId,
       executeEditState: expectedActionBaseline(ids),
     });
     await expect(
@@ -308,7 +305,6 @@ test("Maestro start applies policy before freeze and preserves execution identit
     expect(afterRestart).toMatchObject({
       uuid: ids.rexA,
       evaUuid: ids.rexEvaA,
-      ownerId: originalOwnerId,
       isRunning: true,
       petRunning: true,
       maestroControlled: true,

@@ -23,7 +23,6 @@ export function seedEva(overrides: Partial<Eva>): Eva {
   return {
     uuid: "",
     refUuid: "",
-    ownerId: 0,
     name: "",
     status: "Candidate",
     sequence: [],
@@ -45,7 +44,6 @@ export function seedStation(overrides: Partial<Station>): Station {
   return {
     uuid: "",
     refUuid: "",
-    ownerId: 0,
     poiUuids: [],
     actionOrderUuids: [],
     name: "",
@@ -88,7 +86,6 @@ export function seedTraverse(overrides: Partial<Traverse>): Traverse {
 export function seedPoi(overrides: Partial<POI>): POI {
   return {
     uuid: "",
-    ownerId: 0,
     name: "",
     description: "",
     actionOrderUuids: [],
@@ -156,7 +153,6 @@ export function seedPreset(overrides: Partial<Preset>): Preset {
   return {
     uuid: "",
     name: "",
-    ownerId: null,
     description: "",
     missionDefault: false,
     layerOrder: [],
@@ -195,7 +191,6 @@ export function seedPreset(overrides: Partial<Preset>): Preset {
 export function seedRex(overrides: Partial<Rex>): Rex {
   return {
     uuid: "",
-    ownerId: 0,
     name: "",
     petStartStopTimestamp: null,
     petValueAtStartStop: "+00:00:00",
