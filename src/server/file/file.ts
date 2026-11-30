@@ -3,6 +3,7 @@ import StreamZip from "node-stream-zip";
 import * as fs from "fs";
 import { readdir, mkdir, rm, rename, stat, cp, mkdtemp } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 const destRoot = process.env.STATIC_DIR;
 
@@ -133,7 +134,8 @@ export async function moveFile(
   subfolder?: string,
   destinationName: string = path.basename(filename)
 ): Promise<void> {
-  const destination = resolveStaticPath(subfolder ? path.join(destDir, subfolder) : destDir);
+  const destinationDirectory = subfolder ? path.join(destDir, subfolder) : destDir;
+  const destination = resolveStaticPath(destinationDirectory);
 
   if (!fs.existsSync(destination)) {
     await mkdir(destination, { recursive: true });
@@ -141,15 +143,28 @@ export async function moveFile(
 
   const srcPath = resolveStaticPath(filename);
   assertSafeFileName(destinationName);
-  const destPath = resolveStaticPath(
-    path.join(subfolder ? path.join(destDir, subfolder) : destDir, destinationName)
-  );
+  const destinationFile = path.join(destinationDirectory, destinationName);
+  const destPath = resolveStaticPath(destinationFile);
 
   serverLogger.info({
     logId: "file:moveFile:movingFileToDestination",
     logValue: `Moving: ${srcPath} to ${destPath}`,
   });
-  await rename(srcPath, destPath);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await rename(srcPath, destPath);
+      return;
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      const fileIsBusy = code === "EBUSY" || (process.platform === "win32" && code === "EPERM");
+      if (!fileIsBusy || attempt === 5) throw error;
+
+      // A reader can briefly block replacement on Windows. Retry the atomic rename.
+      await delay(25 * 2 ** attempt);
+      resolveStaticPath(filename);
+      resolveStaticPath(destinationFile);
+    }
+  }
 }
 
 /**
