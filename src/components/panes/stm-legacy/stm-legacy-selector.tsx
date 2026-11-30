@@ -1,7 +1,7 @@
 import type { Node } from "react-checkbox-tree";
 import CheckboxTree from "react-checkbox-tree";
 import type { FunctionComponent } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { deepEqual } from "utils/useAppSelector";
 import stmStyles from "./stm-legacy-selector.module.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -17,6 +17,8 @@ import {
   selectStmLevel3s,
   EMPTY_DOC_LIST,
 } from "store/selectors";
+
+const EMPTY_STM_TREE_NODES: Node[] = [];
 
 const STMSelector: FunctionComponent<{
   editMode: boolean;
@@ -39,9 +41,6 @@ const STMSelector: FunctionComponent<{
     useMissionDocSelector((mission) => selectStmLevel2s(mission), deepEqual) ?? EMPTY_DOC_LIST;
   const allSTMLevel3: STMLevel3[] =
     useMissionDocSelector((mission) => selectStmLevel3s(mission), deepEqual) ?? EMPTY_DOC_LIST;
-
-  const [expanded, setExpanded] = useState<string[]>([]); //array of values at the parent levels that are expanded
-  const [stmTreeNodes, setStmTreeNodes] = useState<Node[]>([]);
 
   const stmUuids = [];
   if (stmPriorities) {
@@ -71,7 +70,7 @@ const STMSelector: FunctionComponent<{
   );
 
   //build the stm tree
-  useEffect(() => {
+  const builtStmTree = useMemo<{ nodes: Node[]; expandedList: string[] } | null>(() => {
     if (allSTMLevel3?.length > 0 && allSTMLevel2 && allSTMLevel3) {
       // build the expanded list to include all nodes so expanded by default
       const newExpandedList: string[] = [];
@@ -151,17 +150,31 @@ const STMSelector: FunctionComponent<{
         stmTree.push(level1Node);
       }
       newExpandedList.push("root"); //expand the root node
-      setStmTreeNodes([
-        {
-          value: "root",
-          label: <span className={stmStyles.stmHeading}>All STM Items</span>,
-          children: partialMission?.stmLevel1Enabled ? stmTree : stmTree[0].children, // hide level 1 if not enabled
-          className: `${stmStyles.stmText}`,
-        } as Node,
-      ]);
-      setExpanded(newExpandedList);
+      return {
+        nodes: [
+          {
+            value: "root",
+            label: <span className={stmStyles.stmHeading}>All STM Items</span>,
+            children: partialMission?.stmLevel1Enabled ? stmTree : stmTree[0].children, // hide level 1 if not enabled
+            className: `${stmStyles.stmText}`,
+          } as Node,
+        ],
+        expandedList: newExpandedList,
+      };
     }
+    return null;
   }, [allSTMLevel3, allSTMLevel2, allSTMLevel1, stmPriorities, changeSTMPriority, partialMission]);
+  const stmTreeNodes = builtStmTree?.nodes ?? EMPTY_STM_TREE_NODES;
+
+  const [expanded, setExpanded] = useState<string[]>(() => builtStmTree?.expandedList ?? []); //array of values at the parent levels that are expanded
+
+  //expand every node each time the tree is rebuilt
+  const builtExpandedList = builtStmTree?.expandedList ?? null;
+  const [syncedExpandedList, setSyncedExpandedList] = useState(builtExpandedList);
+  if (!deepEqual(syncedExpandedList, builtExpandedList)) {
+    setSyncedExpandedList(builtExpandedList);
+    if (builtExpandedList) setExpanded(builtExpandedList);
+  }
 
   return (
     <>

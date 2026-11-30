@@ -1,5 +1,5 @@
 import type { CSSProperties, FunctionComponent } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { PickerPopover } from "components/interface/form/PickerPopover";
 import { faBan, faCrosshairs, faFloppyDisk, faXmark } from "@fortawesome/free-solid-svg-icons";
 
@@ -121,24 +121,37 @@ export const AssetEditor: FunctionComponent<AssetEditorProps> = ({
   const setText = (field: keyof AssetEditorFieldText, text: string) =>
     setFieldText((previous) => ({ ...previous, [field]: text }));
 
+  // Shown under the field: the full-parse error from the last blur, Enter, or Save, else the live one.
+  const [coordinateSubmitError, setCoordinateSubmitError] = useState<string | null>(null);
+
   // Show values set outside the fields, such as a map placement or the current PET.
-  useEffect(() => {
-    setFieldText((previous) => ({ ...previous, coordinates: formattedLocation }));
-  }, [formattedLocation]);
-  useEffect(() => {
-    setFieldText((previous) =>
-      Number(previous.radius) === values.uncertaintyMeters
-        ? previous
-        : { ...previous, radius: String(values.uncertaintyMeters) }
-    );
-  }, [values.uncertaintyMeters]);
-  useEffect(() => {
-    setFieldText((previous) =>
-      parsePetSeconds(previous.pet) === values.petSeconds
-        ? previous
-        : { ...previous, pet: formattedPet }
-    );
-  }, [values.petSeconds, formattedPet]);
+  const [syncedValues, setSyncedValues] = useState({
+    formattedLocation,
+    uncertaintyMeters: values.uncertaintyMeters,
+    petSeconds: values.petSeconds,
+  });
+  const locationChanged = syncedValues.formattedLocation !== formattedLocation;
+  const radiusChanged = syncedValues.uncertaintyMeters !== values.uncertaintyMeters;
+  const petChanged = syncedValues.petSeconds !== values.petSeconds;
+  if (locationChanged || radiusChanged || petChanged) {
+    setSyncedValues({
+      formattedLocation,
+      uncertaintyMeters: values.uncertaintyMeters,
+      petSeconds: values.petSeconds,
+    });
+    setFieldText((previous) => {
+      let next = previous;
+      if (locationChanged) next = { ...next, coordinates: formattedLocation };
+      if (radiusChanged && Number(next.radius) !== values.uncertaintyMeters) {
+        next = { ...next, radius: String(values.uncertaintyMeters) };
+      }
+      if (petChanged && parsePetSeconds(next.pet) !== values.petSeconds) {
+        next = { ...next, pet: formattedPet };
+      }
+      return next;
+    });
+    if (locationChanged) setCoordinateSubmitError(null);
+  }
 
   // Partial coordinates are allowed while typing; the full parse runs on blur, Enter, and Save.
   const coordinateValidators = [
@@ -150,11 +163,8 @@ export const AssetEditor: FunctionComponent<AssetEditorProps> = ({
     coordinateText && coordinateText !== formattedLocation.trim()
       ? parseCoordinateEntry(coordinateText, coordinateContext).error
       : null;
-  // Shown under the field: the full-parse error from the last blur, Enter, or Save, else the live one.
-  const [coordinateSubmitError, setCoordinateSubmitError] = useState<string | null>(null);
   const coordinateError =
     coordinateSubmitError ?? getFieldTextError(coordinateValidators, fieldText.coordinates);
-  useEffect(() => setCoordinateSubmitError(null), [formattedLocation]);
 
   const petError = getFieldTextError(PET_VALIDATORS, fieldText.pet);
   // Coordinate errors are shown under their field, not in the Save tooltip.

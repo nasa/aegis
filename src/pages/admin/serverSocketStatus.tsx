@@ -189,6 +189,14 @@ const visitorPageLabels: Record<AppPages, string> = {
   other: "Other",
 };
 
+function getAllGroupsExpanded(visitorData: VisitorData[]): Record<string, boolean> {
+  const expandedGroups: Record<string, boolean> = { [NOT_ON_MISSION_GROUP_KEY]: true };
+  for (const missionId of uniq(visitorData.map((visitor) => visitor.missionId))) {
+    if (missionId !== null) expandedGroups[missionId] = true;
+  }
+  return expandedGroups;
+}
+
 const PrintUserLists: FunctionComponent<{
   visitorData: VisitorData[];
   missionNames: Map<number, string>;
@@ -198,16 +206,15 @@ const PrintUserLists: FunctionComponent<{
   ).sort((a, b) => a - b);
   const notOnMissionVisitorData = visitorData.filter((visitor) => visitor.missionId === null);
 
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    const initialState: Record<string, boolean> = { [NOT_ON_MISSION_GROUP_KEY]: true };
-    const missionIds = uniq(visitorData.map((visitor) => visitor.missionId));
-    missionIds.forEach((missionId) => {
-      if (missionId !== null) initialState[missionId] = true;
-    });
-    setExpandedGroups(initialState);
-  }, [visitorData]);
+  // Every group is expanded again each time new visitor data arrives
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() =>
+    getAllGroupsExpanded(visitorData)
+  );
+  const [expandedGroupsSource, setExpandedGroupsSource] = useState(visitorData);
+  if (expandedGroupsSource !== visitorData) {
+    setExpandedGroupsSource(visitorData);
+    setExpandedGroups(getAllGroupsExpanded(visitorData));
+  }
 
   const toggleGroup = (groupKey: string) => {
     setExpandedGroups((prev) => ({

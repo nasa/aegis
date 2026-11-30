@@ -1,7 +1,7 @@
 import { faFlag, faPlus, faTrash, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { FunctionComponent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   applyCreateReportCampaign,
@@ -32,9 +32,8 @@ const ReportCampaignsDialog: FunctionComponent = () => {
     ? mission?.reportCampaigns?.[selectedCampaignUuid]
     : undefined;
 
-  useEffect(() => {
-    if (selectedCampaignUuid && !selectedCampaign) setSelectedCampaignUuid(null);
-  }, [selectedCampaign, selectedCampaignUuid]);
+  // Clear the selection when the selected campaign is deleted
+  if (selectedCampaignUuid && !selectedCampaign) setSelectedCampaignUuid(null);
 
   const updateCampaign = <K extends keyof ReportCampaign>(
     fieldName: K,

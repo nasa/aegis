@@ -1,7 +1,7 @@
 import paneStyles from "components/panes/global-pane-styles.module.css";
 import stationStyles from "./station.module.css";
 import type { FunctionComponent } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useAppSelector, refEqual, deepEqual } from "utils/useAppSelector";
 import {
   faCircleInfo,
@@ -100,9 +100,8 @@ const StationEditorRight: FunctionComponent = () => {
 
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
 
-  useEffect(() => {
-    if (!isInEditMode) setShowEmojiPicker(false);
-  }, [isInEditMode]);
+  // Close the emoji picker when leaving edit mode
+  if (!isInEditMode && showEmojiPicker) setShowEmojiPicker(false);
 
   // set reports tab icon color
   const reportsTabIconColor = getAlertColor(calculatedFieldsReportItems);

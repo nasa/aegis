@@ -14,7 +14,6 @@
 import {
   createContext,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type Dispatch,
@@ -69,7 +68,9 @@ export function FollowModeProvider({ children }: FollowModeProviderProps): JSX.E
     }),
     []
   );
-  const [followModeOptions, setFollowModeOptions] =
+  // Follow state the user has set. Entries for pos types that are no longer on the
+  // running REX are ignored by the derived options below.
+  const [userFollowModeOptions, setFollowModeOptions] =
     useState<MapFollowOptions>(defaultFollowOptions);
 
   const posTypes = useMissionDocSelector((m) => {
@@ -77,32 +78,21 @@ export function FollowModeProvider({ children }: FollowModeProviderProps): JSX.E
     return rex?.posTypes ?? [];
   }, deepEqual);
 
-  // Rebuild pos-type follow options when the running REX's pos types change,
-  // preserving any existing follow state the user has toggled.
-  useEffect(() => {
-    const followPosOptions: MapFollowOptions = {};
+  // Build pos-type follow options from the running REX's pos types, preserving any
+  // follow state the user has toggled. EV1 and EV2 are followed by default.
+  const followModeOptions = useMemo<MapFollowOptions>(() => {
+    const options: MapFollowOptions = {
+      stations: userFollowModeOptions.stations ?? defaultFollowOptions.stations,
+      traverses: userFollowModeOptions.traverses ?? defaultFollowOptions.traverses,
+    };
     for (const pt of posTypes) {
-      followPosOptions[pt.uuid] = {
-        follow: pt.name === "EV1" || pt.name === "EV2",
+      options[pt.uuid] = {
+        follow: userFollowModeOptions[pt.uuid]?.follow ?? (pt.name === "EV1" || pt.name === "EV2"),
         name: pt.name,
       };
     }
-    setFollowModeOptions((prev) => ({
-      stations: prev.stations ?? defaultFollowOptions.stations,
-      traverses: prev.traverses ?? defaultFollowOptions.traverses,
-      ...followPosOptions,
-      // Preserve any existing follow state for pos types that haven't changed
-      ...Object.keys(prev).reduce((preserved, key) => {
-        if (key !== "stations" && key !== "traverses" && followPosOptions[key]) {
-          preserved[key] = {
-            ...followPosOptions[key],
-            follow: prev[key]?.follow ?? followPosOptions[key].follow,
-          };
-        }
-        return preserved;
-      }, {} as MapFollowOptions),
-    }));
-  }, [posTypes, defaultFollowOptions]);
+    return options;
+  }, [posTypes, userFollowModeOptions, defaultFollowOptions]);
 
   const settings = useMemo<FollowModeSettings>(
     () => ({ followMode, followModeOptions }),

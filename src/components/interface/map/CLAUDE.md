@@ -79,8 +79,9 @@ one concern (one layer, one interaction, one overlay) and reconciles it against 
   floating widgets (Map Item Visibility and the Rex Menu's Assets tab) read and set the editor's
   toggles directly — e.g. Place on Map / Edit Pos. turns Assets + Asset Labels back on.
 - **`FollowModeProvider`** (dashboard only) — `followMode` toggle + per-item `followModeOptions`
-  keyed `"stations"`, `"traverses"`, and each running-REX pos-type uuid. Rebuilds pos-type
-  options when the running REX's `posTypes` change.
+  keyed `"stations"`, `"traverses"`, and each running-REX pos-type uuid. The options are derived
+  during render from the running REX's `posTypes` plus the follow state the user has toggled
+  (EV1/EV2 followed by default), so a `posTypes` change keeps the user's choices.
 - **`DashboardBoundsProvider`** — lifts the dashboard map's viewport `Extent` (projected CRS)
   into context so the minimap can draw the bounds box + auto-fit. Both maps must share a
   projection for the box to render correctly. Also carries the two eyeball toggles the minimap
@@ -649,8 +650,8 @@ Overlay gotchas:
    mismatches with "selected REX" used elsewhere. `useRexPetTime` takes an optional `rexUuid`;
    `MarkerLabels` passes the selected REX so POS label ages work for stopped REXes.
 9. **Effects that reset user state** on REX/source change: `map-menu` sourceUuids reset,
-   `map-menu-pos` cancelling the position edit session when the selected REX changes,
-   `FollowModeProvider` option rebuild — can clobber in-progress edits/selections.
+   `map-menu-pos` cancelling the position edit session when the selected REX changes — can
+   clobber in-progress edits/selections.
 10. **Custom vs Mercator tile grid** — Mercator must use default EPSG:3857 grid. (§7)
 
 ---

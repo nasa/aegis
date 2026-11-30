@@ -31,6 +31,12 @@ enum UploadStatus {
   Error = "error",
 }
 
+/** file extension including the leading dot, or an empty string when there is none */
+function getExtension(fileName: string): string {
+  const dotIndex = fileName.lastIndexOf(".");
+  return dotIndex > -1 ? fileName.slice(dotIndex) : "";
+}
+
 const UploadFile: FunctionComponent<UploadProps> = (props: UploadProps) => {
   const [selectedFile, setSelectedFile] = useState(null);
   const [fileExtension, setFileExtension] = useState("");
@@ -45,8 +51,7 @@ const UploadFile: FunctionComponent<UploadProps> = (props: UploadProps) => {
       const theFile = event.target.files[0];
       setSelectedFile(theFile); //put into state
 
-      const dotIndex = theFile.name.lastIndexOf(".");
-      const extension = dotIndex > -1 ? theFile.name.slice(dotIndex) : "";
+      const extension = getExtension(theFile.name);
       setFileExtension(extension);
 
       const hasCorrectExtension = (props.zipOnly && extension === ".zip") || !props.zipOnly;
@@ -60,9 +65,13 @@ const UploadFile: FunctionComponent<UploadProps> = (props: UploadProps) => {
       setStatus(UploadStatus.Pending);
       setFileExtension("");
     }
-    // clear messages
+    // clear messages. a selected .geojson file is validated by the effect below
     setProgressMsg("");
-    setGeoJSONMessage("unknown");
+    const selectedExtension =
+      event.target.files.length > 0 ? getExtension(event.target.files[0].name) : "";
+    setGeoJSONMessage(
+      !props.zipOnly && selectedExtension === ".geojson" ? "validating" : "unknown"
+    );
   };
 
   // when the selected file changes, validate GeoJSON if a .geojson file has been selected
@@ -83,7 +92,6 @@ const UploadFile: FunctionComponent<UploadProps> = (props: UploadProps) => {
     }
 
     const reader = new FileReader();
-    setGeoJSONMessage("validating");
 
     // something went horribly wrong reading the file
     reader.onerror = () => {

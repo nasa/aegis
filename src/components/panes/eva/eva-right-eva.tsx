@@ -1,7 +1,7 @@
 import paneStyles from "../global-pane-styles.module.css";
 import evaStyles from "./eva.module.css";
 import type { FunctionComponent } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useAppSelector, shallowEqual, refEqual, deepEqual } from "utils/useAppSelector";
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import {
@@ -251,8 +251,26 @@ const EvaRightEva: FunctionComponent = () => {
     return items;
   }, [selectedEva, docMaps, traverseCalculatedFieldsInSequence, stationCalculatedFieldsInSequence]);
 
-  const [reportsTabIconColor, setReportsTabIconColor] = useState<string>("var(--eva)");
-  const [reportsTabIcon, setReportsTabIcon] = useState<IconDefinition>(faTriangleExclamation);
+  const reportsTabIconColor = useMemo(
+    () => getAlertColor(calculatedFields?.reportItems, evaReportSequenceItems),
+    [calculatedFields, evaReportSequenceItems]
+  );
+
+  // Set reports tab icon
+  const reportsTabIcon = useMemo<IconDefinition>(() => {
+    if (!evaReportSequenceItems || !calculatedFields) return faTriangleExclamation;
+    let showCheckmark = true;
+    if (calculatedFields?.reportItems.length > 0) {
+      showCheckmark = false;
+    } else {
+      evaReportSequenceItems.forEach((evaReportSequenceItem) => {
+        if (evaReportSequenceItem.reportItems.length > 0) {
+          showCheckmark = false;
+        }
+      });
+    }
+    return showCheckmark ? faCheck : faTriangleExclamation;
+  }, [calculatedFields, evaReportSequenceItems]);
   const [showOverlay, setShowOverlay] = useState<{ showOverlay: boolean; message?: string }>({
     showOverlay: false,
     message: "",
@@ -309,10 +327,6 @@ const EvaRightEva: FunctionComponent = () => {
   };
   const evaAndRexPanelTypes: PanelTypes = { ...evaPanelTypes, ...rexPanelTypes };
 
-  useEffect(() => {
-    setReportsTabIconColor(getAlertColor(calculatedFields?.reportItems, evaReportSequenceItems));
-  }, [calculatedFields, evaReportSequenceItems]);
-
   const rightNavItem = useMemo(() => {
     if (
       !selectedRightNavItem ||
@@ -322,22 +336,6 @@ const EvaRightEva: FunctionComponent = () => {
     }
     return selectedRightNavItem;
   }, [selectedRightNavItem, isRexEva]);
-
-  // Set reports tab icon
-  useEffect(() => {
-    if (!evaReportSequenceItems || !calculatedFields) return;
-    let showCheckmark = true;
-    if (calculatedFields?.reportItems.length > 0) {
-      showCheckmark = false;
-    } else {
-      evaReportSequenceItems.forEach((evaReportSequenceItem) => {
-        if (evaReportSequenceItem.reportItems.length > 0) {
-          showCheckmark = false;
-        }
-      });
-    }
-    setReportsTabIcon(showCheckmark ? faCheck : faTriangleExclamation);
-  }, [calculatedFields, evaReportSequenceItems]);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ActiveComponent: FunctionComponent<any> = evaAndRexPanelTypes[rightNavItem]?.panel;

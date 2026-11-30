@@ -1,5 +1,5 @@
 import type { FunctionComponent } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import stmStyles from "./stmEdit.module.css";
 import adminStyles from "./admin.module.css";
 import adminCommon from "pages/admin/adminCommon.module.css";
@@ -29,17 +29,16 @@ const STMEdit: FunctionComponent<{
   allLevel3s: STMLevel3[];
 }> = ({ changeMission, missionId, automergeUrl, allLevel1s, allLevel2s, allLevel3s }) => {
   //track states of selected STM items in the drop downs
-  const [selectedLevel1Uuid, setSelectedLevel1Uuid] = useState(null);
-  const [selectedLevel2Uuid, setSelectedLevel2Uuid] = useState(null);
+  const [userSelectedLevel1Uuid, setSelectedLevel1Uuid] = useState<string>(null);
+  const [userSelectedLevel2Uuid, setSelectedLevel2Uuid] = useState<string>(null);
 
-  //set default level1 selected uuid
-  useEffect(() => {
-    if (!selectedLevel1Uuid && allLevel1s?.length > 0) {
-      setSelectedLevel1Uuid(allLevel1s[0].uuid);
-    } else if (!allLevel1s || allLevel1s.length === 0) {
-      setSelectedLevel1Uuid(null);
-    }
-  }, [allLevel1s, selectedLevel1Uuid]);
+  //default to the first level1, and the first level2 under the selected level1, until the user picks one
+  const selectedLevel1Uuid =
+    allLevel1s?.length > 0 ? (userSelectedLevel1Uuid ?? allLevel1s[0].uuid) : null;
+  const selectedLevel2Uuid =
+    userSelectedLevel2Uuid ??
+    allLevel2s.find((level2) => level2.level1Uuid === selectedLevel1Uuid)?.uuid ??
+    null;
 
   return (
     <>
@@ -444,22 +443,8 @@ const Level2Select: FunctionComponent<{
   selectedLevel2Uuid: string;
   setSelectedLevel2Uuid: (uuid: string) => void;
 }> = ({ allLevel2s, level1Uuid, selectedLevel2Uuid, setSelectedLevel2Uuid }) => {
-  const [filteredLevel2s, setFilteredLevel2s] = useState<STMLevel2[]>([]);
-
   //filter down level2s
-  useEffect(() => {
-    const level2s = allLevel2s.filter((level2) => {
-      return level2.level1Uuid === level1Uuid;
-    });
-    setFilteredLevel2s(level2s);
-    if (!selectedLevel2Uuid) {
-      if (level2s.length > 0) {
-        setSelectedLevel2Uuid(level2s[0].uuid);
-      } else {
-        setSelectedLevel2Uuid(null);
-      }
-    }
-  }, [allLevel2s, level1Uuid, selectedLevel2Uuid, setSelectedLevel2Uuid]);
+  const filteredLevel2s = allLevel2s.filter((level2) => level2.level1Uuid === level1Uuid);
 
   return (
     filteredLevel2s?.length > 0 &&

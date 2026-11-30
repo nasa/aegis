@@ -56,8 +56,9 @@ const FolderLoadingStatus: FunctionComponent = () => (
 const DownloadFromBox: FunctionComponent<{
   missionId: number;
   path: string;
-  setRefreshDirectoryListing: Function;
-}> = ({ missionId, path, setRefreshDirectoryListing }) => {
+  /** called after a file finishes downloading so the parent can reload its directory listing */
+  onDownloadComplete: () => void;
+}> = ({ missionId, path, onDownloadComplete }) => {
   const rootFolderBoxEntry: BoxItemEntry = {
     id: "0",
     type: "folder",
@@ -112,7 +113,7 @@ const DownloadFromBox: FunctionComponent<{
           [itemId]: response.message || "Box download failed",
         }));
       } else {
-        setRefreshDirectoryListing(true);
+        onDownloadComplete();
       }
     } catch (error) {
       setDownloadErrors((current) => ({

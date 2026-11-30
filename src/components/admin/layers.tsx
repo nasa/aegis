@@ -79,6 +79,7 @@ const Layers: FunctionComponent<{ missionId: number }> = ({ missionId }) => {
     });
     openEditModal(
       <SublayerEdit
+        key={newSublayer.uuid}
         ref={editRef}
         sublayer={newSublayer}
         allSublayers={allSublayers}
@@ -94,6 +95,7 @@ const Layers: FunctionComponent<{ missionId: number }> = ({ missionId }) => {
     const newLayer = generateBlankLayer();
     openEditModal(
       <LayerEdit
+        key={newLayer.uuid}
         ref={editRef}
         layer={newLayer}
         missionId={missionId}
@@ -334,6 +336,7 @@ const LayerList = (props: {
       const layer = layerOrSublayer as Layer;
       props.openEditModal(
         <LayerEdit
+          key={layer.uuid}
           ref={props.editRef}
           layer={layer}
           missionId={props.missionId}
@@ -345,6 +348,7 @@ const LayerList = (props: {
       const sublayer = layerOrSublayer as Sublayer;
       props.openEditModal(
         <SublayerEdit
+          key={sublayer.uuid}
           ref={props.editRef}
           sublayer={sublayer}
           allSublayers={props.sublayers}

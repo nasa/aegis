@@ -154,12 +154,14 @@ export function MapProvider({
     initialViewConfigRef.current = initialViewConfig;
   }, [initialViewConfig]);
 
-  useEffect(() => {
-    if (!projectionConfigIsUsable(projConfigRaw, initialViewConfig?.landerLocation)) return;
-    setAcceptedProjectionConfig((current) =>
-      deepEqual(current, projConfigRaw) ? current : projConfigRaw
-    );
-  }, [initialViewConfig?.landerLocation, projConfigRaw]);
+  // Accept each new usable projection config during render so the map rebuild effect
+  // below sees it in the same commit
+  if (
+    projectionConfigIsUsable(projConfigRaw, initialViewConfig?.landerLocation) &&
+    !deepEqual(acceptedProjectionConfig, projConfigRaw)
+  ) {
+    setAcceptedProjectionConfig(projConfigRaw);
+  }
 
   // The map's projection and view are fixed at construction, so rebuild it
   // when mission projection settings change instead of retaining stale state.

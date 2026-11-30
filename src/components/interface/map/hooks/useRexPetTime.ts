@@ -10,7 +10,7 @@
  * subscription and re-renders independently.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { deepEqual } from "utils/useAppSelector";
 import { useMissionDocSelector } from "utils/useDocSelector";
 import { calculatePetValue } from "utils/formatting";
@@ -27,8 +27,11 @@ interface RunningRexPetInfo {
  * A paused or stopped PET returns its frozen value; "" means no matching REX.
  */
 export function useRexPetTime(rexUuid?: string | null): string {
-  const [petTime, setPetTime] = useState("");
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Latest interval tick, tagged with the PET state it was computed from
+  const [tickedPetTime, setTickedPetTime] = useState<{
+    petInfo: RunningRexPetInfo;
+    petTime: string;
+  } | null>(null);
 
   const runningRexPetInfo = useMissionDocSelector((m): RunningRexPetInfo | null => {
     const rex = rexUuid
@@ -43,38 +46,36 @@ export function useRexPetTime(rexUuid?: string | null): string {
   }, deepEqual);
 
   useEffect(() => {
-    // Clear any existing interval
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
+    if (!runningRexPetInfo?.petRunning) return;
 
-    if (!runningRexPetInfo) {
-      setPetTime("");
-      return;
-    }
+    // Tick every 100ms while running
+    const intervalId = setInterval(() => {
+      const newPetTime = calculatePetValue({
+        petStartStopTimestamp: runningRexPetInfo.petStartStopTimestamp,
+        petValueAtStartStop: runningRexPetInfo.petValueAtStartStop,
+      });
+      setTickedPetTime((prev) =>
+        prev?.petInfo === runningRexPetInfo && prev.petTime === newPetTime
+          ? prev
+          : { petInfo: runningRexPetInfo, petTime: newPetTime }
+      );
+    }, 100);
 
-    if (runningRexPetInfo.petRunning) {
-      // Tick every 100ms while running
-      intervalRef.current = setInterval(() => {
-        const newPetTime = calculatePetValue({
-          petStartStopTimestamp: runningRexPetInfo.petStartStopTimestamp,
-          petValueAtStartStop: runningRexPetInfo.petValueAtStartStop,
-        });
-        setPetTime((prev) => (prev !== newPetTime ? newPetTime : prev));
-      }, 100);
-    } else {
-      // PET paused — show static value
-      setPetTime(runningRexPetInfo.petValueAtStartStop ?? "");
-    }
-
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-    };
+    return () => clearInterval(intervalId);
   }, [runningRexPetInfo]);
 
-  return petTime;
+  if (!runningRexPetInfo) return "";
+
+  // PET paused — show static value
+  if (!runningRexPetInfo.petRunning) return runningRexPetInfo.petValueAtStartStop ?? "";
+
+  // Before the first tick for this PET state, compute the value directly
+  if (!tickedPetTime || !deepEqual(tickedPetTime.petInfo, runningRexPetInfo)) {
+    return calculatePetValue({
+      petStartStopTimestamp: runningRexPetInfo.petStartStopTimestamp,
+      petValueAtStartStop: runningRexPetInfo.petValueAtStartStop,
+    });
+  }
+
+  return tickedPetTime.petTime;
 }

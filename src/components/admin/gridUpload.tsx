@@ -2,7 +2,7 @@ import AsyncStatus from "components/admin/asyncStatus";
 import { useAsyncStatus } from "components/admin/useAsyncStatus";
 import { deleteGrid, getGrid, upsertGrid } from "http-client/grid";
 import type { ChangeEventHandler, FunctionComponent } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import adminCommon from "pages/admin/adminCommon.module.css";
 import prettyBytes from "pretty-bytes";
 
@@ -85,7 +85,6 @@ const AdminMissionGrid: FunctionComponent<{
   const action = useAsyncStatus();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isFilePicked, setIsFilePicked] = useState(false);
-  const [isSubmitValid, setIsSubmitValid] = useState(false);
   const intMissionId = missionId ?? NaN;
 
   const readAndUploadGrid = async (fileToUpload: File) => {
@@ -97,7 +96,6 @@ const AdminMissionGrid: FunctionComponent<{
     if (saved.status !== "success") throw new Error(saved.message);
     setSelectedFile(null);
     setIsFilePicked(false);
-    setIsSubmitValid(false);
     alert("Grid uploaded successfully.");
   };
 
@@ -108,7 +106,6 @@ const AdminMissionGrid: FunctionComponent<{
     } else {
       setSelectedFile(null);
       setIsFilePicked(false);
-      setIsSubmitValid(false);
     }
   };
 
@@ -120,14 +117,10 @@ const AdminMissionGrid: FunctionComponent<{
     await deleteGrid(intMissionId);
   };
 
-  useEffect(() => {
-    const fileName = selectedFile?.name.toLowerCase();
-    if (fileName?.endsWith(".json") || fileName?.endsWith(".geojson")) {
-      setIsSubmitValid(true);
-    } else {
-      setIsSubmitValid(false);
-    }
-  }, [isFilePicked, selectedFile?.name]);
+  const selectedFileName = selectedFile?.name.toLowerCase();
+  const isSubmitValid =
+    !!selectedFileName &&
+    (selectedFileName.endsWith(".json") || selectedFileName.endsWith(".geojson"));
 
   return (
     <section className={adminCommon.section}>
