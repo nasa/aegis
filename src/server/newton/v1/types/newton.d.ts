@@ -115,11 +115,6 @@ declare namespace Newton {
     map_info?: MapInfo[];
     error?: Error;
   }
-
-  interface MapsResponse {
-    maps: MapInfo[];
-    next_cursor?: string | null;
-  }
 }
 
 /** How Newton handled a `POST /traverses`. */

@@ -1,15 +1,3 @@
-export const NEWTON_POLL_BACKOFF_MS = [2_000, 4_000, 8_000, 10_000] as const;
-
-export const newtonPollDelayMs = vi.fn(
-  (attempt: number): number =>
-    NEWTON_POLL_BACKOFF_MS[Math.min(Math.max(0, attempt), NEWTON_POLL_BACKOFF_MS.length - 1)]
-);
-
-export const isNewtonTraverseFinished = vi.fn(
-  (result: Pick<NewtonTraverseResult, "status">): boolean =>
-    result.status === "succeeded" || result.status === "failed" || result.status === "cancelled"
-);
-
 const notConfigured = {
   status: "error" as const,
   message: "Newton is not configured",
@@ -24,9 +12,3 @@ export const postNewtonTraverses = vi.fn(
 export const getNewtonTraverses = vi.fn(async (_missionId: number, traverseIds: string[]) =>
   traverseIds.map((): NewtonTraverseResultResponse => notConfigured)
 );
-
-export const getNewtonHealth = vi.fn(async (): Promise<WrappedResponse<NewtonHealthReport>> => ({
-  status: "success",
-  message: "Newton health",
-  data: { enabled: false, newton: null, newtonError: null },
-}));

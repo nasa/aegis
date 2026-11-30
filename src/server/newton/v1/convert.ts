@@ -31,21 +31,6 @@ export function lineStringToAegisPoints(line: Newton.LineString | null | undefin
   return points;
 }
 
-/** AEGIS points → GeoJSON LineString, rounded like waypoints. Unlocated points are dropped. */
-export function aegisPointsToLineString(points: readonly AEGISPoint[]): Newton.LineString {
-  const coordinates: number[][] = [];
-  for (const point of points) {
-    const lonLat = aegisPointToLonLat(point);
-    if (lonLat) coordinates.push(lonLat);
-  }
-  return { type: "LineString", coordinates };
-}
-
-/** Only `v1:` hashes are comparable; older jobs carry unprefixed values or null. */
-export function isComparableHash(hash: string | null | undefined): hash is string {
-  return typeof hash === "string" && /^v1:[0-9a-f]{64}$/.test(hash);
-}
-
 function optionalNumber(
   name: string,
   value: number | null | undefined,

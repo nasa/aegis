@@ -34,18 +34,3 @@ export function canonicalNewtonRequest(problem: Newton.TraverseProblem): string 
   if (problem.slope_buffer_m != null) canonical.slope_buffer_m = problem.slope_buffer_m;
   return JSON.stringify(canonical);
 }
-
-/** The `inputSignature` the server returns when these inputs are submitted. */
-export function newtonInputSignature(
-  planet: Newton.Planet,
-  waypoints: Pick<AEGISPoint, "lat" | "lng">[],
-  params: NewtonTraverseParams = {}
-): string {
-  return canonicalNewtonRequest({
-    planet,
-    method: "astar",
-    waypoints: waypoints.map((point) => [roundNewtonCoord(point.lng), roundNewtonCoord(point.lat)]),
-    slope_limit: params.slopeLimit ?? undefined,
-    slope_buffer_m: params.slopeBufferM ?? undefined,
-  });
-}

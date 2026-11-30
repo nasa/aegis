@@ -16,7 +16,7 @@ import {
   submitNewtonTraverse,
   toNewtonTraverseResult,
 } from "server/newton/traverses";
-import { newtonInputSignature } from "utils/newtonInputs";
+import { canonicalNewtonRequest } from "utils/newtonInputs";
 
 const ID = "0b8a0c2e-6c51-4f7e-9a59-6d7f3f2d1c11";
 const START: AEGISPoint = { lat: -84.223397, lng: 33.5021945 };
@@ -98,7 +98,7 @@ describe("submitNewtonTraverse", () => {
         traverseId: ID,
         requestHash: HASH,
         reuse: "cached",
-        inputSignature: newtonInputSignature("moon", [START, GOAL], { slopeLimit: 15 }),
+        inputSignature: canonicalNewtonRequest(sent),
       },
     });
     expect(newton.newtonPostTraverse).toHaveBeenCalledWith(sent);

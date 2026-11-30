@@ -1,8 +1,6 @@
 import {
-  aegisPointsToLineString,
   aegisPointToLonLat,
   buildTraverseProblem,
-  isComparableHash,
   lineStringToAegisPoints,
 } from "server/newton/v1/convert";
 
@@ -23,16 +21,16 @@ describe("rounding and points", () => {
 });
 
 describe("GeoJSON", () => {
-  it("round-trips a LineString", () => {
-    const line = aegisPointsToLineString([A, B]);
-    expect(line).toEqual({
-      type: "LineString",
-      coordinates: [
-        [33.5021945, -84.223397],
-        [33.5295438, -84.2215887],
-      ],
-    });
-    expect(lineStringToAegisPoints(line)).toEqual([
+  it("converts a LineString to AEGIS points", () => {
+    expect(
+      lineStringToAegisPoints({
+        type: "LineString",
+        coordinates: [
+          [33.5021945, -84.223397],
+          [33.5295438, -84.2215887],
+        ],
+      })
+    ).toEqual([
       { lat: -84.223397, lng: 33.5021945 },
       { lat: -84.2215887, lng: 33.5295438 },
     ]);
@@ -53,17 +51,6 @@ describe("GeoJSON", () => {
     expect(lineStringToAegisPoints({ type: "LineString", coordinates: [[1, 2, 3]] })).toEqual([
       { lat: 2, lng: 1 },
     ]);
-  });
-});
-
-describe("isComparableHash", () => {
-  it("accepts v1 hashes only", () => {
-    expect(isComparableHash(`v1:${"a".repeat(64)}`)).toBe(true);
-    expect(isComparableHash(null)).toBe(false);
-    expect(isComparableHash(undefined)).toBe(false);
-    expect(isComparableHash("a".repeat(64))).toBe(false);
-    expect(isComparableHash(`v2:${"a".repeat(64)}`)).toBe(false);
-    expect(isComparableHash("v1:short")).toBe(false);
   });
 });
 

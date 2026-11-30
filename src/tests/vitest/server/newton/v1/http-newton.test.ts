@@ -3,10 +3,8 @@ import {
   classifyResponse,
   newtonGetTraverse,
   newtonHealth,
-  newtonListMaps,
   newtonOptionsFromEnv,
   newtonPostTraverse,
-  newtonProbePoint,
   NEWTON_DEFAULT_TIMEOUT_MS,
   parseNewtonError,
 } from "server/newton/v1/http-newton";
@@ -257,46 +255,7 @@ describe("newtonGetTraverse", () => {
   });
 });
 
-describe("maps, probe and health", () => {
-  it("lists maps with filters", async () => {
-    const fetchFn = mockFetch("maps");
-    const result = await newtonListMaps({ planet: "moon", type: "slope" }, options(fetchFn));
-    expect(fetchFn.mock.calls[0][0]).toBe(`${BASE_URL}/traverses/maps?planet=moon&type=slope`);
-    expect(result.kind === "ok" && result.data.maps.map((m) => m.name)).toEqual(["ms3_slope"]);
-    expect(result.kind === "ok" && result.data.maps[0].resolution).toEqual([1, 1]);
-  });
-
-  it("lists maps without filters", async () => {
-    const fetchFn = mockFetch("maps");
-    await newtonListMaps({}, options(fetchFn));
-    expect(fetchFn.mock.calls[0][0]).toBe(`${BASE_URL}/traverses/maps`);
-  });
-
-  it("rejects a bad map type", async () => {
-    const result = await newtonListMaps({}, options(mockFetch("mapsBadType")));
-    expect(result).toMatchObject({ kind: "rejected", error: { code: "invalid_request" } });
-  });
-
-  it("probes a point", async () => {
-    const fetchFn = mockFetch("probeInside", "probeOutside");
-    const inside = await newtonProbePoint(
-      { planet: "moon", lon: 33.5021945, lat: -84.223397 },
-      options(fetchFn)
-    );
-    expect(fetchFn.mock.calls[0][0]).toBe(
-      `${BASE_URL}/traverses/maps/probe?planet=moon&lon=33.5021945&lat=-84.223397`
-    );
-    expect(inside.kind === "ok" && inside.data.maps.map((m) => m.name).sort()).toEqual([
-      "ms3_elevation",
-      "ms3_slope",
-    ]);
-    const outside = await newtonProbePoint(
-      { planet: "moon", lon: -17.5, lat: -3.6 },
-      options(fetchFn)
-    );
-    expect(outside.kind === "ok" && outside.data.maps).toEqual([]);
-  });
-
+describe("health", () => {
   it("returns health with the terrain cache", async () => {
     const fetchFn = mockFetch("health");
     const result = await newtonHealth(options(fetchFn));

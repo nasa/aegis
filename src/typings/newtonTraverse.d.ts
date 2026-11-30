@@ -38,7 +38,7 @@ type NewtonTraverseError = {
 /** Newton accepted the request. */
 type NewtonTraverseSubmission = {
   traverseId: string;
-  /** `newtonInputSignature` of the request as sent. */
+  /** `canonicalNewtonRequest` of the request as sent. */
   inputSignature: string;
   /** Newton's `request_hash`. Compare only `v1:` values. */
   requestHash: string | null;

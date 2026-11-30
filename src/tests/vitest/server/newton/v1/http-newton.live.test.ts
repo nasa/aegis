@@ -11,12 +11,10 @@
 import {
   newtonGetTraverse,
   newtonHealth,
-  newtonListMaps,
   newtonOptionsFromEnv,
   newtonPostTraverse,
-  newtonProbePoint,
 } from "server/newton/v1/http-newton";
-import { buildTraverseProblem, isComparableHash } from "server/newton/v1/convert";
+import { buildTraverseProblem } from "server/newton/v1/convert";
 import { toNewtonTraverseResult } from "server/newton/traverses";
 
 const live = process.env.NEWTON_LIVE === "1";
@@ -35,27 +33,13 @@ describe.skipIf(!live)("Newton live smoke test", () => {
     expect(result).toMatchObject({ kind: "ok", data: { status: "ok" } });
   });
 
-  it("lists the lunar slope maps", async () => {
-    const result = await newtonListMaps({ planet: "moon", type: "slope" }, options);
-    expect(result.kind).toBe("ok");
-    if (result.kind === "ok") expect(result.data.maps.length).toBeGreaterThan(0);
-  });
-
-  it("probes a point inside ms3", async () => {
-    const result = await newtonProbePoint(
-      { planet: "moon", lon: START.lng ?? 0, lat: START.lat ?? 0 },
-      options
-    );
-    expect(result.kind === "ok" && result.data.maps.some((m) => m.type === "slope")).toBe(true);
-  });
-
   it("returns a cached traverse without starting a job", async () => {
     const built = buildTraverseProblem({ planet: "moon", waypoints: [START, GOAL] });
     if (built.kind === "invalid") throw new Error(built.message);
     const posted = await newtonPostTraverse(built.problem, options);
     expect(posted).toMatchObject({ kind: "ok", data: { reuse: "cached" } });
     if (posted.kind !== "ok") return;
-    expect(isComparableHash(posted.data.requestHash)).toBe(true);
+    expect(posted.data.requestHash).toMatch(/^v1:[0-9a-f]{64}$/);
 
     const traverse = await newtonGetTraverse(posted.data.traverseId, options);
     expect(traverse.kind === "ok" && traverse.data.status).toBe("succeeded");

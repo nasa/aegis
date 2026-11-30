@@ -32,9 +32,6 @@ const isWorkStatus = (value: unknown): value is Newton.WorkStatus =>
 const isHealth: BodyCheck<Newton.Health> = (body): body is Newton.Health =>
   isRecord(body) && typeof body.status === "string";
 
-const isMapsResponse: BodyCheck<Newton.MapsResponse> = (body): body is Newton.MapsResponse =>
-  isRecord(body) && Array.isArray(body.maps);
-
 const isPostTraverseResponse: BodyCheck<Newton.PostTraverseResponse> = (
   body
 ): body is Newton.PostTraverseResponse => isRecord(body) && typeof body.traverse_id === "string";
@@ -174,31 +171,6 @@ export function newtonHealth(
   options: NewtonClientOptions = newtonOptionsFromEnv()
 ): Promise<NewtonResult<Newton.Health>> {
   return request(options, "GET", "/health", isHealth);
-}
-
-/** `GET /traverses/maps`. Newton doesn't paginate yet, so `next_cursor` is returned as is. */
-export function newtonListMaps(
-  query: { planet?: Newton.Planet; type?: Newton.MapType } = {},
-  options: NewtonClientOptions = newtonOptionsFromEnv()
-): Promise<NewtonResult<Newton.MapsResponse>> {
-  const params = new URLSearchParams();
-  if (query.planet) params.set("planet", query.planet);
-  if (query.type) params.set("type", query.type);
-  const qs = params.toString();
-  return request(options, "GET", `/traverses/maps${qs ? `?${qs}` : ""}`, isMapsResponse);
-}
-
-/** `GET /traverses/maps/probe` for a point: the maps that cover it. */
-export function newtonProbePoint(
-  query: { planet: Newton.Planet; lon: number; lat: number },
-  options: NewtonClientOptions = newtonOptionsFromEnv()
-): Promise<NewtonResult<Newton.MapsResponse>> {
-  const params = new URLSearchParams({
-    planet: query.planet,
-    lon: String(query.lon),
-    lat: String(query.lat),
-  });
-  return request(options, "GET", `/traverses/maps/probe?${params.toString()}`, isMapsResponse);
 }
 
 /** `POST /traverses`. Build `problem` with `buildTraverseProblem`. */
