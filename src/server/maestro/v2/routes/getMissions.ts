@@ -7,7 +7,7 @@ import { serverLogger } from "utils/logging/serverLogger";
 import { emssTokenIsValid } from "utils/permissions";
 import { getMissionSummaries, getAsPlannedEvaSummaries } from "server/automerge/missionCatalog";
 
-// used in getMissions maestro route
+/** used in getMissions maestro route */
 export type MissionsWithEvas = {
   [missionId: number]: {
     missionName: string;

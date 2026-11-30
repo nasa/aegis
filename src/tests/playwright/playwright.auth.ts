@@ -1,6 +1,6 @@
 import { test as setup, expect } from "@playwright/test";
 
-// file to store the auth cookie in to be loaded in browser context
+/** file to store the auth cookie in to be loaded in browser context */
 const authFile = process.env.PLAYWRIGHT_AUTH_FILE;
 
 setup("authenticate", async ({ page }) => {

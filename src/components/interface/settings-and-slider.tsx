@@ -9,7 +9,7 @@ import CompactColor from "@uiw/react-color-compact";
 import { COLOR_PALATTE } from "utils/consts";
 import { defaultGridStyle, defaultSublayerStyle } from "store/storeUtils/sublayer";
 
-// Slider drags fire on every step; wait for a pause before writing the style to the mission doc
+/** Slider drags fire on every step; wait for a pause before writing the style to the mission doc */
 const STYLE_WRITE_DEBOUNCE_MS = 250;
 
 const Settings_subpanel: FunctionComponent<{

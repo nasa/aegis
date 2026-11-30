@@ -19,7 +19,7 @@ import { serverLogger } from "utils/logging/serverLogger";
 
 const AUTOMERGE_MIGRATION_LOCK_ID = 1_753_746_473;
 
-// Connect to automerge database that stores all the docs
+/** Connect to automerge database that stores all the docs */
 const dbPool: pg.Pool = new pg.Pool({
   user: "postgres",
   host: process.env.DB_HOST,

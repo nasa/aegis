@@ -43,13 +43,15 @@ export default defineConfig(
     plugins: [missionSchemaPlugin(workspaceRoot)],
     resolve: {
       alias: aliases,
-      // Prevent multiple React copies when third-party deps are pre-bundled —
-      // without this, react-cookie / react-redux etc. get their own React copy
-      // and hooks deref null inside their providers.
+      /**
+       * Prevent multiple React copies when third-party deps are pre-bundled —
+       * without this, react-cookie / react-redux etc. get their own React copy
+       * and hooks deref null inside their providers.
+       */
       dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
     },
     optimizeDeps: {
-      // Paper.js requires CommonJS interop, so it must remain pre-bundled.
+      /** Paper.js requires CommonJS interop, so it must remain pre-bundled. */
       include: [
         "paper",
         "use-window-size-v2",
@@ -63,9 +65,9 @@ export default defineConfig(
     },
     test: {
       globals: true,
-      // Keep the browser API outside ports commonly reserved by Windows Hyper-V.
+      /** Keep the browser API outside ports commonly reserved by Windows Hyper-V. */
       api: { port: Number(process.env.VITEST_BROWSER_PORT ?? 15315) },
-      // Local default; CI uses one worker in each coverage shard and parity job.
+      /** Local default; CI uses one worker in each coverage shard and parity job. */
       maxWorkers: 3,
       browser: {
         enabled: true,
@@ -95,10 +97,12 @@ export default defineConfig(
       ],
       setupFiles: [path.resolve(__dirname, "./vitest-browser.setup.ts")],
       reporters: ["default"],
-      // Collected only when --coverage is passed (CI), so local runs stay fast.
-      // Kept in sync with the node config (src/tests/vitest/vitest.config.mts) so
-      // the two blobs merge into a stable denominator; the merged report unions
-      // both suites' coverage over the same "all of src/**" file universe.
+      /**
+       * Collected only when --coverage is passed (CI), so local runs stay fast.
+       * Kept in sync with the node config (src/tests/vitest/vitest.config.mts) so
+       * the two blobs merge into a stable denominator; the merged report unions
+       * both suites' coverage over the same "all of src/**" file universe.
+       */
       coverage: {
         provider: "v8",
         reporter: ["text", "text-summary"],

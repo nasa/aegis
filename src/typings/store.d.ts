@@ -111,10 +111,12 @@ interface STMState {
   stmViewHoveredTopItem: string | null;
   stmViewHoveredLeftItem: string | null;
   stmRulesSelectedRexes: string[];
-  // v2 STM Satisfaction Rules pane (tabs). Deliberately separate from the legacy
-  // v1 stmView* state above — v1 and v2 never share UI state. The column-report
-  // UI/derived state (EVA STM Coverage, EVA Comparison) now lives in the `report`
-  // slice, keyed by report id — see ReportState.
+  /**
+   * v2 STM Satisfaction Rules pane (tabs). Deliberately separate from the legacy
+   * v1 stmView* state above — v1 and v2 never share UI state. The column-report
+   * UI/derived state (EVA STM Coverage, EVA Comparison) now lives in the `report`
+   * slice, keyed by report id — see ReportState.
+   */
   stmRulesActiveTab: StmRulesTab;
   stmRulesSelectedStmUuid: string | null;
   stmRulesSelectedRuleUuid: string | null;
@@ -138,21 +140,25 @@ interface ColumnReportState {
   hoveredTopItem: string | null;
   hoveredLeftItem: string | null;
   drilldownWidth: number;
-  // Drilldown diff filter: hide matched rows, show only plus/minus rows.
+  /** Drilldown diff filter: hide matched rows, show only plus/minus rows. */
   drilldownChangesOnly: boolean;
-  // Currently-selected cell (drives the coverage / mission-priorities drilldown panel).
+  /** Currently-selected cell (drives the coverage / mission-priorities drilldown panel). */
   cellSelection: StmCoverageCellSelection;
-  // Derived data, computed once in the report page from the mission doc + the
-  // stm slice and mirrored here so the grid components can read it without
-  // prop-drilling. coverageByColumnKey is used by EVA STM Coverage;
-  // metricsByColumnKey by EVA Comparison; priorityCoverageByColumnKey by
-  // Mission Priorities.
+  /**
+   * Derived data, computed once in the report page from the mission doc + the
+   * stm slice and mirrored here so the grid components can read it without
+   * prop-drilling. coverageByColumnKey is used by EVA STM Coverage;
+   * metricsByColumnKey by EVA Comparison; priorityCoverageByColumnKey by
+   * Mission Priorities.
+   */
   visibleColumns: EvaReportColumn[];
   resolvedBaselineKey: string | null;
   sequenceByColumnKey: { [columnKey: string]: StmCoverageSequenceItem[] };
-  // Left-axis row ids to show when "differences only" is on; null = show all.
-  // (level3 uuids for coverage, metric-row ids for comparison, priority uuids
-  // for mission priorities.) Array, not Set, to keep the store serializable.
+  /**
+   * Left-axis row ids to show when "differences only" is on; null = show all.
+   * (level3 uuids for coverage, metric-row ids for comparison, priority uuids
+   * for mission priorities.) Array, not Set, to keep the store serializable.
+   */
   visibleRowIds: string[] | null;
   coverageByColumnKey: {
     [columnKey: string]: { [stmUuid: string]: StmCoverageLevel3 };

@@ -16,7 +16,7 @@ import type Feature from "ol/Feature";
 import type Point from "ol/geom/Point";
 import { Style, Icon } from "ol/style";
 
-// Colors shared between the base label and the tether
+/** Colors shared between the base label and the tether */
 const LABEL_COLOR = "rgba(133, 255, 129, 0.8)";
 const LABEL_COLOR_SOLID = "rgba(133, 255, 129, 0.9)";
 

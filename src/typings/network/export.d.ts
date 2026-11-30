@@ -88,7 +88,7 @@ interface ExportTraverseCalculatedFields extends Omit<
   TraverseCalculatedFields,
   "ascentDescentAvailable"
 > {
-  // Alias of movementDurationMinutes, exposed for Maestro consumers
+  /** Alias of movementDurationMinutes, exposed for Maestro consumers */
   durationMinutes: number;
 }
 

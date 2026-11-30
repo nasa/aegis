@@ -34,7 +34,7 @@ const SEED_MISSION_NAME = "Apollo 14";
 // This is only required on the server since we are using esbuild. On the client, vite handles the wasm loading
 initializeBase64Wasm(automergeWasmBase64);
 
-// Connect to the automerge database that stores all the docs
+/** Connect to the automerge database that stores all the docs */
 const dbPool: pg.Pool = new pg.Pool({
   user: "postgres",
   host: process.env.DB_HOST,

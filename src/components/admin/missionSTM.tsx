@@ -223,7 +223,7 @@ const Level1List: FunctionComponent<{
   }
 };
 
-//Level2 list component
+/** Level2 list component */
 const Level2List: FunctionComponent<{
   missionId: number;
   parentUuid: string;
@@ -303,7 +303,7 @@ const Level2List: FunctionComponent<{
   }
 };
 
-//Level3 list component.
+/** Level3 list component. */
 const Level3List: FunctionComponent<{
   parentUuid: string;
   level3s: STMLevel3[];

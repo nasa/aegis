@@ -12,7 +12,7 @@ export function getAssetColor(asset: Pick<Asset, "color">): string {
   return asset.color ?? DEFAULT_ASSET_COLOR;
 }
 
-// String limits use JavaScript/HTML UTF-16 length, matching the form controls.
+/** String limits use JavaScript/HTML UTF-16 length, matching the form controls. */
 export const ASSET_NAME_MAX_LENGTH = 80;
 export const ASSET_NOTES_MAX_LENGTH = 10_000;
 export const ASSET_RADIUS_MAX_METERS = 1_000;

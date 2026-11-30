@@ -437,7 +437,7 @@ const Level1Select: FunctionComponent<{
   );
 };
 
-//Level2 select component
+/** Level2 select component */
 const Level2Select: FunctionComponent<{
   allLevel2s: STMLevel2[];
   level1Uuid: string;
@@ -487,7 +487,7 @@ const Level2Select: FunctionComponent<{
   );
 };
 
-//Add new level1 component
+/** Add new level1 component */
 const NewLevel1Fields: FunctionComponent<{
   changeMission: ChangeMission;
 }> = ({ changeMission }) => {
@@ -541,7 +541,7 @@ const NewLevel1Fields: FunctionComponent<{
   );
 };
 
-//Add new goal component
+/** Add new goal component */
 const NewLevel2Fields: FunctionComponent<{
   level1Uuid: string;
   changeMission: ChangeMission;
@@ -599,7 +599,7 @@ const NewLevel2Fields: FunctionComponent<{
   );
 };
 
-//Add new level3 component
+/** Add new level3 component */
 const NewLevel3Fields: FunctionComponent<{
   level2Uuid: string;
   changeMission: ChangeMission;

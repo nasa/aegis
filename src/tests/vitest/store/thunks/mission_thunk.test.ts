@@ -18,7 +18,7 @@ const makeLanderStation = (location: AEGISPoint): Station =>
 const mockThunkFetchPointElevation = vi.fn().mockReturnValue({
   meta: { requestStatus: "rejected" },
 });
-// The outer factory spy captures the { point, uuid } args passed to the thunk.
+/** The outer factory spy captures the { point, uuid } args passed to the thunk. */
 const mockThunkFetchPointElevationFactory = vi.fn((..._args) => mockThunkFetchPointElevation);
 
 const mockThunkFetchTerrainProfile = vi.fn().mockReturnValue({

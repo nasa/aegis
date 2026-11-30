@@ -1,6 +1,6 @@
 type GeoKeys = Record<string, unknown>;
 
-// GeoTIFF stores CRS parameters as numeric GeoKeys rather than a ready-to-use proj4 string.
+/** GeoTIFF stores CRS parameters as numeric GeoKeys rather than a ready-to-use proj4 string. */
 const numberKey = (geoKeys: GeoKeys, key: string, fallback?: number): number => {
   const value = geoKeys[key];
   if (typeof value === "number" && Number.isFinite(value)) return value;

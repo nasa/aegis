@@ -18,8 +18,10 @@ import { useDocSelector } from "utils/useDocSelector";
 import type { AutomergeUrl } from "@automerge/automerge-repo";
 import { generateBlankMission } from "store/storeUtils/mission";
 
-// Mock useDocHandle from @automerge/automerge-repo-react-hooks so we can
-// control whether the handle is resolved or not in each test.
+/**
+ * Mock useDocHandle from @automerge/automerge-repo-react-hooks so we can
+ * control whether the handle is resolved or not in each test.
+ */
 const mockUseDocHandle = vi.fn();
 
 vi.mock("@automerge/automerge-repo-react-hooks", () => ({

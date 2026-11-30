@@ -19,7 +19,7 @@ import { evaSlice } from "store/eva";
 import formStyles from "components/interface/form/globalFields.module.css";
 import { createReactHarness, type ReactHarness } from "../map/helpers/reactBrowserHarness";
 
-// Mutable mock Automerge doc — tests populate rexes here before rendering.
+/** Mutable mock Automerge doc — tests populate rexes here before rendering. */
 const mockMissionDoc: Partial<Mission> = {};
 
 vi.mock("utils/useDocSelector", () => ({

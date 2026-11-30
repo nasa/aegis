@@ -76,7 +76,7 @@ vi.mock("components/interface/map/hooks/useCoordConverters", () => ({
 const MOON = "+a=1737400 +b=1737400 +units=m +no_defs";
 const SOUTH_CAP = `+proj=stere +lat_0=-90 +lon_0=0 +k=1 +x_0=0 +y_0=0 ${MOON}`;
 const NORTH_CAP = `+proj=stere +lat_0=90 +lon_0=0 +k=1 +x_0=0 +y_0=0 ${MOON}`;
-// EPSG:32661, the UPS North grid CRS.
+/** EPSG:32661, the UPS North grid CRS. */
 const UPS_NORTH =
   "+proj=stere +lat_0=90 +lat_ts=90 +lon_0=0 +k=0.994 +x_0=2000000 +y_0=2000000 +datum=WGS84 +units=m +no_defs";
 
@@ -98,7 +98,7 @@ register(proj4);
 const PROJECTIONS = {
   south: { projIsCustom: true, projEpsg: "TEST:SOUTH", projProj4String: SOUTH_CAP },
   north: { projIsCustom: true, projEpsg: "TEST:NORTH", projProj4String: NORTH_CAP },
-  // The Apollo 14 seed: Web Mercator map with lunar lat/lon.
+  /** The Apollo 14 seed: Web Mercator map with lunar lat/lon. */
   mercator: { projIsCustom: false, projEpsg: "EPSG:3857", projProj4String: "" },
   upsNorth: { projIsCustom: true, projEpsg: "TEST:UPS-NORTH", projProj4String: UPS_NORTH },
 } satisfies Record<string, Pick<Mission, "projIsCustom" | "projEpsg" | "projProj4String">>;
@@ -109,7 +109,7 @@ vi.mock("utils/useDocSelector", () => ({
   useDocSelector: (): undefined => undefined,
 }));
 
-// Mutable globalGrid fixture — vi.hoisted() so it's available inside the mock factory.
+/** Mutable globalGrid fixture — vi.hoisted() so it's available inside the mock factory. */
 const mockGrid = vi.hoisted(() => ({ current: null as MissionGrid | null }));
 
 vi.mock("components/interface/map/hooks/useResolvedMissionGrid", () => ({
@@ -119,8 +119,10 @@ vi.mock("components/interface/map/hooks/useResolvedMissionGrid", () => ({
   },
 }));
 
-// Metres between adjacent grid points. 0 (the default) disables every
-// spacing-derived branch.
+/**
+ * Metres between adjacent grid points. 0 (the default) disables every
+ * spacing-derived branch.
+ */
 const mockBaseSpacing = vi.hoisted(() => ({ current: 0 }));
 
 // Use a stable Proxy as the exported globalGrid value.
@@ -145,8 +147,10 @@ vi.mock("utils/mapping/grid", () => {
   };
 });
 
-// Call counter so findClosestPointInGlobalGrid returns distinct start/end indices.
-// Reset to 0 in beforeEach so each render gets a clean pair of calls.
+/**
+ * Call counter so findClosestPointInGlobalGrid returns distinct start/end indices.
+ * Reset to 0 in beforeEach so each render gets a clean pair of calls.
+ */
 const geoMathCalls = vi.hoisted(() => ({ count: 0 }));
 
 // Stub geoMath so Grid can compute grid indices without real geometry.

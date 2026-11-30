@@ -19,10 +19,12 @@ if (!sqlPath) {
   process.exit(2);
 }
 
-// Strip PostGIS content from dumps created before postgres:17 migration.
-// AEGIS doesn't use PostGIS features, but historical dumps from the postgis/postgis
-// image contain postGIS content
-// IMPORTANT: Keep pattern synchronized with bash sed in CI scripts and upgrade-db.sh
+/**
+ * Strip PostGIS content from dumps created before postgres:17 migration.
+ * AEGIS doesn't use PostGIS features, but historical dumps from the postgis/postgis
+ * image contain postGIS content
+ * IMPORTANT: Keep pattern synchronized with bash sed in CI scripts and upgrade-db.sh
+ */
 const POSTGIS_EXTENSIONS = "(postgis|tiger|topology|fuzzystrmatch)";
 const POSTGIS_SCHEMAS = "(tiger|tiger_data|topology)";
 const POSTGIS_COPY_TABLE = "(public\\.spatial_ref_sys|tiger\\.[a-z_]+|topology\\.[a-z_]+)";
@@ -52,8 +54,10 @@ console.log(
   `loading ${sqlPath} into ${config.user}@${config.host}:${config.port}/${config.database}`
 );
 
-// Connect with retry. GitLab Kubernetes executor doesn't wait for service
-// containers to be ready, only for them to be running.
+/**
+ * Connect with retry. GitLab Kubernetes executor doesn't wait for service
+ * containers to be ready, only for them to be running.
+ */
 const connectWithRetry = async (cfg, deadline) => {
   for (;;) {
     const c = new Client(cfg);
@@ -69,10 +73,12 @@ const connectWithRetry = async (cfg, deadline) => {
   }
 };
 
-// Drop and recreate the target database so the dump loads into a clean state.
-// Required because the postgis service image's init scripts pre-create the
-// `postgis`/`tiger`/`topology` schemas, which then collide with the dump's
-// own `CREATE SCHEMA` statements.
+/**
+ * Drop and recreate the target database so the dump loads into a clean state.
+ * Required because the postgis service image's init scripts pre-create the
+ * `postgis`/`tiger`/`topology` schemas, which then collide with the dump's
+ * own `CREATE SCHEMA` statements.
+ */
 const adminDeadline = Date.now() + 90_000;
 const admin = await connectWithRetry({ ...config, database: "postgres" }, adminDeadline);
 try {

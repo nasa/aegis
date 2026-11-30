@@ -554,7 +554,7 @@ export const thunkDocDuplicateStation = appCreateAsyncThunk<
   return stationStagedData.newStation;
 });
 
-// When mission is changed, update circle values in stations
+/** When mission is changed, update circle values in stations */
 export const thunkDocSyncStationsWithMission = appCreateAsyncThunk<void>(
   "stationSyncWithMission",
   async (_, { dispatch, getState }) => {

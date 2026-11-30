@@ -20,7 +20,7 @@ const MAX_MESSAGE_LENGTH = 500;
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 const WHITE_TEXT_COLOR = "#FFFFFF";
 const BLACK_TEXT_COLOR = "#000000";
-// Text color is stored as hex, but the editor only offers white and black
+/** Text color is stored as hex, but the editor only offers white and black */
 const TEXT_COLOR_OPTIONS = [
   { label: "White", textColor: WHITE_TEXT_COLOR },
   { label: "Black", textColor: BLACK_TEXT_COLOR },

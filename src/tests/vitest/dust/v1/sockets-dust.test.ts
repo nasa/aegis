@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from "uuid";
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
-// vi.hoisted ensures these are available when vi.mock factories run (hoisted to top)
+/** vi.hoisted ensures these are available when vi.mock factories run (hoisted to top) */
 const { mockAddDustDocListenerForMission, mockBuildDustEverything, mockGetAutomergeDocListing } =
   vi.hoisted(() => ({
     mockAddDustDocListenerForMission: vi.fn().mockResolvedValue(undefined),

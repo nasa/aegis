@@ -31,13 +31,13 @@ class ErrorBoundary extends Component<Props, State> {
     };
   }
 
-  // This static method is called during the "render" phase when an error is thrown by any descendant component.
+  /** This static method is called during the "render" phase when an error is thrown by any descendant component. */
   public static getDerivedStateFromError(error: Error): State {
     // Update state so the next render will show the fallback UI
     return { hasError: true, error };
   }
 
-  // This method is called during the "commit" phase after an error has been thrown and the component tree has been updated
+  /** This method is called during the "commit" phase after an error has been thrown and the component tree has been updated */
   public componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     // log to logging service
     clientLogger.error(

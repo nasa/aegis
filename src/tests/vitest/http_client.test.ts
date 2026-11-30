@@ -12,7 +12,7 @@ import { deleteSublayers, upsertSublayers } from "http-client/sublayer";
 import { generateBlankLayer } from "store/storeUtils/layer";
 import { generateBlankSublayer } from "store/storeUtils/sublayer";
 
-// Helper to mock fetch responses
+/** Helper to mock fetch responses */
 const mockFetchResponse = (data: unknown) => {
   global.fetch = vi.fn().mockResolvedValueOnce({
     status: 200,

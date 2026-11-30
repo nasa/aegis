@@ -20,7 +20,7 @@ import { useMapContext } from "../MapProvider";
 import { useCoordConverters } from "../hooks/useCoordConverters";
 import { EV_ICON_SRC, MODE_CONFIGS } from "../utils/modeConfig";
 
-// Editor-only marker, sized to match the editor's "EV*" POS marker icon.
+/** Editor-only marker, sized to match the editor's "EV*" POS marker icon. */
 const ASTRONAUT_ICON_SIZE_PX = MODE_CONFIGS.editor.pos.evIconSize;
 const MEASUREMENT_MARKER_TEXT = "❌";
 const MEASUREMENT_MARKER_FONT_SIZE = "15px";

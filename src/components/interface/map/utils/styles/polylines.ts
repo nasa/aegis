@@ -122,8 +122,10 @@ export interface TraverseStyleOptions {
   getIsSelected: (feature: FeatureLike) => boolean;
 }
 
-// Module-level cache of base line styles keyed by (color, weight, selectedWeight, isSelected).
-// Without this, each render allocated 1–2 fresh Style/Stroke objects per feature per frame.
+/**
+ * Module-level cache of base line styles keyed by (color, weight, selectedWeight, isSelected).
+ * Without this, each render allocated 1–2 fresh Style/Stroke objects per feature per frame.
+ */
 const baseStyleCache = new Map<string, Style[]>();
 
 function getBaseLineStyles(

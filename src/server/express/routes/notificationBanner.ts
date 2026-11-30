@@ -26,11 +26,11 @@ const router = express.Router();
 
 const MAX_MESSAGE_LENGTH = 500;
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
-// setTimeout overflows above ~24.8 days, so long waits are split into daily wake-ups
+/** setTimeout overflows above ~24.8 days, so long waits are split into daily wake-ups */
 const MAX_TIMER_DELAY_MS = 24 * 60 * 60 * 1000;
-// Fire slightly after the boundary so `now` is past it when clients re-fetch
+/** Fire slightly after the boundary so `now` is past it when clients re-fetch */
 const TIMER_MARGIN_MS = 250;
-// Incremented by each rescheduleBannerTimer call so overlapping calls create only one timer
+/** Incremented by each rescheduleBannerTimer call so overlapping calls create only one timer */
 let latestBannerTimerScheduleCallNumber = 0;
 
 // ─── Routes ──────────────────────────────────────────────────────────────────

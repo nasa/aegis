@@ -146,8 +146,10 @@ function makeTileSublayer(uuid: string, name = `Layer ${uuid.slice(-1)}`): Subla
   });
 }
 
-// A COG sublayer: type "tile" whose path points at a `.tif` inside its Layers/ folder. Routing to
-// the WebGLTile/GeoTIFF path is driven by the `.tif` extension (there is no isCog flag).
+/**
+ * A COG sublayer: type "tile" whose path points at a `.tif` inside its Layers/ folder. Routing to
+ * the WebGLTile/GeoTIFF path is driven by the `.tif` extension (there is no isCog flag).
+ */
 function makeCogSublayer(uuid: string): Sublayer {
   return generateBlankSublayer({
     uuid,
@@ -158,8 +160,10 @@ function makeCogSublayer(uuid: string): Sublayer {
   });
 }
 
-// Two-entry manifest so bounds calculations don't crash (single-entry manifests
-// access manifest[index+1] unconditionally in getManifestTimeBounds).
+/**
+ * Two-entry manifest so bounds calculations don't crash (single-entry manifests
+ * access manifest[index+1] unconditionally in getManifestTimeBounds).
+ */
 const TIME_MANIFEST: TimeLayerInfo[] = [
   {
     datetime: "2024-01-01T00:00:00.000Z",

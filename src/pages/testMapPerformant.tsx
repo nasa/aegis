@@ -77,7 +77,7 @@ const NAC_COG_S3_URL =
   "https://ares-aegis.s3.us-gov-west-1.amazonaws.com/NAC_POLE_SOUTH_CM_AVG_MERGE_cog.tif";
 
 const VT_PMTILES_URL = `/static/test/contours.pmtiles`;
-// z14 omitted — only 40 tiles exist there; z13 (31k tiles) is the effective max
+/** z14 omitted — only 40 tiles exist there; z13 (31k tiles) is the effective max */
 const VT_MAX_LOD_OVERRIDE = 13;
 
 const DEFAULT_2KM_CIRCLE: CircleConfig = {

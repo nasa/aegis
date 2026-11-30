@@ -16,9 +16,11 @@ import {
   getMissionDefaultPresetUuid,
 } from "store/thunk/thunkPreset";
 
-// Populate the entire store state except User and Interface
-// All api calls used in this function must past in the load test options
-//   in order to work in a headless environment
+/**
+ * Populate the entire store state except User and Interface
+ * All api calls used in this function must past in the load test options
+ *   in order to work in a headless environment
+ */
 export const populateStore = async (params: {
   missionId: number;
   runAudit: boolean;
@@ -108,7 +110,7 @@ export const populateStore = async (params: {
   return wholeStoreState;
 };
 
-// If a rex is running, switch the interface to show the rex pane and EVA actions right panel
+/** If a rex is running, switch the interface to show the rex pane and EVA actions right panel */
 export const setRunningRexView = (params: {
   wholeStoreState: WholeStoreState;
   mission: Mission;
