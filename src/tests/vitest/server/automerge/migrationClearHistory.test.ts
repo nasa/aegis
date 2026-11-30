@@ -18,12 +18,16 @@ import { Migration20261104000000 } from "server/automerge/migrations/Migration20
 import { Migration20261109000000 } from "server/automerge/migrations/Migration20261109000000";
 import { Migration20261110000000 } from "server/automerge/migrations/Migration20261110000000";
 import { Migration20261119000000 } from "server/automerge/migrations/Migration20261119000000";
+import { Migration20261125000000 } from "server/automerge/migrations/Migration20261125000000";
 import { Doc_Listing_db } from "server/database/models/doc_listing.model";
 import { globalValues } from "server/express/global";
 import { generateBlankEVA } from "store/storeUtils/eva";
 import { generateBlankFolder } from "store/storeUtils/folder";
 import { generateBlankMission } from "store/storeUtils/mission";
-import { generateBlankRex } from "store/storeUtils/rex";
+import { generateBlankPoi } from "store/storeUtils/poi";
+import { generateBlankPreset } from "store/storeUtils/preset";
+import { generateBlankPosEntry, generateBlankRex } from "store/storeUtils/rex";
+import { generateBlankStation } from "store/storeUtils/station";
 
 describe("clear Automerge document history", () => {
   let pool: pg.Pool;
@@ -134,6 +138,26 @@ describe("clear Automerge document history", () => {
       for (const source of mission.rexes.rex.posSources) {
         delete (source as Partial<PosSource>).pathColor;
       }
+      // Fields that later migrations remove or backfill, as they were before history compaction.
+      (mission.rexes.rex as RexWithLegacyFields).description =
+        "Previously supported execution notes";
+      mission.rexes.rex.posEntries = [
+        generateBlankPosEntry({ uuid: "pos-entry", location: { lat: -89.5, lng: 45 } }),
+      ];
+      const legacyPosEntry: Partial<PosEntry> = mission.rexes.rex.posEntries[0];
+      delete legacyPosEntry.uncertaintyMeters;
+      delete legacyPosEntry.color;
+      mission.stations.station = generateBlankStation({ uuid: "station" });
+      mission.pois.poi = generateBlankPoi({ uuid: "poi" });
+      mission.presets.preset = generateBlankPreset({ uuid: "preset" });
+      const entitiesWithOwnerId = [
+        mission.evas.eva,
+        mission.stations.station,
+        mission.pois.poi,
+        mission.rexes.rex,
+        mission.presets.preset,
+      ];
+      for (const entity of entitiesWithOwnerId) Object.assign(entity, { ownerId: 1 });
     });
     for (const { handle } of [first, second]) {
       handle.change((mission) => {
@@ -147,13 +171,15 @@ describe("clear Automerge document history", () => {
         legacy.gridRenderMode = "server-file";
         delete legacy.planet;
         delete legacy.earthGridLabelScheme;
+        delete legacy.assets;
+        delete legacy.missionRequestedBy;
       });
     }
     const listings = [first.listing, second.listing];
     const oldUrls = listings.map(({ automergeUrl }) => automergeUrl);
     const schemaMigrations = AUTOMERGE_MIGRATIONS.filter(
       ({ version }) =>
-        version >= Migration20261022000000.version && version <= Migration20261119000000.version
+        version >= Migration20261022000000.version && version <= Migration20261125000000.version
     );
     expect(schemaMigrations).toEqual([
       Migration20261022000000,
@@ -166,6 +192,7 @@ describe("clear Automerge document history", () => {
       Migration20261109000000,
       Migration20261110000000,
       Migration20261119000000,
+      Migration20261125000000,
     ]);
     globalValues.automergeRepo = repo;
 
@@ -175,7 +202,7 @@ describe("clear Automerge document history", () => {
       [
         ...schemaMigrations,
         {
-          version: Migration20261119000000.version + 1,
+          version: Migration20261125000000.version + 1,
           name: "edit-replacement",
           migrate: async (handle, { docListing }) => {
             expect(handle.url).toBe(docListing.automergeUrl);
@@ -191,13 +218,22 @@ describe("clear Automerge document history", () => {
 
     expect(Object.keys(repo.handles)).toEqual([]);
     const reader = makeRepo();
-    for (const listing of listings) {
+    // The replacement, assets, missionRequestedBy, grid backfill, planet initialization, and
+    // later edit; the first mission also has REX description, position entry, and ownerId changes.
+    for (const [listing, changes] of [
+      [first.listing, 9],
+      [second.listing, 6],
+    ] as const) {
       const reloaded = await reader.find<Mission>(listing.automergeUrl as AutomergeUrl);
       expect(reloaded.doc().description).toBe("Edited after replacement");
-      expect(reloaded.doc()).toMatchObject({ planet: "moon", earthGridLabelScheme: "lunar-acc" });
+      expect(reloaded.doc()).toMatchObject({
+        planet: "moon",
+        earthGridLabelScheme: "lunar-acc",
+        assets: {},
+        missionRequestedBy: "",
+      });
       expect(reloaded.doc()).not.toHaveProperty("gridSystem");
-      // The replacement, grid backfill, planet initialization, and later edit.
-      expect(Automerge.getHistory(reloaded.doc())).toHaveLength(4);
+      expect(Automerge.getHistory(reloaded.doc())).toHaveLength(changes);
     }
     const mission = (await reader.find<Mission>(first.listing.automergeUrl as AutomergeUrl)).doc();
     expect(mission.evas.eva.sunEarthFromDate).toBe(true);
@@ -208,6 +244,17 @@ describe("clear Automerge document history", () => {
       "#009CE0",
       "#68BC00",
     ]);
+    expect(mission.rexes.rex).not.toHaveProperty("description");
+    expect(mission.rexes.rex.posEntries?.[0]).toMatchObject({ uncertaintyMeters: 0, color: null });
+    for (const entity of [
+      mission.evas.eva,
+      mission.stations.station,
+      mission.pois.poi,
+      mission.rexes.rex,
+      mission.presets.preset,
+    ]) {
+      expect(entity).not.toHaveProperty("ownerId");
+    }
     await vi.waitFor(async () => {
       expect(await storage.loadRange([first.handle.documentId])).toEqual([]);
       expect(await storage.loadRange([second.handle.documentId])).toEqual([]);

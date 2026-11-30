@@ -58,6 +58,25 @@ Never modify the runtime logic, version, name, or data transformations of an exi
 
 When shared types change, use migration-local historical types to preserve the old migration's original input and output shapes. Only type declarations and type annotations may be adjusted for compatibility; do not add new fields, defaults, or transformations to an old migration to satisfy current types. Keep these type-only edits minimal and avoid reformatting the migration body.
 
+### New Automerge Migrations and the History-Compaction Schema
+
+The history-compaction migration (`Migration20261028000000`, `clear-document-history`) validates each document with `missionValidator` from `src/utils/validateSchemaServer.ts` before it replaces the document. That validator accepts either the current mission schema or a legacy schema built from it. Documents reach the compaction migration before any later migration has run, so the legacy schema must accept the document shape that every later migration expects as input. Otherwise, legacy documents fail with `Cannot replace invalid mission <id>: ...` during deployment.
+
+When a new Automerge migration changes the mission schema (adds, removes, renames, or retypes a field on the mission or any entity in it):
+
+1. **Update the legacy schema** in `validateSchemaServer.ts`, in the same change, with a comment naming the migration:
+   - **Added required field**: remove it from the relevant `required` list (`makeFieldsOptional`).
+   - **Removed field**: add it back to the relevant `properties` with its old type.
+   - **Renamed or retyped field**: do both of the above.
+   - Shared entity schemas are under `legacyDefinitions` (for example `Eva`, `Station`, `POI`, `PosEntry`). Rex and preset schemas are inline under `legacyMissionSchema.properties.rexes` / `.presets` `.additionalProperties`. Never edit `missionSchema` itself; the current branch must stay exact.
+2. **Extend the test** `runs after schema migrations and passes replacement handles to later migrations and release` in `src/tests/vitest/server/automerge/migrationClearHistory.test.ts`:
+   - Add the new migration to `schemaMigrations` (and move the filter's upper bound and the `edit-replacement` version past it).
+   - Put the field into its pre-migration state in the test's legacy setup. The documents are built with current `generateBlank*` helpers, so they already have the new shape; without this step the test passes even when the legacy schema is wrong.
+   - Assert the migrated result and update the expected history length.
+3. Regenerate the schema before running the test (`npm run schema:create:mission`); `.local/schemas/mission.json` is generated from the types and is not rebuilt by Vitest.
+
+`currentMissionValidator` (current schema only) is the check `migrateDocuments` runs after all migrations; do not loosen it.
+
 ## Database Models
 
 Every persistent application table must have its own matching `.model.ts` file in `src/server/database/models/`, including tables created with raw SQL in manual migrations. Define the entity schema and class, add the schema to `allSchemas`, and export the class from `_allModels.ts` in dependency order.
