@@ -88,26 +88,24 @@ async function configureProjection(
   return point;
 }
 
-async function moveToMapCenter(page: Page): Promise<void> {
+async function expectMouseCoordinatesAtMapCenter(page: Page, expected: string): Promise<void> {
   const viewport = page.getBySelector('[data-map-mode="editor"] .ol-viewport');
   await expect.element(viewport).toBeVisible();
-  await waitForMapIdle();
-  const bounds = viewport.element().getBoundingClientRect();
-  const x = bounds.x + bounds.width / 2;
-  const y = bounds.y + bounds.height / 2;
-  await commands.mapPointer("move", x + 8, y + 8);
-  await commands.mapPointer("move", x, y);
-}
-
-async function enableMouseCoordinates(page: Page): Promise<void> {
   const coordinate = page.getByText(/^-?\d+\.\d{6}, -?\d+\.\d{6}$/);
-  await moveToMapCenter(page);
-  if (isVisible(coordinate)) return;
-  const map = page.getBySelector('[data-map-mode="editor"]');
-  await map.getBySelector('svg[data-icon="eye"]').first().click();
-  await expect.element(map.getByText("Map Item Visibility", { exact: true })).toBeVisible();
-  await map.getByText("Mouse Lat/Lon", { exact: true }).click();
-  await moveToMapCenter(page);
+  await expect
+    .poll(async () => {
+      // Dockview can resize the map during startup. Sample its current center.
+      await waitForMapIdle();
+      const bounds = viewport.element().getBoundingClientRect();
+      const x = bounds.x + bounds.width / 2;
+      const y = bounds.y + bounds.height / 2;
+      await commands.mapPointer("move", x + 8, y + 8);
+      await commands.mapPointer("move", x, y);
+      // The overlay renders the latest pointer sample on an animation frame.
+      await waitForMapIdle();
+      return isVisible(coordinate) ? coordinate.element().textContent : null;
+    })
+    .toBe(expected);
 }
 
 for (const projection of ["earth", "lunar", "mercator"] as const) {
@@ -125,15 +123,10 @@ for (const projection of ["earth", "lunar", "mercator"] as const) {
         });
     }
     await mission.open();
-    await enableMouseCoordinates(page);
-    const expectedCoordinate = `${point.lat.toFixed(6)}, ${point.lng.toFixed(6)}`;
-    // Dockview can resize the map after its first pointer sample; read a fresh native center sample.
-    await expect
-      .poll(async () => {
-        await moveToMapCenter(page);
-        return isVisible(page.getByText(expectedCoordinate, { exact: true }));
-      })
-      .toBe(true);
+    await expectMouseCoordinatesAtMapCenter(
+      page,
+      `${point.lat.toFixed(6)}, ${point.lng.toFixed(6)}`
+    );
     // Both fixed-grid projections sample the interior of the same known cell.
     const expectedGrid = projection === "lunar" ? "AZM B95 D44" : "Known-2-2";
     await expect.element(page.getByText(expectedGrid, { exact: true })).toBeVisible();
@@ -154,13 +147,7 @@ test("equatorial lunar coordinates and dynamic LTM grid survive preset toggles a
     doc.presets[mission.ids.presetA].mapGridControl.labelsVisible = false;
   });
   await mission.open();
-  await enableMouseCoordinates(page);
-  await expect
-    .poll(async () => {
-      await moveToMapCenter(page);
-      return isVisible(page.getByText("-0.000100, 0.000100", { exact: true }));
-    })
-    .toBe(true);
+  await expectMouseCoordinatesAtMapCenter(page, "-0.000100, 0.000100");
   // Independent 10 m example from the LGRS reference table, across the equator in band M.
   await expect.element(page.getByText("23MFE -00 Z99", { exact: true })).toBeVisible();
 

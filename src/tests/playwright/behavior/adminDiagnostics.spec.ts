@@ -242,14 +242,14 @@ test("super-admin connection monitors follow isolated visitors, refresh, leave, 
       page.getByText(`success: Joined mission ${mission.id}`, { exact: true })
     ).toBeVisible();
     await expect(page.getByText(maestroName, { exact: true })).toBeVisible();
-    await page.getByTitle("Refresh").click();
+    await page.getByTitle("Refresh", { exact: true }).click();
     await expect(page.getByText(maestroName, { exact: true })).toBeVisible();
     const leaveCard = page
       .getByRole("heading", { name: "missionLeave", exact: true })
       .locator("..");
     await page.getByPlaceholder("Mission ID").nth(1).fill(String(mission.id));
     await leaveCard.getByRole("button", { name: "Emit", exact: true }).click();
-    await page.getByTitle("Refresh").click();
+    await page.getByTitle("Refresh", { exact: true }).click();
     await expect(page.getByText(maestroName, { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Disconnect", exact: true }).click();
     await expect(page.getByText("disconnected", { exact: true }).first()).toBeVisible();
@@ -266,7 +266,7 @@ test("super-admin connection monitors follow isolated visitors, refresh, leave, 
       page.getByText(`success: Joined mission ${mission.id}`, { exact: true })
     ).toBeVisible();
     await expect(page.getByText(dustName, { exact: true })).toBeVisible();
-    await page.getByTitle("Refresh").click();
+    await page.getByTitle("Refresh", { exact: true }).click();
     await expect(page.getByText(dustName, { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Disconnect", exact: true }).click();
     await expect(page.getByText("disconnected", { exact: true }).first()).toBeVisible();
