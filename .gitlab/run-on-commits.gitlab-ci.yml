@@ -86,43 +86,11 @@ node-sbom:
 
 # Test jobs with a database service.
 .test_template:
-  stage: stageless
+  extends: .database-test
   needs:
     - install_dependencies
     - make-dotenv:test
     - z:db-export:prod
-  variables:
-    # define variables used by Node app
-    DB_HOST: postgres-test-container
-    DB_PASS: test-only-password
-    DB_NAME: aegis
-
-    # plug those same variables into the Postgres container we're spinning up
-    POSTGRES_PASSWORD: test-only-password
-    POSTGRES_DB: aegis
-  services:
-    # DOCKER_IMAGE_DATABASE comes from make-test-dotenv job artifact
-    - name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/${DOCKER_IMAGE_DATABASE}
-      alias: postgres-test-container
-      variables:
-        # OpenShift runs containers as a random non-root UID. The default
-        # PGDATA (/var/lib/postgresql/data) is owned by the postgres user
-        # (UID 70 on alpine) and not writable by an arbitrary UID, so initdb
-        # fails silently and postgres never starts. Redirecting PGDATA to
-        # /tmp lets initdb create the data directory regardless of UID.
-        PGDATA: /tmp/pgdata
-  tags: ["openshift"]
-  before_script:
-    - !reference [.npm-toolchain, before_script]
-    # node_modules is shipped as a tarball artifact (see install_dependencies)
-    - tar -xf node_modules.tar
-    # Remove lines from .env file. See "Variable Precedence" section above
-    - sed -i '/DB_PASS/d' .env
-    - sed -i '/DB_HOST/d' .env
-    - sed -i '/DB_NAME/d' .env
-    # OpenShift runners can't write to /d1; redirect file uploads to /tmp.
-    - sed -i 's|^STATIC_DIR=.*|STATIC_DIR=/tmp/aegis-static|' .env
-    - mkdir -p /tmp/aegis-static
 
 .lint-tsc-template:
   stage: stageless
@@ -227,83 +195,22 @@ merge-vitest-coverage:
 
 test-playwright:start:
   stage: stageless
-  tags: ["openshift"]
-  needs: []
-  when: always
-  allow_failure: true
-  script:
-    - echo "Starting all four Playwright regression shards"
-
-# Install Ubuntu dependencies once, in parallel with the deployment image builds.
-prepare-playwright:
-  stage: stageless
-  tags: ["openshift"]
-  image: mcr.microsoft.com/playwright:v1.64.1-jammy
-  allow_failure: true
   needs:
-    - job: test-playwright:start
+    - job: docker:build:apiv1
       artifacts: false
-  cache:
-    key:
-      prefix: playwright-npm
-      files:
-        - package-lock.json
-    paths:
-      - .npm/
-  script:
-    # Install on Ubuntu so every native dependency matches the browser image.
-    - npm ci --cache .npm --prefer-offline
-    - tar -cf node_modules.tar node_modules
-  artifacts:
-    paths:
-      - node_modules.tar
-    expire_in: 1 day
-
-test-playwright:
-  when: on_success
+    - job: make-dotenv:test
+    - job: z:db-export:prod
+      artifacts: false
   allow_failure: true
-  parallel:
-    matrix:
-      - SHARD_INDEX: 1
-      - SHARD_INDEX: 2
-      - SHARD_INDEX: 3
-      - SHARD_INDEX: 4
   variables:
-    NUM_SHARDS: 4
-    GIT_COMMIT: ${CI_COMMIT_SHA}
-    # Avoid @emss/logger's console fallback and remote sends in every shard,
-    # including migrations. Aegis console warnings/errors remain enabled below.
-    AEGIS_TEST_DISABLE_REMOTE_LOGGING: "true"
-  extends: .test_template
-  stage: stageless
-  # Keep this tag in sync with the @playwright/test version in package.json.
-  image: mcr.microsoft.com/playwright:v1.64.1-jammy
-  needs:
-    - prepare-playwright
-    - docker:build:apiv1
-    - make-dotenv:test
-    - z:db-export:prod
-  script:
-    - echo "Running shard ${SHARD_INDEX} of ${NUM_SHARDS}"
-    # loadEnv overrides process variables with .env; quiet the job's copy directly.
-    # Keep warnings and errors visible while suppressing routine API debug output.
-    - sed -i 's/^VITE_PUBLIC_CONSOLE_LOG_LEVEL=.*/VITE_PUBLIC_CONSOLE_LOG_LEVEL=warning/' .env
-    - sed -i 's/^VITE_PUBLIC_REMOTE_LOG_LEVEL=.*/VITE_PUBLIC_REMOTE_LOG_LEVEL=off/' .env
-    - mkdir -p playwright-report
-    - node .gitlab/scripts/load-sql-dump.mjs aegis.sql
-
-    # Run the deployment image's compiled migrations against this shard's DB.
-    - npm run migration:up:run
-    - node .local/automerge/dist/migration.js
-
-    # Run Playwright tests
-    - npm run test:playwright:ci
-  timeout: 30 minutes
-  artifacts:
-    when: always
-    paths:
-      - playwright-report/ # Store Playwright test reports
-    expire_in: 1 day
+    PLAYWRIGHT_PARENT_PIPELINE_ID: $CI_PIPELINE_ID
+  trigger:
+    include:
+      - local: .gitlab/run-playwright.gitlab-ci.yml
+    # The default trigger succeeds when GitLab creates the child pipeline.
+    forward:
+      # Forward the database image from make-dotenv:test before the runner starts services.
+      pipeline_variables: true
 
 .browser-test-template:
   stage: stageless
