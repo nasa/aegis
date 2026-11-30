@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AutomergeUrl } from "@automerge/automerge-repo";
+import type { BrowserContext } from "@playwright/test";
 import { test as base, expect } from "@playwright/test";
 import { Repo } from "@automerge/automerge-repo";
 import { authenticatedAutomergeAdapter } from "./authenticatedAutomerge";
@@ -13,8 +14,48 @@ export { expect } from "@playwright/test";
 
 let validateSeed: ValidateFunction<Mission> | undefined;
 
+const preexistingBannerMaxId = Number(process.env.PLAYWRIGHT_PREEXISTING_BANNER_MAX_ID ?? 0);
+
+/** Hides banners that existed before the run (e.g. real banners in a loaded prod dump). */
+async function hidePreexistingNotificationBanners(context: BrowserContext): Promise<void> {
+  await context.route(/\/api\/v1\/notificationBanner\/active(\?|$)/, async (route) => {
+    try {
+      const response = await route.fetch();
+      if (!response.ok()) {
+        await route.fulfill({ response });
+        return;
+      }
+      const body: WrappedResponse<NotificationBanner[]> = await response.json();
+      await route.fulfill({
+        response,
+        json: {
+          ...body,
+          data: body.data?.filter((banner) => (banner.id ?? 0) > preexistingBannerMaxId),
+        },
+      });
+    } catch {
+      // The page or context closed while the request was in flight.
+      await route.abort().catch((): void => undefined);
+    }
+  });
+}
+
 export const test = base.extend<BehavioralFixtures>({
   scenario: ["planning", { option: true }],
+
+  // Covers the default context and every browser.newContext() in a test.
+  browser: [
+    async ({ browser }, runFixture) => {
+      const newContext = browser.newContext.bind(browser);
+      browser.newContext = async (options) => {
+        const context = await newContext(options);
+        await hidePreexistingNotificationBanners(context);
+        return context;
+      };
+      await runFixture(browser);
+    },
+    { scope: "worker" },
+  ],
 
   page: async ({ page, mission }, runFixture, testInfo) => {
     // This dependency keeps the mission alive until the browser releases its document.
