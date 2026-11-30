@@ -89,7 +89,9 @@ test("mission rules deliver an actual JSON download and imported rules reach a l
   await expect(input).toHaveValue(JSON.stringify(replacement));
   page.once("dialog", (dialog) => dialog.accept());
   await submit.click();
-  await expect(page.getByRole("status")).toContainText("Imported 1 mission rules.");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Imported 1 mission rules." })
+  ).toBeVisible();
   await expect.poll(async () => (await mission.read()).stmRules[ruleId].count).toBe(2);
   await expect(
     row.locator('[data-tooltip-content*="1 matching actions, 0/1 rules satisfied"]').first()
