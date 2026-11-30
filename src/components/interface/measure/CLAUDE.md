@@ -25,6 +25,11 @@ for the selected one.
 | `MeasureHoverValues` (`measure-hover.tsx`) | Left-column value list (totals and values under the pointer)                             |
 | `measure-drawing.tsx`                      | Paper.js drawing: axes, time axis, elevation profile, slope bands, segment labels, hover |
 
+The EVA timeline's expanded traverse profile also draws with `initMeasurePaperRefs` and the
+`measure-drawing.tsx` functions, so changes here affect both graphs; see
+`src/components/interface/timeline/CLAUDE.md`. `drawMouseHover` takes the hovered item type
+(`"measurement"` or `"traverse"`) to choose which map hover to dispatch.
+
 ## Traverse rate and time
 
 - Each measurement has an optional `traverseRate` (km/h), edited in the tab bar to the right of

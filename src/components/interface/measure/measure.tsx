@@ -277,7 +277,7 @@ const Measure: FunctionComponent = () => {
 
 export default Measure;
 
-function initMeasurePaperRefs(
+export function initMeasurePaperRefs(
   measurePaperDataRef: MutableRefObject<MeasurePaperData>,
   measurePaperGroupsRef: MutableRefObject<MeasurePaperGroups>,
   measureDerivedValuesRef: MutableRefObject<MeasureDerivedValues>,

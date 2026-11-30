@@ -8,6 +8,7 @@ import styles from "./timeline.module.css";
 import { getDistanceBetweenTwoCoordinates } from "utils/mapping/geoMath";
 import { useAppDispatch } from "utils/useAppDispatch";
 import { clearMapItemHover } from "store/hover";
+import { setTimelineExpandedTraverseUuid } from "store/interface";
 import throttle from "lodash/throttle";
 import isNil from "lodash/isNil";
 import { STM_Coverage } from "components/panes/stm-legacy/stm-legacy-coverage";
@@ -417,6 +418,20 @@ const NavTimeline: FunctionComponent = () => {
         dispatch(thunkSelectEVASequenceItem({ sequenceItemUuid: sequenceUuid }));
         return;
       }
+    };
+    //double-clicking a traverse expands it across the whole bottom panel
+    paper.view.onDoubleClick = function (event: paper.MouseEvent) {
+      const bkgBlock = paperGroupsRef.current.graphBkg.children.find((block) =>
+        block.contains(
+          new paper.Point(event.point.x, paperDataRef.current.paperVars.timelineTop + 1)
+        )
+      );
+      const sequenceItem = storeRef.current?.sequenceItems?.find(
+        (item) => item.uuid === bkgBlock?.name
+      );
+      if (sequenceItem?.type !== "traverse") return;
+      dispatch(clearMapItemHover());
+      dispatch(setTimelineExpandedTraverseUuid(sequenceItem.uuid));
     };
 
     return () => paper.project.remove();

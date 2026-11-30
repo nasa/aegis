@@ -156,6 +156,10 @@ Any prompt that mentions "map", "OpenLayers", "OL", "ol", tiles, markers, layers
 
 Read `src/components/interface/measure/CLAUDE.md` before changing the measure tool (temporary measurement lines and their terrain profile graph). Measurements are Redux-only, not in the mission document. Each one has an optional `traverseRate` (km/h), entered in the tab bar; when set, the graph shows an `h:mm:ss` time axis along the top, the hovered time, and Tot Time / Time values.
 
+## EVA Timeline and Expanded Traverse Profile
+
+Read `src/components/interface/timeline/CLAUDE.md` before changing the bottom-panel EVA timeline. Double-clicking a traverse in the timeline sets `interface.timelineExpandedTraverseUuid`, which replaces the timeline with a full-width profile of that traverse drawn with the measure tool's graph code (distance x-axis, elevation, slope bands, per-segment distance / elevation change / grade, and an `h:mm:ss` time axis at the traverse's effective rate). "Back to Timeline" or selecting another EVA returns to the timeline.
+
 ## GIS Data Conversion Pipeline
 
 Any prompt about the GIS data processing pipeline (converting GIS drops into AEGIS map products — tiles, COG, PMTiles, GeoJSON, mission grids, `properties.json`/`manifest.json`, or the `register`/Box publish flow) must first read `GIS_data_conversion_pipeline/esri-to-aegis-lunar-southpole/CLAUDE.md` before doing any work.

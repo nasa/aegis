@@ -91,6 +91,7 @@ interface InterfaceState {
   elevationPendingItemUuids: string[];
   timelineShowDistanceFromLander: boolean;
   timelineShowElevation: boolean;
+  timelineExpandedTraverseUuid: string | null; //traverse shown across the whole bottom panel
   slopeColorMode: SlopeColorMode;
   foldersInterface: FoldersInterfaceState;
 }

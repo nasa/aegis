@@ -2,10 +2,11 @@ import type { MutableRefObject } from "react";
 import paper from "paper";
 import { drawMeterMarker } from "../timeline/timeline-drawing";
 import type { Dispatch } from "@reduxjs/toolkit";
-import { clearMapItemHover, setMeasurementHover } from "store/hover";
+import { clearMapItemHover, setMeasurementHover, setSequenceHover } from "store/hover";
 import { getGraphSlopeAtX, getHoverValue } from "utils/paper";
 import { drawSlopeBand, drawSlopeSeparator } from "utils/paperSlope";
 import { formatBearingDegrees } from "utils/mapping/geoMath";
+import { isKnownElevation } from "utils/elevation";
 import { hmmssFromSeconds } from "utils/formatting";
 
 const TIME_AXIS_MINIMUM_TICK_SPACING_PIXELS = 70;
@@ -415,6 +416,70 @@ export function drawMeasureSegmentDistances(
   }
 }
 
+/**
+ * Draws each segment's elevation change and average path grade at the top of the graph.
+ * Labels are skipped for segments too narrow to fit them or without elevation data.
+ */
+export function drawSegmentElevationAndSlopeLabels(
+  measurePaperDataRef: MutableRefObject<MeasurePaperData>,
+  measurePaperGroupsRef: MutableRefObject<MeasurePaperGroups>,
+  pathSegmentDistances: number[] | undefined,
+  pathSegmentElevations: number[][] | null
+): void {
+  const paperVars = measurePaperDataRef.current.paperVars;
+  const paperStyles = measurePaperDataRef.current.styles;
+  const lineSegmentMarksGroup = measurePaperGroupsRef.current.lineSegmentMarksGroup;
+  if (!pathSegmentDistances?.length || !pathSegmentElevations?.length) return;
+  const totalDistance = pathSegmentDistances.reduce((sum, distance) => sum + distance, 0);
+  if (totalDistance === 0) return;
+
+  const minimumSegmentWidthPixels = 56;
+  let segmentLeftX = paperVars.drawingLeft;
+  for (const [segmentIndex, segmentDistance] of pathSegmentDistances.entries()) {
+    const segmentWidth = (segmentDistance / totalDistance) * paperVars.drawingWidth;
+    const labelCenterX = segmentLeftX + segmentWidth / 2;
+    segmentLeftX += segmentWidth;
+
+    const knownElevations = (pathSegmentElevations[segmentIndex] ?? []).filter(isKnownElevation);
+    if (segmentWidth < minimumSegmentWidthPixels || knownElevations.length < 2) continue;
+    const elevationChangeMeters = knownElevations.at(-1) - knownElevations[0];
+    const averageGradeDegrees =
+      segmentDistance > 0
+        ? (Math.atan(elevationChangeMeters / segmentDistance) * 180) / Math.PI
+        : 0;
+
+    lineSegmentMarksGroup.addChild(
+      new paper.Path.Rectangle({
+        point: new paper.Point(labelCenterX - 26, paperVars.drawingTop + 3),
+        size: new paper.Size(52, 30),
+        radius: 3,
+        fillColor: paperStyles.grey2,
+        opacity: 0.85,
+      })
+    );
+    lineSegmentMarksGroup.addChild(
+      new paper.PointText({
+        point: new paper.Point(labelCenterX, paperVars.drawingTop + 15),
+        justification: "center",
+        fontFamily: paperStyles.gNavigatorFontFamilyActivity,
+        fontSize: 11,
+        fillColor: paperStyles.green,
+        content: `${elevationChangeMeters >= 0 ? "+" : ""}${elevationChangeMeters.toFixed(0)} m`,
+      })
+    );
+    lineSegmentMarksGroup.addChild(
+      new paper.PointText({
+        point: new paper.Point(labelCenterX, paperVars.drawingTop + 28),
+        justification: "center",
+        fontFamily: paperStyles.gNavigatorFontFamilyActivity,
+        fontSize: 11,
+        fillColor: paperStyles.grey5,
+        content: `${averageGradeDegrees.toFixed(1)}°`,
+      })
+    );
+  }
+}
+
 function drawLineWithArrowhead(
   startPoint: paper.Point,
   endPoint: paper.Point,
@@ -448,7 +513,8 @@ export const drawMouseHover = (
   measureDerivedValuesRef: MutableRefObject<MeasureDerivedValues>,
   hoverPoint: paper.Point,
   setHoverValues: Function,
-  selectedMeasurementUuid: string
+  selectedItemUuid: string,
+  selectedItemType: "measurement" | "traverse" = "measurement"
 ): void => {
   if (!measurePaperDataRef.current || !measurePaperDataRef.current.paperVars) return;
   const paperVars = measurePaperDataRef.current.paperVars;
@@ -468,7 +534,7 @@ export const drawMouseHover = (
     return;
   }
 
-  if (!selectedMeasurementUuid) return;
+  if (!selectedItemUuid) return;
 
   //draw hover line
   hoverGroup.removeChildren();
@@ -581,10 +647,22 @@ export const drawMouseHover = (
 
   setHoverValues(newHoverValues);
 
-  dispatch(
-    setMeasurementHover({
-      measurementUuid: selectedMeasurementUuid,
-      measurementPercentDistance: (hoverPoint.x - paperVars.drawingLeft) / paperVars.drawingWidth,
-    })
-  );
+  const percentDistance = (hoverPoint.x - paperVars.drawingLeft) / paperVars.drawingWidth;
+  if (selectedItemType === "traverse") {
+    //places the map astronaut at the same fraction of the traverse path
+    dispatch(
+      setSequenceHover({
+        sequenceUuid: selectedItemUuid,
+        sequenceItemPercentElapsed: percentDistance,
+        mapItemType: "traverse",
+      })
+    );
+  } else {
+    dispatch(
+      setMeasurementHover({
+        measurementUuid: selectedItemUuid,
+        measurementPercentDistance: percentDistance,
+      })
+    );
+  }
 };

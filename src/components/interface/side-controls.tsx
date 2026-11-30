@@ -13,10 +13,12 @@ import {
   setRightPanelIsOpen,
   setSectionSelected,
   setAutoBottomPanelOpen,
+  setTimelineExpandedTraverseUuid,
 } from "store/interface";
 
 import { getPaneTypes } from "components/interface/_paneTypes";
 import NavTimeline from "components/interface/timeline/timeline";
+import TraverseProfile from "components/interface/timeline/traverse-profile";
 import paneStyles from "../panes/global-pane-styles.module.css";
 import {
   faChartArea,
@@ -78,6 +80,26 @@ export const BottomControlPanel: FunctionComponent = () => {
     refEqual
   );
 
+  const expandedTraverseUuid = useAppSelector(
+    (state) => state.interface.timelineExpandedTraverseUuid,
+    refEqual
+  );
+  const expandedTraverseIsInSelectedEva = useMissionDocSelector(
+    (mission) =>
+      !!expandedTraverseUuid &&
+      !!mission.evas?.[selectedEvaUuid]?.sequence?.some(
+        (item) => item.type === "traverse" && item.uuid === expandedTraverseUuid
+      ),
+    refEqual
+  );
+
+  // leave the expanded traverse view when its traverse is no longer in the selected EVA
+  useEffect(() => {
+    if (expandedTraverseUuid && !expandedTraverseIsInSelectedEva) {
+      dispatch(setTimelineExpandedTraverseUuid(null));
+    }
+  }, [expandedTraverseUuid, expandedTraverseIsInSelectedEva, dispatch]);
+
   useEffect(() => {
     // Preload the canvas font; navigation may cancel its request.
     new FontFaceObserver("Inter").load().catch(() => {});
@@ -97,7 +119,13 @@ export const BottomControlPanel: FunctionComponent = () => {
       {bottomPanelOpen && (
         <div className={styles.activeComponentBottom}>
           <BottomGutter />
-          {selectedBottomNavItem === "timeline" ? <NavTimeline /> : <Measure />}
+          {selectedBottomNavItem === "measure" ? (
+            <Measure />
+          ) : expandedTraverseIsInSelectedEva ? (
+            <TraverseProfile traverseUuid={expandedTraverseUuid} />
+          ) : (
+            <NavTimeline />
+          )}
         </div>
       )}
     </>

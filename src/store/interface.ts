@@ -14,6 +14,7 @@ export const initialState: InterfaceState = {
   elevationPendingItemUuids: [],
   timelineShowDistanceFromLander: true,
   timelineShowElevation: true,
+  timelineExpandedTraverseUuid: null,
   slopeColorMode: "standard",
   foldersInterface: {},
 };
@@ -74,6 +75,9 @@ export const interfaceSlice = createSlice({
     setShowElevation: (state, action: { payload: boolean }) => {
       state.timelineShowElevation = action.payload;
     },
+    setTimelineExpandedTraverseUuid: (state, action: { payload: string | null }) => {
+      state.timelineExpandedTraverseUuid = action.payload;
+    },
     setSlopeColorMode: (state, action: { payload: SlopeColorMode }) => {
       state.slopeColorMode = action.payload;
     },
@@ -130,6 +134,7 @@ export const {
   removeElevationPending,
   setShowDistanceFromLander,
   setShowElevation,
+  setTimelineExpandedTraverseUuid,
   setSlopeColorMode,
   folderToggleOpenClose,
   setFolderInterfaceEditing,

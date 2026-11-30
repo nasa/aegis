@@ -109,7 +109,7 @@ const getCalcFieldsForActions = (actions: Action[]): ActionsCalculatedFields => 
 const isTerrainReady = (entry: TerrainProfileEntry | undefined): boolean =>
   entry?.status === "ready" && !!entry.profile;
 
-const calcTraverseEffectiveRate = (
+export const calcTraverseEffectiveRate = (
   traverse: Traverse,
   missionTraverseRate: number,
   evaTraverseRate?: number
