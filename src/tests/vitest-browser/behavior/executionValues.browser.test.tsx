@@ -46,7 +46,7 @@ async function openAlphaActions(page: Page, mission: BrowserMission): Promise<Lo
 }
 
 test.describe("Execution policy contracts", () => {
-  test("executed mass and sample IDs preserve zero and signed deltas and respect Maestro ownership", async ({
+  test("executed mass and sample IDs preserve zero and signed deltas and stay editable under Maestro control", async ({
     page,
     mission,
   }) => {
@@ -103,8 +103,10 @@ test.describe("Execution policy contracts", () => {
     action = await openAlphaActions(page, mission);
     // Expansion is local and remains open while navigating between EVA tabs.
     await expect.element(planningField(page, "Sample Marker ID")).toBeVisible();
-    await planningField(page, "Sample Marker ID").click();
-    await expect.poll(() => page.getBySelector("dialog[open]").length).toBe(0);
+    // Collection IDs stay manually writable while the REX is Maestro controlled.
+    await savePlanningField(page, "Sample Marker ID", "CORE-β");
+    await savePlanningField(page, "Container ID", "BAG-3");
+    await savePlanningField(page, "Secondary Container ID", "BOX-4");
     await action.getBySelector('[class*="actionHeadingRexStatusWrapper"]').click();
     await expect
       .element(
@@ -114,15 +116,15 @@ test.describe("Execution policy contracts", () => {
       )
       .toBeVisible();
     await userEvent.keyboard("{Escape}");
-    // Executed mass remains manually writable while collection IDs are Maestro-owned.
+    // Executed mass remains manually writable while the REX is Maestro controlled.
     await savePlanningField(page, "Executed Sample Mass", "900");
     await expect.element(total("Executed Delta Mass (g):")).toMatchTextContent(exactText("+400"));
     const after = await mission.read();
     expect(after.rexes[mission.ids.rexA].actionEntries[mission.ids.rexActionA]).toEqual({
       mass: 900,
-      markerId: "CORE-α",
-      containerId: "BAG-1",
-      secondaryContainerId: "BOX-2",
+      markerId: "CORE-β",
+      containerId: "BAG-3",
+      secondaryContainerId: "BOX-4",
       rexStatus: "complete",
     });
     expect(after.actions).toEqual(before.actions);
@@ -135,7 +137,7 @@ test.describe("Execution policy contracts", () => {
       .toMatchTextContent(exactText("900"));
     await expect
       .element(planningField(page, "Sample Marker ID"))
-      .toMatchTextContent(exactText("CORE-α"));
+      .toMatchTextContent(exactText("CORE-β"));
     await expect.element(total("Executed Delta Mass (g):")).toMatchTextContent(exactText("+400"));
   });
 });
