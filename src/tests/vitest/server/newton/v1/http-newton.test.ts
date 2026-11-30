@@ -1,7 +1,6 @@
 import fixturesJson from "../../../fixtures/newton/responses.json";
 import {
   classifyResponse,
-  newtonCancelTraverse,
   newtonGetTraverse,
   newtonHealth,
   newtonListMaps,
@@ -255,38 +254,6 @@ describe("newtonGetTraverse", () => {
     const fetchFn = mockFetch("getNotFound");
     await newtonGetTraverse("a/b?c", options(fetchFn));
     expect(fetchFn.mock.calls[0][0]).toBe(`${BASE_URL}/traverses/a%2Fb%3Fc`);
-  });
-});
-
-describe("newtonCancelTraverse", () => {
-  it("returns the status after the request", async () => {
-    const fetchFn = mockFetch("deleteRunningLegacy");
-    const result = await newtonCancelTraverse(TRAVERSE_ID, options(fetchFn));
-    expect(fetchFn.mock.calls[0][1]?.method).toBe("DELETE");
-    expect(result.kind === "ok" && result.data.status).toBe("cancelled");
-  });
-
-  it("rejects an unknown id", async () => {
-    const result = await newtonCancelTraverse(TRAVERSE_ID, options(mockFetch("deleteNotFound")));
-    expect(result).toMatchObject({ kind: "rejected", status: 404 });
-  });
-
-  it("rejects an already finished job (409)", async () => {
-    const fetchFn = vi.fn<typeof fetch>(
-      async () =>
-        new Response(
-          JSON.stringify({
-            error: { code: "already_finished", message: "traverse already finished", details: [] },
-          }),
-          { status: 409 }
-        )
-    );
-    const result = await newtonCancelTraverse(TRAVERSE_ID, options(fetchFn));
-    expect(result).toMatchObject({
-      kind: "rejected",
-      status: 409,
-      error: { code: "already_finished" },
-    });
   });
 });
 

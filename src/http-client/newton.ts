@@ -84,29 +84,6 @@ export function getNewtonTraverses(
   );
 }
 
-/**
- * Cancels a Newton job. Only cancel ids whose submission was `reuse: "new"`; the others are
- * shared with other callers. A job that already finished counts as cancelled.
- */
-export async function deleteNewtonTraverse(
-  missionId: number,
-  traverseId: string
-): Promise<NewtonEntryResponse<{ status: NewtonTraverseStatus | null }>> {
-  const response = await clientFetchWithTimeout(
-    `/api/v1/newton/traverses/${encodeURIComponent(traverseId)}?missionId=${missionId}`,
-    { method: "DELETE" },
-    NEWTON_BATCH_TIMEOUT_MS
-  );
-  if (response.status !== 200) {
-    return {
-      status: "error",
-      message: await errorMessage(response),
-      httpStatus: response.status,
-    };
-  }
-  return (await response.json()) as NewtonEntryResponse<{ status: NewtonTraverseStatus | null }>;
-}
-
 export async function getNewtonHealth(): Promise<WrappedResponse<NewtonHealthReport>> {
   const response = await clientFetchWithTimeout("/api/v1/newton/health", undefined, 30_000);
   try {

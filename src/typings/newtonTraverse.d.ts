@@ -35,10 +35,7 @@ type NewtonTraverseError = {
   details: Record<string, unknown>[];
 };
 
-/**
- * Newton accepted the request. `cached` and `deduplicated` ids are shared with other
- * callers, so never cancel them.
- */
+/** Newton accepted the request. */
 type NewtonTraverseSubmission = {
   traverseId: string;
   /** `newtonInputSignature` of the request as sent. */
@@ -92,7 +89,7 @@ type NewtonTraverseSubmitResponse = NewtonEntryResponse<NewtonTraverseSubmission
 type NewtonTraverseResultResponse = NewtonEntryResponse<NewtonTraverseResult>;
 
 /** AEGIS's Newton endpoints, for picking each one's log ids. */
-type NewtonApiRoute = "postTraverses" | "getTraverses" | "deleteTraverse" | "health";
+type NewtonApiRoute = "postTraverses" | "getTraverses" | "health";
 
 /** The Newton endpoints scoped to a mission by `?missionId=`. */
 type NewtonMissionApiRoute = Exclude<NewtonApiRoute, "health">;

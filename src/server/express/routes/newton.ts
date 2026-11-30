@@ -7,7 +7,6 @@ import { buildTraverseProblem } from "server/newton/v1/convert";
 import { newtonHealth } from "server/newton/v1/http-newton";
 import {
   NEWTON_BATCH_CONCURRENCY,
-  cancelNewtonTraverse,
   getNewtonTraverseResult,
   isNewtonEnabled,
   mapWithConcurrency,
@@ -27,13 +26,11 @@ export const NEWTON_MAX_BATCH = 100;
 /** Newton's ids are uuids; anything else is refused before it reaches Newton. */
 const TRAVERSE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const ROUTES: Record<NewtonApiRoute, { routeName: string; httpMethod: "GET" | "POST" | "DELETE" }> =
-  {
-    postTraverses: { routeName: "newton/traverses", httpMethod: "POST" },
-    getTraverses: { routeName: "newton/traverses", httpMethod: "GET" },
-    deleteTraverse: { routeName: "newton/traverses/:traverseId", httpMethod: "DELETE" },
-    health: { routeName: "newton/health", httpMethod: "GET" },
-  };
+const ROUTES: Record<NewtonApiRoute, { routeName: string; httpMethod: "GET" | "POST" }> = {
+  postTraverses: { routeName: "newton/traverses", httpMethod: "POST" },
+  getTraverses: { routeName: "newton/traverses", httpMethod: "GET" },
+  health: { routeName: "newton/health", httpMethod: "GET" },
+};
 
 /** The `apiRoute` fields every Newton route log shares. */
 const routeLogFields = (req: Request, route: NewtonApiRoute, missionId?: number) => ({
@@ -126,12 +123,6 @@ function logRouteError(
         ...fields,
       });
       return;
-    case "deleteTraverse":
-      serverLogger.apiRoute({
-        logId: "api-route:newton/traverses/:traverseId:DELETE:failedToCancelNewtonTraverse",
-        ...fields,
-      });
-      return;
     case "health":
       serverLogger.apiRoute({
         logId: "api-route:newton/health:GET:failedNewtonHealthCheck",
@@ -187,12 +178,6 @@ function viewableMissionId(
           logId: "api-route:newton/traverses:GET:rejectedInvalidMissionId",
           ...fields,
         });
-        break;
-      case "deleteTraverse":
-        serverLogger.apiRoute({
-          logId: "api-route:newton/traverses/:traverseId:DELETE:rejectedInvalidMissionId",
-          ...fields,
-        });
     }
     res.status(400).json({ status: "error", message: "Invalid mission ID" });
     return null;
@@ -220,13 +205,6 @@ function viewableMissionId(
       case "getTraverses":
         serverLogger.apiRoute({
           logId: "api-route:newton/traverses:GET:unauthorizedRequestMissingViewPermission",
-          ...fields,
-        });
-        break;
-      case "deleteTraverse":
-        serverLogger.apiRoute({
-          logId:
-            "api-route:newton/traverses/:traverseId:DELETE:unauthorizedRequestMissingViewPermission",
           ...fields,
         });
     }
@@ -338,27 +316,6 @@ router.get("/traverses", async (req: Request, res: Response): Promise<void> => {
       getNewtonTraverseResult(id, raw)
     );
     res.status(200).json({ status: "success", message: "Newton traverses", data });
-  } catch (error) {
-    answerError(req, res, route, error, missionId);
-  }
-});
-
-/**
- * Cancels a Newton job. Callers must only cancel ids their own POST created (`reuse:
- * "new"`): `cached` and `deduplicated` ids are shared with other callers.
- */
-router.delete("/traverses/:traverseId", async (req: Request, res: Response): Promise<void> => {
-  const route = "deleteTraverse";
-  let missionId: number;
-  try {
-    missionId = viewableMissionId(req, res, route);
-    if (!missionId) return;
-    const { traverseId } = req.params;
-    if (typeof traverseId !== "string" || !TRAVERSE_ID.test(traverseId)) {
-      throw new RequestError("invalid traverse id", 400);
-    }
-    const result = await cancelNewtonTraverse(traverseId);
-    res.status(result.status === "success" ? 200 : (result.httpStatus ?? 503)).json(result);
   } catch (error) {
     answerError(req, res, route, error, missionId);
   }

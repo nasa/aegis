@@ -116,11 +116,6 @@ declare namespace Newton {
     error?: Error;
   }
 
-  interface CancelTraverseResponse {
-    status: WorkStatus;
-    cancel_requested?: boolean;
-  }
-
   interface MapsResponse {
     maps: MapInfo[];
     next_cursor?: string | null;

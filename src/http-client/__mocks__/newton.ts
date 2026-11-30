@@ -25,14 +25,6 @@ export const getNewtonTraverses = vi.fn(async (_missionId: number, traverseIds: 
   traverseIds.map((): NewtonTraverseResultResponse => notConfigured)
 );
 
-export const deleteNewtonTraverse = vi.fn(
-  async (): Promise<NewtonEntryResponse<{ status: NewtonTraverseStatus | null }>> => ({
-    status: "success",
-    message: "Nothing to cancel",
-    data: { status: null },
-  })
-);
-
 export const getNewtonHealth = vi.fn(async (): Promise<WrappedResponse<NewtonHealthReport>> => ({
   status: "success",
   message: "Newton health",

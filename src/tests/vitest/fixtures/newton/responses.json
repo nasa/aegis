@@ -80,16 +80,6 @@
     "contentType": "application/json",
     "body": "{\"method\":\"astar\",\"runtime\":46701,\"path\":null,\"request_hash\":\"v1:6d48ebddd610aea55819a695bd946ff8c200bb7612125bc4d5151fc3a5cb53b3\",\"effective_problem\":{\"method\":\"astar\",\"waypoints\":[[33.5021945,-84.223397],[33.529543847174324,-84.22158866054008]],\"slope_limit\":19,\"slope_buffer_m\":0,\"planet\":\"moon\",\"subpixel_hazard_penalty\":0,\"slope_map\":\"ms3_slope\"},\"map_info\":[{\"planet\":\"moon\",\"type\":\"slope\",\"name\":\"ms3_slope\",\"crs\":\"PROJCS[\\\"Moon (2015) - Sphere / Ocentric / South Polar\\\",GEOGCS[\\\"Moon (2015) - Sphere / Ocentric\\\",DATUM[\\\"Moon (2015) - Sphere\\\",SPHEROID[\\\"Moon (2015) - Sphere\\\",1737400,0,AUTHORITY[\\\"IAU\\\",\\\"30100\\\"]],AUTHORITY[\\\"IAU\\\",\\\"30100\\\"]],PRIMEM[\\\"Reference Meridian\\\",0,AUTHORITY[\\\"IAU\\\",\\\"30100\\\"]],UNIT[\\\"degree\\\",0.0174532925199433,AUTHORITY[\\\"EPSG\\\",\\\"9122\\\"]],AUTHORITY[\\\"IAU\\\",\\\"30100\\\"]],PROJECTION[\\\"Polar_Stereographic\\\"],PARAMETER[\\\"latitude_of_origin\\\",-90],PARAMETER[\\\"central_meridian\\\",0],PARAMETER[\\\"scale_factor\\\",1],PARAMETER[\\\"false_easting\\\",0],PARAMETER[\\\"false_northing\\\",0],UNIT[\\\"metre\\\",1,AUTHORITY[\\\"EPSG\\\",\\\"9001\\\"]],AXIS[\\\"Easting\\\",NORTH],AXIS[\\\"Northing\\\",NORTH],AUTHORITY[\\\"IAU\\\",\\\"30135\\\"]]\",\"extent\":[71470,118030,129310,159820],\"resolution\":[1,1],\"description\":\"Minisim 3 slope in AEGIS probably\"}],\"status\":\"cancelled\",\"traverse_problem\":{\"planet\":\"moon\",\"waypoints\":[[33.5021945,-84.223397],[33.529543847174324,-84.22158866054008]],\"slope_limit\":19,\"slope_buffer\":null,\"slope_buffer_m\":null,\"obstacle_buffer\":null,\"obstacle_buffer_m\":null,\"resolution\":null,\"method\":null,\"vehicle\":null,\"subpixel_hazard_penalty\":null},\"cancel_requested\":true}"
   },
-  "deleteNotFound": {
-    "status": 404,
-    "contentType": "application/json",
-    "body": "{\"error\":{\"details\":[],\"message\":\"traverse not found: 00000000-0000-4000-8000-000000000000\",\"code\":\"not_found\"}}"
-  },
-  "deleteRunningLegacy": {
-    "status": 202,
-    "contentType": "application/json",
-    "body": "{\"status\": \"cancelled\"}"
-  },
   "proxy502": {
     "status": 502,
     "contentType": "text/html; charset=iso-8859-1",

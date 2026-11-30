@@ -4,7 +4,6 @@
  */
 import { lineStringToAegisPoints, lonLatToAegisPoint } from "server/newton/v1/convert";
 import {
-  newtonCancelTraverse,
   newtonGetTraverse,
   newtonOptionsFromEnv,
   newtonPostTraverse,
@@ -138,21 +137,4 @@ export async function getNewtonTraverseResult(
     message: "Newton traverse",
     data: toNewtonTraverseResult(traverseId, result.data, raw),
   };
-}
-
-/**
- * `DELETE /traverses/:id`. A job that already finished (`409`) or that Newton no longer
- * knows (`404`) counts as cancelled.
- */
-export async function cancelNewtonTraverse(
-  traverseId: string
-): Promise<NewtonEntryResponse<{ status: NewtonTraverseStatus | null }>> {
-  const result = await newtonCancelTraverse(traverseId);
-  if (result.kind === "ok") {
-    return { status: "success", message: "Cancel requested", data: { status: result.data.status } };
-  }
-  if (result.kind === "rejected" && (result.status === 404 || result.status === 409)) {
-    return { status: "success", message: "Nothing to cancel", data: { status: null } };
-  }
-  return failedEntry(result);
 }

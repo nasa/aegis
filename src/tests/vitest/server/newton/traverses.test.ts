@@ -1,6 +1,5 @@
 // @vitest-environment node
 const newton = vi.hoisted(() => ({
-  newtonCancelTraverse: vi.fn(),
   newtonPostTraverse: vi.fn(),
   newtonGetTraverse: vi.fn(),
 }));
@@ -11,7 +10,6 @@ vi.mock("server/newton/v1/http-newton", async (importOriginal) => ({
 
 import { buildTraverseProblem } from "server/newton/v1/convert";
 import {
-  cancelNewtonTraverse,
   getNewtonTraverseResult,
   mapWithConcurrency,
   simplifyToleranceM,
@@ -206,41 +204,6 @@ describe("getNewtonTraverseResult", () => {
       status: "error",
       httpStatus: 404,
       error,
-    });
-  });
-});
-
-describe("cancelNewtonTraverse", () => {
-  test("returns Newton's status after a cancel", async () => {
-    newton.newtonCancelTraverse.mockResolvedValue({
-      kind: "ok",
-      status: 202,
-      data: { status: "cancelled", cancel_requested: true },
-    });
-    await expect(cancelNewtonTraverse(ID)).resolves.toMatchObject({
-      status: "success",
-      data: { status: "cancelled" },
-    });
-  });
-
-  test.each([404, 409])("treats Newton's %i as nothing to cancel", async (status) => {
-    newton.newtonCancelTraverse.mockResolvedValue({
-      kind: "rejected",
-      status,
-      error: { code: "x", message: "x", details: [] },
-    });
-    await expect(cancelNewtonTraverse(ID)).resolves.toEqual({
-      status: "success",
-      message: "Nothing to cancel",
-      data: { status: null },
-    });
-  });
-
-  test("answers 503 when Newton is unreachable", async () => {
-    newton.newtonCancelTraverse.mockResolvedValue(transient);
-    await expect(cancelNewtonTraverse(ID)).resolves.toMatchObject({
-      status: "error",
-      httpStatus: 503,
     });
   });
 });

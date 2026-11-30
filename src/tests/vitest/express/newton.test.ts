@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({
   debug: vi.fn(),
   submitNewtonTraverse: vi.fn(),
   getNewtonTraverseResult: vi.fn(),
-  cancelNewtonTraverse: vi.fn(),
   isNewtonEnabled: vi.fn(),
   newtonHealth: vi.fn(),
 }));
@@ -26,7 +25,6 @@ vi.mock("server/newton/traverses", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   submitNewtonTraverse: mocks.submitNewtonTraverse,
   getNewtonTraverseResult: mocks.getNewtonTraverseResult,
-  cancelNewtonTraverse: mocks.cancelNewtonTraverse,
   isNewtonEnabled: mocks.isNewtonEnabled,
 }));
 vi.mock("server/newton/v1/http-newton", () => ({ newtonHealth: mocks.newtonHealth }));
@@ -59,7 +57,6 @@ const submitted: NewtonTraverseSubmitResponse = {
 const POST = "/api/v1/newton/traverses?missionId=7";
 const getUrl = (ids: string, extra = "") =>
   `/api/v1/newton/traverses?missionId=7&ids=${ids}${extra}`;
-const deleteUrl = (id: string) => `/api/v1/newton/traverses/${id}?missionId=7`;
 
 let planet: Planet;
 
@@ -276,38 +273,6 @@ describe("GET /traverses", () => {
   });
 });
 
-describe("DELETE /traverses/:traverseId", () => {
-  it("cancels the job", async () => {
-    const cancelled = {
-      status: "success",
-      message: "Cancel requested",
-      data: { status: "cancelled" },
-    };
-    mocks.cancelNewtonTraverse.mockResolvedValue(cancelled);
-    const response = await supertest(app).delete(deleteUrl(ID));
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual(cancelled);
-    expect(mocks.cancelNewtonTraverse).toHaveBeenCalledWith(ID);
-    expect(mocks.getAutomergeMissionHandle).not.toHaveBeenCalled();
-  });
-
-  it("answers Newton's failure status", async () => {
-    mocks.cancelNewtonTraverse.mockResolvedValue({
-      status: "error",
-      message: "Newton is unavailable",
-      httpStatus: 503,
-    });
-    expect((await supertest(app).delete(deleteUrl(ID))).status).toBe(503);
-  });
-
-  it("is 400 for an invalid id and 401 without view", async () => {
-    expect((await supertest(app).delete(deleteUrl("nope"))).status).toBe(400);
-    mocks.hasPerms.mockReturnValue(false);
-    expect((await supertest(app).delete(deleteUrl(ID))).status).toBe(401);
-    expect(mocks.cancelNewtonTraverse).not.toHaveBeenCalled();
-  });
-});
-
 describe("log ids", () => {
   const unavailable = () => {
     throw new Error("boom");
@@ -330,13 +295,6 @@ describe("log ids", () => {
       () => supertest(app).get(getUrl(ID)),
       "api-route:newton/traverses:GET:failedToGetNewtonTraverses",
       () => mocks.getNewtonTraverseResult.mockImplementation(unavailable),
-    ],
-    [
-      "DELETE",
-      "newton/traverses/:traverseId",
-      () => supertest(app).delete(deleteUrl(ID)),
-      "api-route:newton/traverses/:traverseId:DELETE:failedToCancelNewtonTraverse",
-      () => mocks.cancelNewtonTraverse.mockImplementation(unavailable),
     ],
     [
       "GET",
@@ -373,13 +331,6 @@ describe("log ids", () => {
         supertest(app).get(`/api/v1/newton/traverses?missionId=${missionId}&ids=${ID}`),
       "api-route:newton/traverses:GET",
       "newton/traverses",
-    ],
-    [
-      "DELETE",
-      (missionId: string) =>
-        supertest(app).delete(`/api/v1/newton/traverses/${ID}?missionId=${missionId}`),
-      "api-route:newton/traverses/:traverseId:DELETE",
-      "newton/traverses/:traverseId",
     ],
   ])(
     "%s logs rejected requests with its own ids",

@@ -7,7 +7,7 @@ import {
   getTerrainProfile,
   getTerrainProfiles,
 } from "http-client/terrainProfile";
-import { deleteNewtonTraverse, getNewtonTraverses, postNewtonTraverses } from "http-client/newton";
+import { getNewtonTraverses, postNewtonTraverses } from "http-client/newton";
 import { deleteLayers, upsertLayers } from "http-client/layer";
 import { deleteSublayers, upsertSublayers } from "http-client/sublayer";
 import { generateBlankLayer } from "store/storeUtils/layer";
@@ -308,26 +308,6 @@ describe("Newton traverse client", () => {
       `/api/v1/newton/traverses?missionId=42&ids=${ID}&raw=1`,
       expect.anything()
     );
-  });
-
-  test("deletes a job and returns the HTTP status of a failure", async () => {
-    mockFetchResponse({ status: "success", message: "ok", data: { status: "cancelled" } });
-    await deleteNewtonTraverse(42, ID);
-    expect(global.fetch).toHaveBeenCalledWith(
-      `/api/v1/newton/traverses/${ID}?missionId=42`,
-      expect.objectContaining({ method: "DELETE" })
-    );
-
-    global.fetch = vi.fn().mockResolvedValue({
-      status: 503,
-      statusText: "Service Unavailable",
-      json: async () => ({ message: "Newton is unavailable" }),
-    });
-    await expect(deleteNewtonTraverse(42, ID)).resolves.toEqual({
-      status: "error",
-      message: "Newton is unavailable",
-      httpStatus: 503,
-    });
   });
 });
 

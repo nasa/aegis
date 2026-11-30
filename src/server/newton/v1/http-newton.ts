@@ -42,10 +42,6 @@ const isPostTraverseResponse: BodyCheck<Newton.PostTraverseResponse> = (
 const isTraverse: BodyCheck<Newton.Traverse> = (body): body is Newton.Traverse =>
   isRecord(body) && isWorkStatus(body.status);
 
-const isCancelResponse: BodyCheck<Newton.CancelTraverseResponse> = (
-  body
-): body is Newton.CancelTraverseResponse => isRecord(body) && isWorkStatus(body.status);
-
 /** Reads the configured client options from the environment. */
 export function newtonOptionsFromEnv(): NewtonClientOptions {
   const timeout = Number(process.env.NEWTON_TIMEOUT_MS);
@@ -130,7 +126,7 @@ export function classifyResponse<T>(
 
 async function request<T>(
   options: NewtonClientOptions,
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST",
   path: string,
   isExpected: BodyCheck<T>,
   body?: unknown
@@ -235,16 +231,4 @@ export function newtonGetTraverse(
   options: NewtonClientOptions = newtonOptionsFromEnv()
 ): Promise<NewtonResult<Newton.Traverse>> {
   return request(options, "GET", traversePath(traverseId), isTraverse);
-}
-
-/**
- * `DELETE /traverses/:id`. A running job reports `in_progress` until it stops, so poll
- * `newtonGetTraverse` for the final state. Never cancel a job that came back
- * `deduplicated` or `cached`: it's shared with other callers.
- */
-export function newtonCancelTraverse(
-  traverseId: string,
-  options: NewtonClientOptions = newtonOptionsFromEnv()
-): Promise<NewtonResult<Newton.CancelTraverseResponse>> {
-  return request(options, "DELETE", traversePath(traverseId), isCancelResponse);
 }
