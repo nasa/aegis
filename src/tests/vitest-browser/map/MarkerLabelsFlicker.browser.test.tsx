@@ -5,12 +5,11 @@
  * Regression tests for the OpenLayers marker-label flicker during a running REX.
  *
  * A running REX relabels every crew position once a second ("04m17s ago / EV1
- * (T)") and `useRexPetTime` ticks at 100 ms, so `runLayout` re-runs ten times a
- * second. Two defects fell out of that:
+ * (T)"), so `runLayout` re-runs every PET second. Two defects fell out of that:
  *
  *  1. Every label on the map was rewritten on each pass — `setCoordinates` and
  *     a freshly allocated `anchorCoord` array both fire an OL change event on
- *     identity alone — so static station/POI labels repainted at 10 Hz.
+ *     identity alone — so static station/POI labels repainted once a second.
  *  2. Each new position text added a canvas to an unbounded style cache, and an
  *     entry to OL's global 1024-slot icon-image cache keyed off it, which then
  *     evicted the labels still on screen.

@@ -683,10 +683,10 @@ export function MarkerLabels(): null {
 
       let feature = labelSource.getFeatureById(info.id) as Feature<Point> | null;
       if (feature) {
-        // Only touch what actually changed. runLayout re-runs on every PET
-        // tick, and both `setCoordinates` and a fresh `anchorCoord` array
+        // Only touch what actually changed. runLayout re-runs every PET
+        // second, and both `setCoordinates` and a fresh `anchorCoord` array
         // fire a change event on identity alone, which repaints every label
-        // on the map 10x a second even when nothing about it moved.
+        // on the map even when nothing about it moved.
         if (!dragCoord) {
           const geometry = feature.getGeometry()!;
           const current = geometry.getCoordinates();
