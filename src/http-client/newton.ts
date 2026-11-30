@@ -16,24 +16,49 @@ async function errorMessage(response: globalThis.Response): Promise<string> {
   return message;
 }
 
-/** Calls a batch route and returns one entry per item, in order. */
+const failedEntries = (
+  count: number,
+  message: string,
+  httpStatus?: number
+): NewtonEntryResponse<never>[] =>
+  Array.from({ length: count }, () =>
+    httpStatus ? { status: "error", message, httpStatus } : { status: "error", message }
+  );
+
+/** Why a request got no response: a timeout or a network error. */
+function noResponseMessage(error: unknown): string {
+  const name = (error as { name?: unknown })?.name;
+  if (name === "AbortError") return `No response within ${NEWTON_REQUEST_TIMEOUT_MS / 1000} s`;
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Calls a batch route and returns one entry per item, in order. Never throws: an HTTP error,
+ * no answer, or a malformed body gives every entry an error. Only an HTTP error has `httpStatus`.
+ */
 async function batch<T>(
   url: string,
   init: RequestInit,
   count: number
 ): Promise<NewtonEntryResponse<T>[]> {
-  const response = await clientFetchWithTimeout(url, init, NEWTON_REQUEST_TIMEOUT_MS);
-  if (response.status !== 200) {
-    const message = await errorMessage(response);
-    return Array.from({ length: count }, () => ({
-      status: "error" as const,
-      message,
-      httpStatus: response.status,
-    }));
+  let response: globalThis.Response;
+  try {
+    response = await clientFetchWithTimeout(url, init, NEWTON_REQUEST_TIMEOUT_MS);
+  } catch (error) {
+    return failedEntries(count, noResponseMessage(error));
   }
-  const body = (await response.json()) as WrappedResponse<NewtonEntryResponse<T>[]>;
-  if (body.status !== "success" || !Array.isArray(body.data) || body.data.length !== count)
-    throw new Error("Invalid Newton traverse batch response");
+  if (response.status !== 200) {
+    return failedEntries(count, await errorMessage(response), response.status);
+  }
+  let body: WrappedResponse<NewtonEntryResponse<T>[]>;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (body?.status !== "success" || !Array.isArray(body.data) || body.data.length !== count) {
+    return failedEntries(count, "Invalid Newton traverse batch response");
+  }
   return body.data;
 }
 

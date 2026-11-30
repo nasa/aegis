@@ -288,11 +288,53 @@ describe("Newton traverse client", () => {
     ]);
   });
 
-  test("rejects a batch response with the wrong number of entries", async () => {
-    mockFetchResponse({ status: "success", data: [] });
-    await expect(postNewtonTraverses(42, [traverse])).rejects.toThrow(
-      "Invalid Newton traverse batch response"
-    );
+  test.each([
+    ["the wrong number of entries", () => mockFetchResponse({ status: "success", data: [] })],
+    ["a failure status", () => mockFetchResponse({ status: "error", message: "nope" })],
+    [
+      "a body that isn't JSON",
+      () => {
+        global.fetch = vi.fn().mockResolvedValue({
+          status: 200,
+          json: () => Promise.reject(new SyntaxError("Unexpected token <")),
+        });
+      },
+    ],
+  ])("turns a batch response with %s into per-entry errors", async (_case, respond) => {
+    respond();
+    await expect(postNewtonTraverses(42, [traverse, traverse])).resolves.toEqual([
+      { status: "error", message: "Invalid Newton traverse batch response" },
+      { status: "error", message: "Invalid Newton traverse batch response" },
+    ]);
+  });
+
+  test("turns a network error into per-entry errors without an httpStatus", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    await expect(getNewtonTraverses(42, [ID, ID])).resolves.toEqual([
+      { status: "error", message: "Failed to fetch" },
+      { status: "error", message: "Failed to fetch" },
+    ]);
+  });
+
+  test("turns a timeout into per-entry errors without an httpStatus", async () => {
+    vi.useFakeTimers();
+    try {
+      global.fetch = vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init.signal.addEventListener("abort", () =>
+              reject(new DOMException("This operation was aborted", "AbortError"))
+            );
+          })
+      ) as unknown as typeof fetch;
+      const pending = postNewtonTraverses(42, [traverse]);
+      await vi.advanceTimersByTimeAsync(20_000);
+      await expect(pending).resolves.toEqual([
+        { status: "error", message: "No response within 20 s" },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("gets jobs by id, with raw only when asked", async () => {
