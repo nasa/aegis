@@ -16,10 +16,17 @@ export default class DB {
   };
 
   async executeQuery(query: string, values: unknown[] = []): Promise<void> {
+    await this.queryRows(query, values);
+  }
+
+  async queryRows<T extends Record<string, unknown>>(
+    query: string,
+    values: unknown[] = []
+  ): Promise<T[]> {
     const client = new Client(this.DBConfig);
     try {
       await client.connect();
-      await client.query(query, values);
+      return (await client.query<T>(query, values)).rows;
     } finally {
       await client.end();
     }
