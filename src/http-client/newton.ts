@@ -1,7 +1,7 @@
 import { clientFetchWithTimeout } from "utils/fetch-with-timeout";
 
-/** A batch can wait on several Newton calls (~65 s timeout each), four at a time. */
-const NEWTON_BATCH_TIMEOUT_MS = 120_000;
+/** A Newton route answers in well under a second; longer means Newton isn't answering. */
+const NEWTON_REQUEST_TIMEOUT_MS = 20_000;
 
 /** Poll intervals while a job is unfinished: 2, 4, 8, then every 10 s. */
 export const NEWTON_POLL_BACKOFF_MS = [2_000, 4_000, 8_000, 10_000] as const;
@@ -31,7 +31,7 @@ async function batch<T>(
   init: RequestInit,
   count: number
 ): Promise<NewtonEntryResponse<T>[]> {
-  const response = await clientFetchWithTimeout(url, init, NEWTON_BATCH_TIMEOUT_MS);
+  const response = await clientFetchWithTimeout(url, init, NEWTON_REQUEST_TIMEOUT_MS);
   if (response.status !== 200) {
     const message = await errorMessage(response);
     return Array.from({ length: count }, () => ({

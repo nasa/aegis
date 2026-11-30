@@ -6,7 +6,7 @@
  */
 import { serverLogger } from "utils/logging/serverLogger";
 
-export const NEWTON_DEFAULT_TIMEOUT_MS = 65_000;
+export const NEWTON_DEFAULT_TIMEOUT_MS = 15_000;
 
 const MESSAGE_SNIPPET_LENGTH = 200;
 

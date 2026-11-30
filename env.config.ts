@@ -219,8 +219,8 @@ export const config: DotenvConfig<typeof environments> = {
    * the API needs `NODE_EXTRA_CA_CERTS` pointing at `.env.local.cert.pem` (see the README).
    */
   NEWTON_BASE_URL: { default: "https://jsxim-gisproc1.ndc.nasa.gov/api/v1" },
-  // Per-request timeout. Just over the ~60 s proxy timeout in front of Newton.
-  NEWTON_TIMEOUT_MS: { default: "65000" },
+  // Per-call timeout. Under the browser's 20 s, so a slow Newton answers 503 before it gives up.
+  NEWTON_TIMEOUT_MS: { default: "15000" },
 
   /**
    * Logging
