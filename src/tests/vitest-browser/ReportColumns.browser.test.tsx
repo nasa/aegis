@@ -137,11 +137,22 @@ describe("Report column controls", () => {
       ...harness.container.querySelectorAll<HTMLElement>(`.${styles.rotatedLabel}`),
     ];
     expect(labels()[0].textContent).toBe(longName);
-    expect(labels()[1].textContent).toBe(`REX: ${rexName}`);
-    expect(labels()[2].textContent).toBe(`REX: ${secondRexName}`);
-    expect(labels()[1].getBoundingClientRect().bottom).toBeLessThan(
-      labels()[0].getBoundingClientRect().bottom
-    );
+    expect(Array.from(labels()[1].children, (line) => line.textContent)).toEqual([
+      longName,
+      `REX: ${rexName}`,
+    ]);
+    expect(Array.from(labels()[2].children, (line) => line.textContent)).toEqual([
+      longName,
+      `REX: ${secondRexName}`,
+    ]);
+    const textBottom = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects()[0].bottom;
+    };
+    const planTextBottom = textBottom(labels()[0]);
+    expect(textBottom(labels()[1].children[0])).toBeCloseTo(planTextBottom);
+    expect(textBottom(labels()[1].children[1])).toBeCloseTo(planTextBottom - 12);
     expect(getComputedStyle(labels()[1].parentElement!).backgroundColor).toBe(
       getComputedStyle(labels()[3].parentElement!).backgroundColor
     );
@@ -180,7 +191,10 @@ describe("Report column controls", () => {
         reportSetColumnDerivedData({
           reportId,
           data: {
-            visibleColumns: [{ ...columns[0], label: name }],
+            visibleColumns: [
+              { ...columns[0], label: name },
+              { ...columns[1], groupLabel: name, label: name },
+            ],
             resolvedBaselineKey: "eva",
             visibleRowIds: null,
             sequenceByColumnKey: {
@@ -208,6 +222,14 @@ describe("Report column controls", () => {
       expect(
         harness.container.querySelector(`.${styles.header}`)!.getBoundingClientRect().height
       ).toBeLessThanOrEqual(261);
+      const rexLabelLines = harness.container.querySelectorAll<HTMLElement>(
+        `.${styles.rexLabel} > span`
+      );
+      expect(rexLabelLines).toHaveLength(2);
+      for (const line of rexLabelLines) {
+        expect(line.scrollHeight).toBeGreaterThan(line.clientHeight);
+        expect(getComputedStyle(line).textOverflow).toBe("ellipsis");
+      }
       for (const label of harness.container.querySelectorAll<HTMLElement>(
         `.${styles.rotatedLabel}`
       )) {

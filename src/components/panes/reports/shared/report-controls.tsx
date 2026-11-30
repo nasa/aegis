@@ -10,7 +10,7 @@ import {
 } from "store/report";
 import { Button, Checkbox, Dropdown } from "components/interface/form/globalFields";
 import { faCodeCompare } from "@fortawesome/free-solid-svg-icons";
-import { formatReportColumnLabel } from "utils/evaReportColumns";
+import { formatReportColumnLabel, getReportRexEvaName } from "utils/evaReportColumns";
 import ReportCampaignsDialog from "./report-campaigns-dialog";
 import ReportColumnPanel from "./report-column-panel";
 import { useReportId } from "../reports-context";
@@ -21,7 +21,7 @@ const REX_STATUS_FILTER_OPTIONS: { value: RexStatusFilter; label: string }[] = [
   { value: "completeOnly", label: "Completed only" },
 ];
 
-/** Non-breaking indent for REX entries nested under their as-planned EVA. */
+/** Non-breaking indent for options that only display the REX name. */
 const REX_OPTION_INDENT = "\u00a0\u00a0\u00a0";
 
 /**
@@ -79,11 +79,17 @@ const ReportControls: FunctionComponent<{
         >
           {allColumns
             .filter((column) => !hiddenColumns.includes(column.key))
-            .map((column) => (
-              <option key={column.key} value={column.key}>
-                {`${column.isRex ? REX_OPTION_INDENT : ""}${formatReportColumnLabel(column)}`}
-              </option>
-            ))}
+            .map((column) => {
+              const evaName = getReportRexEvaName(column);
+              const columnName = formatReportColumnLabel(column);
+              const indent = column.isRex && !evaName ? REX_OPTION_INDENT : "";
+              const label = evaName ? `${evaName} / ${columnName}` : columnName;
+              return (
+                <option key={column.key} value={column.key}>
+                  {`${indent}${label}`}
+                </option>
+              );
+            })}
         </Dropdown>
       </div>
       <Button

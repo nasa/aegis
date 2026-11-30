@@ -8,6 +8,9 @@ export const STM_COVERAGE_ORPHAN_GROUP_LABEL = "Other REXes";
 
 export const getReportRexName = (name: string): string => name.trim() || "Unnamed execution";
 
+export const getReportRexEvaName = (column: EvaReportColumn): string | undefined =>
+  column.isRex && column.groupKey !== STM_COVERAGE_ORPHAN_GROUP_KEY ? column.groupLabel : undefined;
+
 export const formatReportColumnLabel = (column: EvaReportColumn): string =>
   column.isRex
     ? `REX: ${column.label}`

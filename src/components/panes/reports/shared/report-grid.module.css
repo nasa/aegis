@@ -362,7 +362,23 @@
   text-indent: -12px;
 }
 
-[data-executed="true"] > .rotatedLabel {
+.rexLabel {
+  padding-top: 8px;
+  white-space: nowrap;
+  text-indent: 0;
+}
+
+.rexLabel > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rexLabel > span + span {
+  padding-inline-start: 12px;
+}
+
+[data-executed="true"] > .rotatedLabel:not(.rexLabel) {
   margin-bottom: 12px;
 }
 
