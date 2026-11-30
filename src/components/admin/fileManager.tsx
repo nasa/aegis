@@ -33,7 +33,6 @@ const FileManager: FunctionComponent<{
   const action = useAsyncStatus();
   const { path, setFileList, isUsed } = { ...props };
   const [dirListing, setDirListing] = useState<fileState[]>([]);
-  const [refreshDirectoryListing, setRefreshDirectoryListing] = useState(false);
   const [sortBy, setSortBy] = useState("name");
   const [hideDirectoryListing, setHideDirectoryListing] = useState(false);
 
@@ -78,13 +77,6 @@ const FileManager: FunctionComponent<{
       }),
     [path, setFileList, runLoad]
   );
-
-  useEffect(() => {
-    if (refreshDirectoryListing) {
-      getDirListing();
-      setRefreshDirectoryListing(false);
-    }
-  }, [refreshDirectoryListing, getDirListing]);
 
   //show or hide the rename field
   function showHideRename(key: string) {
@@ -190,7 +182,7 @@ const FileManager: FunctionComponent<{
           <DownloadFromBox
             missionId={props.missionId}
             path={path}
-            setRefreshDirectoryListing={setRefreshDirectoryListing}
+            onDownloadComplete={getDirListing}
           />
         </div>
       </div>

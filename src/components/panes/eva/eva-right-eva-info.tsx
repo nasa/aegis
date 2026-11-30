@@ -6,7 +6,7 @@ import {
 } from "components/interface/form/globalFieldsAutomerge";
 import { Button, PathColorPickerMenu } from "components/interface/form/globalFields";
 import type { FunctionComponent } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useAppSelector, deepEqual, refEqual, shallowEqual } from "utils/useAppSelector";
 import paneStyles from "../global-pane-styles.module.css";
@@ -39,6 +39,15 @@ import { useMissionDocSelector } from "utils/useDocSelector";
 import { withMissionChange } from "client/automergeDocHandles";
 import { applyUpdateEvaByField } from "operations/apply/apply-eva";
 import { createQuickMapLinkState, isQuickMapPoint, openQuickMap } from "utils/quickMap";
+
+/** Split an EVA datetime into "YYYY-MM-DD" and "hh:mm:ss" field text, with seconds rounded up */
+function parseEvaDateAndTime(datetime: number | null | undefined): { date: string; time: string } {
+  const isoDatetime = numericDatetimeToISO(datetime);
+  if (!isoDatetime || !isISOString(isoDatetime)) return { date: "", time: "" };
+  const roundedIsoDatetime = roundUpSecondsFromISOString(isoDatetime);
+  const [date] = getDateAndTimeFromISOString(roundedIsoDatetime);
+  return { date, time: hhmmssFromDateString(roundedIsoDatetime) };
+}
 
 const EvaRightEvaInfo: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
   const terrainProfiles = useAppSelector(
@@ -125,27 +134,22 @@ const EvaRightEvaInfo: FunctionComponent<{ editMode: boolean }> = ({ editMode })
     partialMission.traverseRate,
   ]);
 
-  const [evaDate, setEvaDate] = useState(() => {
-    const iso = numericDatetimeToISO(selectedEva?.datetime);
-    return iso ? iso.split("T")[0] : "";
+  // Date and time field text, reset from the EVA whenever its datetime or the selected EVA changes
+  const [evaDate, setEvaDate] = useState(() => parseEvaDateAndTime(selectedEva?.datetime).date);
+  const [evaTime, setEvaTime] = useState(() => parseEvaDateAndTime(selectedEva?.datetime).time);
+  const [syncedEvaDatetime, setSyncedEvaDatetime] = useState({
+    evaUuid: selectedEva?.uuid,
+    datetime: selectedEva?.datetime,
   });
-  const [evaTime, setEvaTime] = useState(() => {
-    const iso = numericDatetimeToISO(selectedEva?.datetime);
-    return iso ? iso.split("T")[1].replace("Z", "") : "";
-  });
-  useEffect(() => {
-    let parsedEvaDate = "";
-    let parsedEvaTime = "";
-    const isoDatetime = numericDatetimeToISO(selectedEva?.datetime);
-    if (isoDatetime && isISOString(isoDatetime)) {
-      const roundedIsoDatetime = roundUpSecondsFromISOString(isoDatetime);
-      const [date] = getDateAndTimeFromISOString(roundedIsoDatetime);
-      parsedEvaDate = date;
-      parsedEvaTime = hhmmssFromDateString(roundedIsoDatetime);
-    }
-    setEvaDate(parsedEvaDate);
-    setEvaTime(parsedEvaTime);
-  }, [selectedEva?.datetime, selectedEva?.uuid]);
+  if (
+    syncedEvaDatetime.evaUuid !== selectedEva?.uuid ||
+    syncedEvaDatetime.datetime !== selectedEva?.datetime
+  ) {
+    setSyncedEvaDatetime({ evaUuid: selectedEva?.uuid, datetime: selectedEva?.datetime });
+    const { date, time } = parseEvaDateAndTime(selectedEva?.datetime);
+    setEvaDate(date);
+    setEvaTime(time);
+  }
 
   function handleDatetimeSubmit(date: string, time: string) {
     const isoString = `${date}T${time}Z`;
