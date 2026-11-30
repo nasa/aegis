@@ -36,6 +36,11 @@
 
   margin: 1px 0 4px 4px;
 }
+.measureHoverContainer .measureHoverValueItemCompact {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
 .panelButtonsContainer {
   display: flex;
   flex-direction: row;
@@ -143,4 +148,17 @@
   border: 1px solid var(--grey3);
   border-radius: 50%;
   margin: 0 0 0 8px;
+}
+
+.traverseRateContainer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px 0 auto;
+  font-size: 0.8rem;
+}
+
+.traverseRateLabel {
+  color: var(--grey4);
+  user-select: none;
 }

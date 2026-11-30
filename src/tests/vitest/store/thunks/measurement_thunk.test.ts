@@ -50,6 +50,7 @@ describe("Thunk Measurement Tests", () => {
       pathSegmentElevations: [[0, 0]],
       pathSegmentAbsoluteSlopes: [[0, 0]],
       pathSegmentBearings: [0],
+      traverseRate: 2.5,
       uuid: "uuid",
       createdAt: "createdAt",
       color: "#000000",
@@ -69,6 +70,7 @@ describe("Thunk Measurement Tests", () => {
     expect(storeState.measure.measurements[0].pathSegmentDistances.length).toEqual(1);
     expect(storeState.measure.measurements[0].pathSegmentElevations).toEqual([[0, 0]]);
     expect(storeState.measure.measurements[0].pathSegmentAbsoluteSlopes).toEqual([[0, 0]]);
+    expect(storeState.measure.measurements[0].traverseRate).toEqual(2.5);
   });
 
   test("thunkUpdateMeasurementPath() clears incompatible pending profiles", async () => {
@@ -81,6 +83,7 @@ describe("Thunk Measurement Tests", () => {
       pathSegmentElevations: [[0, 1]],
       pathSegmentAbsoluteSlopes: [[2, 3]],
       pathSegmentBearings: [0],
+      traverseRate: null,
       uuid: "changed-segments",
       createdAt: "createdAt",
       color: "#000000",
@@ -117,6 +120,7 @@ describe("Thunk Measurement Tests", () => {
       pathSegmentElevations: null,
       pathSegmentAbsoluteSlopes: null,
       pathSegmentBearings: [0],
+      traverseRate: null,
       uuid: "profile-uuid",
       createdAt: "createdAt",
       color: "#000000",
@@ -165,6 +169,7 @@ describe("Thunk Measurement Tests", () => {
       pathSegmentElevations: [[0, 1]],
       pathSegmentAbsoluteSlopes: [[2, 3]],
       pathSegmentBearings: [0],
+      traverseRate: null,
       uuid: "ordered-preview-uuid",
       createdAt: "createdAt",
       color: "#000000",
@@ -229,6 +234,7 @@ describe("Thunk Measurement Tests", () => {
     await store.dispatch(thunkAddNewMeasurement());
     const newMeasurements = store.getState().measure.measurements;
     expect(newMeasurements.length).toEqual(initialMeasurements.length + 1);
+    expect(newMeasurements[0].traverseRate).toBeNull();
   });
   test("thunkRemoveMeasurement()", async () => {
     const measurement: Measurement = {
@@ -237,6 +243,7 @@ describe("Thunk Measurement Tests", () => {
       pathSegmentElevations: [[0, 0]],
       pathSegmentAbsoluteSlopes: [[0, 0]],
       pathSegmentBearings: [0],
+      traverseRate: null,
       uuid: "uuid",
       createdAt: "createdAt",
       color: "#000000",

@@ -6,6 +6,12 @@ import { clearMapItemHover, setMeasurementHover } from "store/hover";
 import { getGraphSlopeAtX, getHoverValue } from "utils/paper";
 import { drawSlopeBand, drawSlopeSeparator } from "utils/paperSlope";
 import { formatBearingDegrees } from "utils/mapping/geoMath";
+import { hmmssFromSeconds } from "utils/formatting";
+
+const TIME_AXIS_MINIMUM_TICK_SPACING_PIXELS = 70;
+const POSSIBLE_TIME_INTERVALS_SECONDS = [
+  1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 18000, 36000, 86400,
+];
 
 export function drawGraphAxes(
   measurePaperDataRef: MutableRefObject<MeasurePaperData>,
@@ -152,6 +158,64 @@ export function drawGraphAxes(
       "left"
     );
   }
+}
+
+/**
+ * Draws traverse time ticks along the top of the graph. Only drawn when the
+ * measurement has a traverse rate, since time is distance divided by that rate.
+ */
+export function drawTimeAxis(
+  measurePaperDataRef: MutableRefObject<MeasurePaperData>,
+  measurePaperGroupsRef: MutableRefObject<MeasurePaperGroups>,
+  measureDerivedValuesRef: MutableRefObject<MeasureDerivedValues>
+): void {
+  const paperVars = measurePaperDataRef.current.paperVars;
+  const paperStyles = measurePaperDataRef.current.styles;
+  const totalDurationSeconds = measureDerivedValuesRef.current.totalDurationSeconds;
+  if (!paperVars.pixelsPerSecondX || !totalDurationSeconds) return;
+  const axisGroup = measurePaperGroupsRef.current.axisGroup;
+
+  const intervalSeconds =
+    POSSIBLE_TIME_INTERVALS_SECONDS.find(
+      (interval) => interval * paperVars.pixelsPerSecondX >= TIME_AXIS_MINIMUM_TICK_SPACING_PIXELS
+    ) ?? POSSIBLE_TIME_INTERVALS_SECONDS.at(-1);
+
+  for (
+    let tickSeconds = intervalSeconds;
+    tickSeconds <= totalDurationSeconds;
+    tickSeconds += intervalSeconds
+  ) {
+    const xLoc = paperVars.drawingLeft + tickSeconds * paperVars.pixelsPerSecondX;
+    axisGroup.addChild(
+      new paper.Path.Line({
+        from: new paper.Point(xLoc, paperVars.drawingTop - 4),
+        to: new paper.Point(xLoc, paperVars.drawingTop),
+        strokeColor: paperStyles.grey4,
+      })
+    );
+    axisGroup.addChild(
+      new paper.PointText({
+        point: new paper.Point(xLoc, paperVars.drawingTop - 6),
+        justification: "center",
+        fontFamily: paperStyles.gNavigatorFontFamilyActivity,
+        fontSize: 12,
+        fillColor: paperStyles.grey4,
+        content: hmmssFromSeconds(tickSeconds),
+      })
+    );
+  }
+
+  //label the axis units to the right of the graph
+  axisGroup.addChild(
+    new paper.PointText({
+      point: new paper.Point(paperVars.drawingLeft + paperVars.drawingWidth + 4, 12),
+      justification: "left",
+      fontFamily: paperStyles.gNavigatorFontFamilyActivity,
+      fontSize: 11,
+      fillColor: paperStyles.grey4,
+      content: "h:mm:ss",
+    })
+  );
 }
 
 export function drawElevationProfile(
@@ -441,9 +505,17 @@ export const drawMouseHover = (
   const elevationHoverData =
     hasElevationData && !inNoDataGap ? getHoverValue(elevationPoints, hoverPoint.x) : null;
 
+  const durationFromStartSeconds =
+    derivedValues.totalDurationSeconds === null
+      ? null
+      : ((hoverPoint.x - paperVars.drawingLeft) / paperVars.drawingWidth) *
+        derivedValues.totalDurationSeconds;
+
   const newHoverValues: MeasureHoverValues = {
     totalDistanceMeters: derivedValues.totalDistanceMeters,
     distanceFromStartMeters,
+    totalDurationSeconds: derivedValues.totalDurationSeconds,
+    durationFromStartSeconds,
     elevationMeters: elevationHoverData?.val ?? null,
     pathGradeDegrees: elevationHoverData?.slope ?? null,
     terrainSlopeDegrees: getGraphSlopeAtX(
@@ -485,6 +557,27 @@ export const drawMouseHover = (
     content: `${distanceFromStartMeters.toFixed(0)} m`,
   });
   hoverGroup.addChild(distanceLabel);
+
+  //draw top time label
+  if (durationFromStartSeconds !== null) {
+    hoverGroup.addChild(
+      new paper.Path.Rectangle({
+        point: new paper.Point(hoverPoint.x - 34, paperVars.drawingTop - 20),
+        size: new paper.Size(68, 18),
+        fillColor: paperStyles.grey2,
+      })
+    );
+    hoverGroup.addChild(
+      new paper.PointText({
+        point: new paper.Point(hoverPoint.x, paperVars.drawingTop - 6),
+        justification: "center",
+        fontFamily: paperStyles.gNavigatorFontFamilyActivity,
+        fontSize: 12,
+        fillColor: paperStyles.brightBlue,
+        content: hmmssFromSeconds(durationFromStartSeconds),
+      })
+    );
+  }
 
   setHoverValues(newHoverValues);
 

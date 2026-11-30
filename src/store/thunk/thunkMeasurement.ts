@@ -194,6 +194,7 @@ export const thunkAddNewMeasurement = appCreateAsyncThunk<void>(
       pathSegmentElevations: profile?.elevationsMeters ?? null,
       pathSegmentAbsoluteSlopes: profile?.terrainSlopesDegrees ?? null,
       pathSegmentBearings,
+      traverseRate: null,
     };
     dispatch(upsertMeasurement(newMeasurement));
     dispatch(setSelectedMeasurementUuid(measurementUuid));

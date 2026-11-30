@@ -75,6 +75,7 @@ interface MeasurePaperData {
     pixelsPerMeterDistanceX: number;
     pixelsPerMeterElevationY: number;
     startElevationFromGraphTop: number;
+    pixelsPerSecondX: number | null; //null when the measurement has no traverse rate
   };
 }
 
@@ -86,6 +87,7 @@ interface MeasureDerivedValues {
   elevationGraphValues: GraphDataItem[];
   terrainSlopeGraphValues: GraphDataItem[];
   totalDistanceMeters: number;
+  totalDurationSeconds: number | null; //null when the measurement has no traverse rate
 }
 
 /**
@@ -143,6 +145,8 @@ interface TimelineHoverValues {
 interface MeasureHoverValues {
   totalDistanceMeters: number;
   distanceFromStartMeters: number;
+  totalDurationSeconds: number | null;
+  durationFromStartSeconds: number | null;
   elevationMeters: number;
   pathGradeDegrees: number;
   terrainSlopeDegrees: number;

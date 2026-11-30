@@ -228,6 +228,7 @@ interface Measurement {
   pathSegmentElevations: number[][] | null; //meters
   pathSegmentAbsoluteSlopes: (number | null)[][] | null; //degrees
   pathSegmentBearings: number[]; //degrees
+  traverseRate: number | null; //km/h; when set, the graph shows traverse time
 }
 
 interface MeasureState {

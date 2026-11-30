@@ -152,6 +152,10 @@ A duplicate full local Playwright run is optional; use `npm run test:playwright`
 
 Any prompt that mentions "map", "OpenLayers", "OL", "ol", tiles, markers, layers, or the map implementation must first read `src/components/interface/map/CLAUDE.md` for full architecture context before doing any work.
 
+## Measure Tool
+
+Read `src/components/interface/measure/CLAUDE.md` before changing the measure tool (temporary measurement lines and their terrain profile graph). Measurements are Redux-only, not in the mission document. Each one has an optional `traverseRate` (km/h), entered in the tab bar; when set, the graph shows an `h:mm:ss` time axis along the top, the hovered time, and Tot Time / Time values.
+
 ## GIS Data Conversion Pipeline
 
 Any prompt about the GIS data processing pipeline (converting GIS drops into AEGIS map products — tiles, COG, PMTiles, GeoJSON, mission grids, `properties.json`/`manifest.json`, or the `register`/Box publish flow) must first read `GIS_data_conversion_pipeline/esri-to-aegis-lunar-southpole/CLAUDE.md` before doing any work.

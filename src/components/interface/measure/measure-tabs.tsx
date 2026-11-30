@@ -3,8 +3,11 @@ import styles from "./measure.module.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPlus, faRuler, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { useAppDispatch } from "utils/useAppDispatch";
-import { setSelectedMeasurementUuid } from "store/measure";
-import { refEqual, shallowEqual, useAppSelector } from "utils/useAppSelector";
+import { setSelectedMeasurementUuid, upsertMeasurementByField } from "store/measure";
+import { deepEqual, refEqual, shallowEqual, useAppSelector } from "utils/useAppSelector";
+import { InLineEditInput } from "../form/globalFields";
+import { validators } from "../form/formValidators";
+import { toDecimal } from "utils/formatting";
 
 import { thunkAddNewMeasurement, thunkRemoveMeasurement } from "store/thunk/thunkMeasurement";
 import { thunkUpdateMapDirective } from "store/thunk/thunkMap";
@@ -30,6 +33,7 @@ const MeasureTabs: FunctionComponent = () => {
       >
         <FontAwesomeIcon icon={faPlus} size="sm" />
       </div>
+      <MeasureTraverseRate />
     </div>
   );
 };
@@ -87,6 +91,42 @@ const MeasureTab: FunctionComponent<{ uuid: string; color: string }> = ({ uuid, 
       >
         <FontAwesomeIcon icon={faXmark} size="sm" />
       </div>
+    </div>
+  );
+};
+
+const MeasureTraverseRate: FunctionComponent = () => {
+  const dispatch = useAppDispatch();
+  const selectedMeasurement = useAppSelector((state) => {
+    const measurement = state.measure.measurements.find(
+      (item) => item.uuid === state.measure.selectedMeasurementUuid
+    );
+    return measurement ? { uuid: measurement.uuid, traverseRate: measurement.traverseRate } : null;
+  }, deepEqual);
+  if (!selectedMeasurement) return null;
+
+  return (
+    <div className={styles.traverseRateContainer}>
+      <label className={styles.traverseRateLabel} htmlFor="measurementTraverseRate">
+        Traverse Rate (km/h)
+      </label>
+      <InLineEditInput
+        key={`${selectedMeasurement.uuid}-traverseRate`}
+        value={selectedMeasurement.traverseRate?.toString()}
+        editing={true}
+        fieldProps={{
+          name: "measurementTraverseRate",
+          ariaLabel: "Measurement Traverse Rate",
+          validators: [validators.mustBeNumberGTZero, validators.maxLength(5)],
+          style: { width: "50px" },
+          inputProps: { id: "measurementTraverseRate", placeholder: "None" },
+        }}
+        onSubmit={(value) => {
+          dispatch(
+            upsertMeasurementByField(selectedMeasurement.uuid, "traverseRate", toDecimal(value))
+          );
+        }}
+      />
     </div>
   );
 };

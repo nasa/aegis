@@ -101,6 +101,18 @@ export function hmmFromMinutes(minutesParam: number): string {
 }
 
 /**
+ * Formats any seconds into h:mm:ss equivalent, rounded to the nearest second
+ */
+export function hmmssFromSeconds(secondsParam: number): string {
+  const roundedSeconds = Math.round(Math.abs(secondsParam));
+  const hours = Math.trunc(roundedSeconds / 3600);
+  const minutes = Math.trunc(roundedSeconds / 60) % 60;
+  const seconds = roundedSeconds % 60;
+  const timeStr = hours + ":" + padZeros(minutes, 2) + ":" + padZeros(seconds, 2);
+  return secondsParam < 0 && roundedSeconds > 0 ? "-" + timeStr : timeStr;
+}
+
+/**
  * Formats any isoString timestamp into yyyy-mm-dd
  */
 export function shortDateFromDateString(dateString: string): string {

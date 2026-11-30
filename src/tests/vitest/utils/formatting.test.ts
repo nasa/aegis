@@ -5,6 +5,7 @@ import {
   secondsFromhhmmss,
   hhmmFromMinutes,
   hmmFromMinutes,
+  hmmssFromSeconds,
   hhmmssFromDateString,
   hhmmssFromSeconds,
   hhmmssmmmFromSeconds,
@@ -88,6 +89,27 @@ describe("Utilities Functions", () => {
     expect(toDecimal("sdfsdf")).toBe(null);
     expect(toDecimal(null)).toBe(null);
     expect(toDecimal("")).toBe(null);
+  });
+});
+
+describe("hmmssFromSeconds", () => {
+  it("formats seconds into h:mm:ss with unpadded hours", () => {
+    expect(hmmssFromSeconds(0)).toEqual("0:00:00");
+    expect(hmmssFromSeconds(59)).toEqual("0:00:59");
+    expect(hmmssFromSeconds(600)).toEqual("0:10:00");
+    expect(hmmssFromSeconds(3725)).toEqual("1:02:05");
+    expect(hmmssFromSeconds(36000)).toEqual("10:00:00");
+  });
+
+  it("rounds to the nearest second without carrying past 59", () => {
+    expect(hmmssFromSeconds(59.6)).toEqual("0:01:00");
+    expect(hmmssFromSeconds(3599.5)).toEqual("1:00:00");
+    expect(hmmssFromSeconds(0.4)).toEqual("0:00:00");
+  });
+
+  it("prefixes negative durations with a minus sign", () => {
+    expect(hmmssFromSeconds(-90)).toEqual("-0:01:30");
+    expect(hmmssFromSeconds(-0.2)).toEqual("0:00:00");
   });
 });
 

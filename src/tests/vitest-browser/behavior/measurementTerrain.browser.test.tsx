@@ -504,3 +504,69 @@ test("older terrain responses cannot replace a newer edited profile or cross a m
   await expect.poll(() => responses).toBeGreaterThan(beforeSwitch);
   await expect.poll(() => page.getBySelector('[class*="measureTabContainer"]').length).toBe(0);
 });
+
+test("measurement traverse rate adds a time axis and traverse times per measurement", async ({
+  page,
+  mission,
+  requestHandlers,
+}) => {
+  await mission.change((doc) => {
+    doc.demFilePath = "playwright-measurement-rate.dem";
+  });
+  requestHandlers["/api/v1/terrain-profile"] = deterministicTerrain;
+  const before = await mission.read();
+  await mission.open();
+  await openMeasurements(page);
+  await page.getBySelector('[data-tooltip-content="Add Temporary Measurement"]').click();
+  await expect.poll(async () => (await measurements())[0]?.segmentDistances.length).toBe(1);
+  const totalDistance = (await measurements())[0].segmentDistances[0];
+
+  const graph = page.getBySelector('[class*="measureCanvasContainer"] canvas');
+  const image = () => (graph.element() as HTMLCanvasElement).toDataURL();
+  const graphWithoutRate = image();
+  expect(page.getByText("Tot Time", { exact: true }).query()).toBeNull();
+
+  const hoverValue = (title: string) =>
+    page
+      .getBySelector('[class*="timelineHoverValueItem"]')
+      .filter({ has: page.getByText(title, { exact: true }) })
+      .getBySelector('[class*="timelineHoverValue"]')
+      .last();
+  const formatSeconds = (seconds: number) => {
+    const rounded = Math.round(seconds);
+    const minutes = String(Math.floor(rounded / 60) % 60).padStart(2, "0");
+    return `${Math.floor(rounded / 3600)}:${minutes}:${String(rounded % 60).padStart(2, "0")}`;
+  };
+
+  // 3.6 km/h is 1 m/s, so each meter of path takes one second.
+  const rateInput = page.getByLabelText("Measurement Traverse Rate", { exact: true });
+  await rateInput.fill("3.6");
+  await expect
+    .element(hoverValue("Tot Time"))
+    .toMatchTextContent(exactText(formatSeconds(totalDistance)));
+  await expect.poll(image).not.toBe(graphWithoutRate);
+
+  await hoverGraphAtDistance(page, 0.5, totalDistance * 0.5);
+  await expect
+    .element(hoverValue("Time"))
+    .toMatchTextContent(exactText(formatSeconds(totalDistance * 0.5)));
+
+  // The rate belongs to one measurement; a new measurement starts without one.
+  await page.getBySelector('[data-tooltip-content="Add Temporary Measurement"]').click();
+  await expect.poll(() => page.getBySelector('[class*="measureTabContainer"]').length).toBe(2);
+  await expect.element(rateInput).toHaveValue("");
+  await expect.poll(() => page.getByText("Tot Time", { exact: true }).query()).toBeNull();
+  await page
+    .getBySelector('[class*="measureTabContainer"]')
+    .first()
+    .getBySelector('svg[data-icon="ruler"]')
+    .click();
+  await expect.element(rateInput).toHaveValue("3.6");
+  await expect
+    .element(hoverValue("Tot Time"))
+    .toMatchTextContent(exactText(formatSeconds(totalDistance)));
+
+  await rateInput.fill("");
+  await expect.poll(() => page.getByText("Tot Time", { exact: true }).query()).toBeNull();
+  expect(await mission.read()).toEqual(before);
+});

@@ -22,12 +22,15 @@ import {
   calculateWindowedPathSlopes,
 } from "utils/paper";
 import SlopeLegend from "../slope-legend";
+import { calcPathDurationMins } from "utils/mapping/geoMath";
 
 const TERRAIN_PROFILE_NO_DATA_ELEVATION_METERS = -1_100_101;
 
 const initHoverValues: MeasureHoverValues = {
   totalDistanceMeters: null,
   distanceFromStartMeters: null,
+  totalDurationSeconds: null,
+  durationFromStartSeconds: null,
   elevationMeters: null,
   pathGradeDegrees: null,
   terrainSlopeDegrees: null,
@@ -75,6 +78,7 @@ const Measure: FunctionComponent = () => {
     elevationGraphValues: null,
     terrainSlopeGraphValues: null,
     totalDistanceMeters: null,
+    totalDurationSeconds: null,
   });
   const canvas: MutableRefObject<HTMLCanvasElement> = useRef(null);
 
@@ -107,16 +111,23 @@ const Measure: FunctionComponent = () => {
       measureDerivedValuesRef,
       selectedMeasurement?.pathSegmentDistances,
       selectedMeasurement?.pathSegmentElevations,
-      selectedMeasurement?.pathSegmentAbsoluteSlopes ?? null
+      selectedMeasurement?.pathSegmentAbsoluteSlopes ?? null,
+      selectedMeasurement?.traverseRate ?? null
     );
 
     setHoverValues({
       ...initHoverValues,
       totalDistanceMeters: measureDerivedValuesRef.current.totalDistanceMeters,
+      totalDurationSeconds: measureDerivedValuesRef.current.totalDurationSeconds,
     });
 
     //draw the axes
     MeasureDrawing.drawGraphAxes(
+      measurePaperDataRef,
+      measurePaperGroupsRef,
+      measureDerivedValuesRef
+    );
+    MeasureDrawing.drawTimeAxis(
       measurePaperDataRef,
       measurePaperGroupsRef,
       measureDerivedValuesRef
@@ -174,6 +185,7 @@ const Measure: FunctionComponent = () => {
       setHoverValues({
         ...initHoverValues,
         totalDistanceMeters: measureDerivedValuesRef.current.totalDistanceMeters,
+        totalDurationSeconds: measureDerivedValuesRef.current.totalDurationSeconds,
       });
     };
 
@@ -271,7 +283,8 @@ function initMeasurePaperRefs(
   measureDerivedValuesRef: MutableRefObject<MeasureDerivedValues>,
   pathSegmentDistances: number[],
   pathSegmentElevations: number[][],
-  pathSegmentAbsoluteSlopes: (number | null)[][] | null
+  pathSegmentAbsoluteSlopes: (number | null)[][] | null,
+  traverseRate: number | null
 ): void {
   //init groups
   measurePaperGroupsRef.current = {
@@ -315,6 +328,7 @@ function initMeasurePaperRefs(
       pixelsPerMeterDistanceX: null,
       pixelsPerMeterElevationY: null,
       startElevationFromGraphTop: null,
+      pixelsPerSecondX: null,
     },
   };
 
@@ -359,6 +373,10 @@ function initMeasurePaperRefs(
 
   measureDerivedValuesRef.current.totalDistanceMeters =
     pathSegmentDistances?.reduce((a, b) => a + b, 0) ?? 0;
+  measureDerivedValuesRef.current.totalDurationSeconds =
+    traverseRate > 0 && measureDerivedValuesRef.current.totalDistanceMeters > 0
+      ? calcPathDurationMins(pathSegmentDistances, traverseRate) * 60
+      : null;
 
   //calculate paper vars. These are pixel and spacing variables that help determine where to draw things
   const paperVars = measurePaperDataRef.current.paperVars; //save this to a shorter reference so it reduces the variable name when used below
@@ -366,7 +384,8 @@ function initMeasurePaperRefs(
   const yAxisLabelWidth = 85;
   paperVars.drawingWidth = paperVars.canvasWidth - yAxisLabelWidth;
   paperVars.drawingHeight = paperVars.canvasHeight - 20;
-  paperVars.drawingTop = 10;
+  //leave room above the graph for the time axis labels
+  paperVars.drawingTop = measureDerivedValuesRef.current.totalDurationSeconds === null ? 10 : 26;
   paperVars.drawingLeft = 10;
   const slopeAreaHeight = 30;
   paperVars.graphHeight = paperVars.drawingHeight - paperVars.drawingTop - slopeAreaHeight;
@@ -376,6 +395,10 @@ function initMeasurePaperRefs(
     measureDerivedValuesRef.current.totalDistanceMeters > 0
       ? paperVars.drawingWidth / measureDerivedValuesRef.current.totalDistanceMeters
       : 1;
+  paperVars.pixelsPerSecondX =
+    measureDerivedValuesRef.current.totalDurationSeconds === null
+      ? null
+      : paperVars.drawingWidth / measureDerivedValuesRef.current.totalDurationSeconds;
   const elevationRange =
     (measureDerivedValuesRef.current.maxElevationMeters ?? 0) -
     (measureDerivedValuesRef.current.minElevationMeters ?? 0);
