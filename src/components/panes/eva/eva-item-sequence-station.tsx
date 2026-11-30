@@ -40,7 +40,16 @@ const SequenceItemStation: FunctionComponent<{
   evaUuid: string;
   stationUuid: string;
   isRexRunning: boolean; // if the eva that this station belongs to is in a running rex
-}> = ({ evaUuid, stationUuid }) => {
+  isRecentlyReordered: boolean; // plays the reorder fade when true
+  onStationsReordered: (stationUuids: string[]) => void;
+  onReorderAnimationEnd: (stationUuid: string) => void;
+}> = ({
+  evaUuid,
+  stationUuid,
+  isRecentlyReordered,
+  onStationsReordered,
+  onReorderAnimationEnd,
+}) => {
   const dispatch = useAppDispatch();
   const missionWalkbackRate = useMissionDocSelector((mission) => mission.walkbackRate, refEqual);
   const isRexEva = useMissionDocSelector((mission) => {
@@ -175,26 +184,18 @@ const SequenceItemStation: FunctionComponent<{
     );
   }, deepEqual);
 
-  const handleMoveStationUp = (index: number) => {
-    dispatch(
+  const handleMoveStation = async (index: number, direction: "up" | "down") => {
+    // Stations alternate with traverses, so the neighboring station is two items away.
+    const swappedStationUuid = evaSequence[direction === "up" ? index - 2 : index + 2]?.uuid;
+    await dispatch(
       thunkDocReorderStationInEva({
-        direction: "up",
+        direction,
         evaSequence: evaSequence,
         stationIndex: index,
         evaUuid: evaUuid,
       })
     );
-  };
-
-  const handleMoveStationDown = (index: number) => {
-    dispatch(
-      thunkDocReorderStationInEva({
-        direction: "down",
-        evaSequence: evaSequence,
-        stationIndex: index,
-        evaUuid: evaUuid,
-      })
-    );
+    onStationsReordered([stationUuid, swappedStationUuid].filter(Boolean));
   };
 
   const displayedStationDwellTime = useMemo(() => {
@@ -230,7 +231,9 @@ const SequenceItemStation: FunctionComponent<{
   return (
     <div className={evaStyles.evaSequence}>
       <div
-        className={`${evaStyles.evaItem} ${rowClassName}`}
+        className={`${evaStyles.evaItem} ${rowClassName} ${
+          isRecentlyReordered ? evaStyles.evaItemReordered : ""
+        }`}
         key={`${sequenceIndex}${evaUuid}${stationUuid}`}
         onMouseEnter={() => {
           dispatch(setHoverUuidsForSequence({ sequenceUuid: stationUuid, mapItemType: "station" }));
@@ -239,6 +242,10 @@ const SequenceItemStation: FunctionComponent<{
           dispatch(setHoverUuidsForSequence({ sequenceUuid: null, mapItemType: null }));
         }}
         onClick={() => handleSequenceItemClick(stationUuid)}
+        onAnimationEnd={(event) => {
+          // Ignore animations that bubble up from child elements.
+          if (event.target === event.currentTarget) onReorderAnimationEnd(stationUuid);
+        }}
         style={{ cursor: "pointer" }}
       >
         <div className={evaStyles.iconCustom}>
@@ -342,14 +349,18 @@ const SequenceItemStation: FunctionComponent<{
             {/* Xgress rows are pinned to the ends of the sequence and cannot be
                 reordered or removed, so they get no buttons at all. */}
             {!isXgress && (canRemoveRow || canReorderRow) ? (
-              <div className={evaStyles.evaItemNameButtons}>
+              <div
+                className={evaStyles.evaItemNameButtons}
+                // Keep button clicks from reaching the row, which would select the station.
+                onClick={(e) => e.stopPropagation()}
+              >
                 <div
                   className={`${evaStyles.evaItemNameButton} ${
                     (!canMoveUp || !canReorderRow) && evaStyles.disabled
                   }`}
                   onClick={() => {
                     if (!canMoveUp || !canReorderRow) return;
-                    handleMoveStationUp(sequenceIndex);
+                    handleMoveStation(sequenceIndex, "up");
                   }}
                 >
                   <FontAwesomeIcon icon={faArrowUp} />
@@ -360,7 +371,7 @@ const SequenceItemStation: FunctionComponent<{
                   }`}
                   onClick={() => {
                     if (!canMoveDown || !canReorderRow) return;
-                    handleMoveStationDown(sequenceIndex);
+                    handleMoveStation(sequenceIndex, "down");
                   }}
                 >
                   <FontAwesomeIcon icon={faArrowDown} />
