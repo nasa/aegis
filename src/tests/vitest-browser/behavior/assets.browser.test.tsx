@@ -149,6 +149,8 @@ test("asset folders, visibility controls and deletion reconcile the document and
     );
   await expect.poll(markers).toHaveLength(1);
   await expect.element(group.getByTestId(`asset-folder-visibility-${folder.uuid}`)).toBeEnabled();
+  // dnd-kit suppresses document clicks for 50 ms after a drag ends.
+  await new Promise<void>((resolve) => setTimeout(resolve, 50));
   await group.getByTestId(`asset-folder-visibility-${folder.uuid}`).click();
   await expect.poll(async () => (await mission.read()).folders[folder.uuid].visible).toBe(false);
   // Selection reveals this asset even in a hidden folder; remount clears selection.
