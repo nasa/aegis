@@ -293,6 +293,12 @@ Icons are stored as emoji-mart "unified" hex strings (e.g. `1f534`, `1f9d1-200d-
 
 The emoji picker (emoji-mart, `EmojiPicker`) hides every emoji without a Fluent emoji SVG (`exceptEmojis`) and offers no skin tones: the selector is hidden, a saved tone is cleared, and any tone is stripped from the selected value. Known issue: the picker itself still draws with the system emoji font, so on Windows 10 some offered emojis (for example, newer ZWJ sequences) can look wrong in the picker while rendering correctly after selection. emoji-mart only supports non-native emojis as a single spritesheet laid out to its own grid.
 
+### EVA Sequence Reorder Fade
+
+When a user moves a station with the up or down arrow in the EVA sequence (left panel, edit mode), the two swapped station rows fade from a dark background with faded content back to their normal look over 500 ms (`.evaItemReordered` in the EVA pane CSS module). The sequence list (`EvaItemSequence`) holds the swapped station uuids in local React state and removes each one on that row's `animationend`, so a later remount (sequence rows are keyed by `uuid-index`) does not replay it. It plays only for the user who clicked, not for peers, and is disabled under `prefers-reduced-motion`.
+
+The up, down, and delete buttons sit inside the station row, whose click selects the station, so their container stops click propagation. Clicking them never selects the row.
+
 ### Lander Location Updates
 
 Change the lander location only through `thunkDocUpdateLanderLocation` (`src/store/thunk/thunkMission.ts`), which the mission preferences pane and the map lander marker use. In one change, it moves the lander, every lander egress/ingress station (`isLanderXgress`), the walkback end of every placed station, and the lander end of every egress/ingress traverse that touches a lander station, in the as-planned and every REX scope. It skips the update when the location is unchanged. If the elevation lookup fails, it still writes the move and sets `landerElevationMeters` and the lander station elevations to `null`. Once stations are placed (`missionHasLanderDependentEntities` in `src/store/storeUtils/mission.ts`), the admin mission page disables its lander latitude, longitude, elevation, and Calculate controls, and the server `missionAutomerge/fields` route rejects lander changes. Before that, the admin page edits them directly.

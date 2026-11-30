@@ -581,4 +581,111 @@ test.describe("EVA itinerary station lifecycle", () => {
     await expectRenderedSequence(page, "Survey Alpha", reloadedMission, sequence);
     expect(reloadedMission.evas[mission.ids.evaB]).toEqual(originalEvaBravo);
   });
+
+  test("moving a station fades only the two swapped station rows, then clears the fade", async ({
+    page,
+    mission,
+  }) => {
+    await prepareItinerary(mission, []);
+    const before = stationIds(await evaSequence(mission, mission.ids.evaA));
+    expect(before).toEqual([
+      mission.ids.egressA,
+      mission.ids.stationA,
+      mission.ids.stationB,
+      mission.ids.ingressA,
+    ]);
+
+    await mission.open();
+    await openPlanningSection(page, "evas");
+    await enablePlanningEditMode(page);
+    const row = planningEvaRow(page, "Survey Alpha");
+    const rowExpander = row.getBySelector('svg[data-icon="caret-right"]');
+    if (rowExpander.length) await rowExpander.click();
+    await expect.element(await evaStationRow(page, "Survey Alpha", 1)).toBeVisible();
+
+    const sequenceRow = (sequenceIndex: number) =>
+      row.getBySelector('[class*="evaSequence"] > [class*="evaItem"]').nth(sequenceIndex);
+    for (let sequenceIndex = 0; sequenceIndex < 7; sequenceIndex++) {
+      await expect.element(sequenceRow(sequenceIndex)).not.toHaveClass(/evaItemReordered/);
+    }
+
+    await (
+      await evaStationRow(page, "Survey Alpha", 1)
+    )
+      .getBySelector('[data-icon="arrow-down"]')
+      .click();
+    await expect
+      .poll(async () => stationIds(await evaSequence(mission, mission.ids.evaA)))
+      .toEqual([
+        mission.ids.egressA,
+        mission.ids.stationB,
+        mission.ids.stationA,
+        mission.ids.ingressA,
+      ]);
+
+    // Sequence rows alternate station, traverse, station, so the swapped stations are rows 2 and 4.
+    await expect.element(sequenceRow(2)).toHaveClass(/evaItemReordered/);
+    await expect.element(sequenceRow(4)).toHaveClass(/evaItemReordered/);
+    for (const unchangedSequenceIndex of [0, 1, 3, 5, 6]) {
+      await expect.element(sequenceRow(unchangedSequenceIndex)).not.toHaveClass(/evaItemReordered/);
+    }
+
+    // The class is removed when the fade ends, so a later remount does not replay it.
+    await expect.element(sequenceRow(2), { timeout: 5000 }).not.toHaveClass(/evaItemReordered/);
+    await expect.element(sequenceRow(4), { timeout: 5000 }).not.toHaveClass(/evaItemReordered/);
+  });
+
+  test("clicking a station's move buttons does not select the station", async ({
+    page,
+    mission,
+  }) => {
+    await prepareItinerary(mission, []);
+    await mission.open();
+    await openPlanningSection(page, "evas");
+    await enablePlanningEditMode(page);
+    const row = planningEvaRow(page, "Survey Alpha");
+    const rowExpander = row.getBySelector('svg[data-icon="caret-right"]');
+    if (rowExpander.length) await rowExpander.click();
+    const sequenceRows = row.getBySelector('[class*="evaSequence"] > [class*="evaItem"]');
+    await expect.element(sequenceRows.nth(2)).toBeVisible();
+    expect(store.getState().eva.selectedEvaSequenceItemUuid).toBeNull();
+
+    // Alpha is the first movable station, so its up arrow is disabled.
+    await (
+      await evaStationRow(page, "Survey Alpha", 1)
+    )
+      .getBySelector('[data-icon="arrow-up"]')
+      .click();
+    await (
+      await evaStationRow(page, "Survey Alpha", 1)
+    )
+      .getBySelector('[data-icon="arrow-down"]')
+      .click();
+    await expect
+      .poll(async () => stationIds(await evaSequence(mission, mission.ids.evaA)))
+      .toEqual([
+        mission.ids.egressA,
+        mission.ids.stationB,
+        mission.ids.stationA,
+        mission.ids.ingressA,
+      ]);
+    await (
+      await evaStationRow(page, "Survey Alpha", 2)
+    )
+      .getBySelector('[data-icon="arrow-up"]')
+      .click();
+    await expect
+      .poll(async () => stationIds(await evaSequence(mission, mission.ids.evaA)))
+      .toEqual([
+        mission.ids.egressA,
+        mission.ids.stationA,
+        mission.ids.stationB,
+        mission.ids.ingressA,
+      ]);
+
+    expect(store.getState().eva.selectedEvaSequenceItemUuid).toBeNull();
+    for (let sequenceIndex = 0; sequenceIndex < 7; sequenceIndex++) {
+      await expect.element(sequenceRows.nth(sequenceIndex)).not.toHaveClass(/evaItemSelected/);
+    }
+  });
 });

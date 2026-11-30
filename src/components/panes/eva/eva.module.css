@@ -162,6 +162,35 @@
   margin: 1px 0;
 }
 
+/* Station rows swapped by an up/down move start dark with faded content, then
+   fade back to their normal appearance so the user can see what moved. */
+.evaItemReordered {
+  animation: eva-item-reordered-background 500ms ease-in;
+}
+
+.evaItemReordered > * {
+  animation: eva-item-reordered-content 500ms ease-in;
+}
+
+@keyframes eva-item-reordered-background {
+  from {
+    background-color: var(--grey0);
+  }
+}
+
+@keyframes eva-item-reordered-content {
+  from {
+    opacity: 0.1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evaItemReordered,
+  .evaItemReordered > * {
+    animation: none;
+  }
+}
+
 .evaItemHover {
   background-color: var(--grey1);
 }

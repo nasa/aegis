@@ -1,4 +1,5 @@
 import type { FunctionComponent } from "react";
+import { useCallback, useState } from "react";
 import { useAppSelector, refEqual, deepEqual } from "utils/useAppSelector";
 import { Button } from "components/interface/form/globalFields";
 import evaStyles from "./eva.module.css";
@@ -63,6 +64,15 @@ const EvaItemSequence: FunctionComponent<{
     deepEqual
   );
 
+  // The two stations swapped by the most recent up/down move. Their rows play a
+  // short fade so the user can see which stations changed places.
+  const [recentlyReorderedStationUuids, setRecentlyReorderedStationUuids] = useState<string[]>([]);
+  const handleReorderAnimationEnd = useCallback((stationUuid: string) => {
+    setRecentlyReorderedStationUuids((previousUuids) =>
+      previousUuids.filter((uuid) => uuid !== stationUuid)
+    );
+  }, []);
+
   return (
     <div className={evaStyles.evaSequence}>
       {evaSequence?.map((sequenceItem, index) => {
@@ -72,6 +82,9 @@ const EvaItemSequence: FunctionComponent<{
               evaUuid={evaUuid}
               stationUuid={sequenceItem.uuid}
               isRexRunning={isThisRexEvaExecuting}
+              isRecentlyReordered={recentlyReorderedStationUuids.includes(sequenceItem.uuid)}
+              onStationsReordered={setRecentlyReorderedStationUuids}
+              onReorderAnimationEnd={handleReorderAnimationEnd}
               key={`${sequenceItem.uuid}-${index}`}
             />
           );
