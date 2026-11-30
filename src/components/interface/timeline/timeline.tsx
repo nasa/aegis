@@ -51,6 +51,7 @@ const NavTimeline: FunctionComponent = () => {
     deepEqual
   );
 
+  const hoverMapItemUuid = useAppSelector((s) => s.hover.mapItemUuid, refEqual);
   const selectedRexUuid = useAppSelector((state) => state.rex.selectedRexUuid, refEqual);
   const selectedEvaUuid = useAppSelector((state) => state.eva.selectedEvaUuid, refEqual);
   const selectedRex = useMissionDocSelector(
@@ -264,7 +265,8 @@ const NavTimeline: FunctionComponent = () => {
         storeRef,
         graphSequenceItems,
         selectedEvaSequenceItemUuid,
-        slopeColorMode
+        slopeColorMode,
+        hoverMapItemUuid
       );
       if (showDistanceFromLander) {
         TimelineDrawing.drawLanderDistanceGraph(paperDataRef, graphSequenceItems);
@@ -303,6 +305,7 @@ const NavTimeline: FunctionComponent = () => {
     graphSequenceItems,
     selectedPosEntryUuid,
     runningRexPetTime,
+    hoverMapItemUuid,
     processEvaDataFromStoreCallback, //this will trigger if the storeRef changes
     processPosEntriesFromStore, //this will trigger if the posRef changes
   ]);

@@ -519,7 +519,8 @@ export function drawSequenceBottomSection(
   storeRef: MutableRefObject<EvaCalculated_PaperJS>,
   graphSequenceItems: MutableRefObject<GraphSequenceItems>,
   selectedEvaSequenceItemUuid: string,
-  slopeColorMode: SlopeColorMode
+  slopeColorMode: SlopeColorMode,
+  hoverMapItemUuid: string
 ): void {
   const paperVars = paperDataRef.current.paperVars;
 
@@ -563,12 +564,14 @@ export function drawSequenceBottomSection(
       selectedEvaSequenceItemUuid === sequenceItem.uuid
         ? paperDataRef.current.styles.lightYellow
         : paperDataRef.current.styles.grey4;
+    const hoverColor =
+      hoverMapItemUuid === sequenceItem.uuid ? paperDataRef.current.styles.lightYellow : null;
     const bkgRect = new paper.Path.Rectangle({
       rectangle: new paper.Rectangle(
         new paper.Point(xLocRounded + 1, paperVars.timelineTop + 1),
         new paper.Point(endXLocRounded - 1, paperVars.sequenceTop - 5)
       ),
-      fillColor: bkgColor,
+      fillColor: hoverColor ?? bkgColor,
       name: sequenceItem.uuid,
     });
     paperGroupsRef.current.graphBkg.addChild(bkgRect);
