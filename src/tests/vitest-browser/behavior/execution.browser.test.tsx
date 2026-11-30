@@ -1,3 +1,4 @@
+import paper from "paper";
 import { vi } from "vitest";
 import { exactText, isVisible } from "./browserAssertions";
 import type { Locator, BrowserPage as Page } from "vitest/browser";
@@ -74,6 +75,15 @@ async function observePetTickWindow(): Promise<void> {
   const startedAt = performance.now();
   // Observe more than two native 100 ms PET ticks before asserting that time stayed frozen.
   await expect.poll(() => performance.now() - startedAt).toBeGreaterThanOrEqual(250);
+}
+
+/** Reads the label of the timeline's green PET marker, or null when it is not drawn. */
+function timelinePetMarkerLabel(): string | null {
+  const petLine = paper.project
+    ?.getItems({ name: "lineMarker" })
+    .find((item) => item.strokeColor?.toCSS(true) === "#52f075");
+  const label = petLine?.parent.children.find((item) => item instanceof paper.PointText);
+  return (label as paper.PointText | undefined)?.content ?? null;
 }
 
 async function editPet(page: Page, value: string): Promise<Locator> {
@@ -194,6 +204,30 @@ test.describe("Execution time ownership", () => {
       .not.toMatchTextContent(exactText(headerPet ?? ""));
     await expectPet(page, "+02:10:05");
     await expectPositionTime(mission.ids.posA, "+01:55:05");
+  });
+
+  test("timeline PET marker follows the running execution clock and the paused value", async ({
+    page,
+    mission,
+  }) => {
+    await mission.change((doc) => {
+      doc.rexes[mission.ids.rexB].petRunning = true;
+      doc.rexes[mission.ids.rexB].petStartStopTimestamp = CLOCK_ORIGIN;
+    });
+    await controlClock();
+    await mission.open();
+    await selectExecution(page, "Survey Bravo", mission.ids.rexEvaB);
+    await page.getBySelector('[data-tooltip-content="Timeline"]').click();
+    await expect.poll(timelinePetMarkerLabel).toBe("0:05");
+
+    await advanceClock(10 * 60_000);
+    await expect.poll(timelinePetMarkerLabel).toBe("0:15");
+
+    await mission.change((doc) => {
+      doc.rexes[mission.ids.rexB].petRunning = false;
+      doc.rexes[mission.ids.rexB].petValueAtStartStop = "+00:25:00";
+    });
+    await expect.poll(timelinePetMarkerLabel).toBe("0:25");
   });
 });
 

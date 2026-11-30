@@ -84,9 +84,9 @@ function getStore<TDoc extends SupportedDocTypes>(handle: DocHandle<TDoc>): Hand
  *    Handles the mount-time race where useDocHandle returns undefined while
  *    the Automerge handle is still resolving. emptyDoc is used as a fallback
  *    so consumers get a guaranteed initial value and don't need to null-guard.
- *    emptyDoc is held in a ref (see emptyDocRef below) so inline object literals
- *    passed by callers don't invalidate getSnapshot on every render and cause
- *    infinite re-render loops via useSyncExternalStore.
+ *    An inline emptyDoc literal changes getSnapshot's identity on every render, but
+ *    the selection is re-gated by isEqual, so equal selections keep their previous
+ *    reference and useSyncExternalStore does not loop.
  *
  * 2. WITHOUT emptyDoc → return type is `TSel | undefined`.
  *    Consumer must handle the undefined case while the handle is unresolved.
@@ -94,8 +94,7 @@ function getStore<TDoc extends SupportedDocTypes>(handle: DocHandle<TDoc>): Hand
  * @param TDoc - Must be one of the supported document types (SupportedDocTypes union)
  * @param TSel - The type of the selected value from the document
  * @param emptyDoc - Optional fallback document used when the handle has not yet
- *   resolved. Internally stored in a ref, so inline object literals are safe but
- *   discouraged — prefer a module-level constant or `useMemo` to avoid
+ *   resolved. Inline object literals are safe but discouraged — prefer a module-level constant or `useMemo` to avoid
  *   allocating a new object on every render.
  */
 export function useDocSelector<TDoc extends SupportedDocTypes, TSel>(
@@ -131,17 +130,6 @@ export function useDocSelector<TDoc extends SupportedDocTypes, TSel>(
   const lastSelRef = React.useRef<TSel | undefined>(undefined);
   const lastDocRef = React.useRef<TDoc | undefined>(undefined);
   const lastSelectorRef = React.useRef<typeof selector | undefined>(undefined);
-  // Hold emptyDoc in a ref so callers can pass inline object literals without
-  // breaking the getSnapshot cache or causing infinite loops. The ref is updated
-  // on every render, but getSnapshot only reads it — it is intentionally excluded
-  // from getSnapshot's dependency array.
-  const emptyDocRef = React.useRef<TDoc | undefined>(emptyDoc);
-  // Intentional ref write during render: emptyDocRef is read only inside getSnapshot
-  // (a callback, not during render itself). This is the standard React escape hatch for
-  // making a value available to callbacks without adding it to dependency arrays.
-  // See: https://react.dev/reference/react/useRef#avoiding-recreating-the-ref-contents
-  // eslint-disable-next-line react-hooks/refs
-  emptyDocRef.current = emptyDoc;
 
   const subscribe = React.useCallback(
     (onStoreChange: () => void) => {
@@ -152,7 +140,7 @@ export function useDocSelector<TDoc extends SupportedDocTypes, TSel>(
   );
 
   const getSnapshot = React.useCallback(() => {
-    const doc = store?.getSnapshot() ?? emptyDocRef.current;
+    const doc = store?.getSnapshot() ?? emptyDoc;
     if (!doc) return undefined;
 
     // If both the doc reference AND the selector identity are unchanged, reuse last selection.
@@ -182,8 +170,7 @@ export function useDocSelector<TDoc extends SupportedDocTypes, TSel>(
     lastSelectorRef.current = selector;
     lastSelRef.current = nextSel;
     return nextSel;
-    // emptyDocRef is intentionally excluded — it is a ref and never changes identity.
-  }, [store, selector, isEqual]);
+  }, [store, selector, isEqual, emptyDoc]);
 
   return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

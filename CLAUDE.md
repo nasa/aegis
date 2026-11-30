@@ -195,6 +195,7 @@ The app is a monolithic full-stack TypeScript project with a React SPA frontend 
 - **Socket.io** client syncs non-Automerge real-time events (connection status, heartbeats, version checks).
 - Vite path aliases map `"store"`, `"components"`, `"utils"`, etc. directly to `src/` subdirectories — use these aliases in imports.
 - **Form fields** — use the exported components in `src/components/interface/form/globalFields.tsx` (`InLineEditInput`, `TextArea`, `Checkbox`, `Dropdown`, ...) or the Automerge variants in `globalFieldsAutomerge.tsx`. The final-form `FFInput` / `FFTextArea` are internal to `globalFields.tsx` and not exported. Validate with the `validators` from `formValidators.ts`; the components apply the matching input filters (for example, digits only for `mustBeNumber`) and the standard error border and warning-icon tooltip. `validators.required` treats whitespace-only text as empty. Do not add per-feature validators that repeat these checks.
+- **Refs and render** — the `react-hooks/refs` rule is enabled and has no suppressions in the codebase. Do not read or write `ref.current` during render or list it in a hook dependency array; keep render-time values in state or props. `useDocSelector` takes `emptyDoc` as a normal `getSnapshot` dependency; an inline literal is safe because selections are re-gated by `isEqual`.
 
 ### TypeScript Type Conventions
 

@@ -317,9 +317,8 @@ const NavTimeline: FunctionComponent = () => {
       runningRexPetTime,
       selectedRex?.petRunning
     );
-    /* TODO #920*/
-    // eslint-disable-next-line react-hooks/refs
-  }, [runningRexPetTime, paperGroupsRef?.current?.petLine, selectedRex]);
+    // drawTimeline() recreates and redraws the PET line itself, so the paper groups ref is not a dependency
+  }, [runningRexPetTime, selectedRex]);
 
   //redraw entire timeline
   useEffect(() => {

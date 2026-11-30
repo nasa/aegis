@@ -7,8 +7,8 @@
  * and every consumer must guard against undefined. With emptyDoc the return type
  * narrows to `TSel`, giving consumers a guaranteed initial value.
  *
- * emptyDoc is stored in a ref, so callers can pass inline
- * object literals without triggering getSnapshot cache misses or infinite loops.
+ * Callers can pass inline emptyDoc object literals: the selection is re-gated by
+ * isEqual, so a new emptyDoc reference does not produce a new value or a render loop.
  */
 import * as React from "react";
 import { act } from "react";
@@ -40,7 +40,7 @@ function HarnessWithEmptyDoc({
 }: {
   emptyDoc?: Mission;
   renders: Array<string | undefined>;
-  // When true, pass a NEW inline object every render to test the ref safety contract.
+  // When provided, pass a NEW inline object every render to test the inline literal contract.
   getInlineEmptyDoc?: () => Mission;
 }): React.ReactElement {
   const fallback = getInlineEmptyDoc ? getInlineEmptyDoc() : emptyDoc!;
@@ -158,7 +158,7 @@ describe("useDocSelector — emptyDoc overload", () => {
     expect(renders.at(-1)).toBe("real-mission");
   });
 
-  it("ref safety contract: inline object literal for emptyDoc does not cause extra renders", () => {
+  it("inline object literal for emptyDoc does not cause extra renders", () => {
     // Handle unresolved so emptyDoc is the only doc source
     mockUseDocHandle.mockReturnValue(undefined);
 
@@ -176,7 +176,7 @@ describe("useDocSelector — emptyDoc overload", () => {
     expect(renders.every((v) => v === "inline-sentinel")).toBe(true);
 
     // Force a re-render by re-rendering with the same props.
-    // The ref stores the new inline object but getSnapshot must NOT report
+    // The new inline object reruns the selector, but getSnapshot must NOT report
     // a new snapshot value — Object.is("inline-sentinel", "inline-sentinel") is true.
     act(() => {
       root.render(<HarnessWithEmptyDoc renders={renders} getInlineEmptyDoc={getInlineEmptyDoc} />);
@@ -185,6 +185,73 @@ describe("useDocSelector — emptyDoc overload", () => {
     // Additional renders should produce the same value, not a new unique-ref value
     const newRenders = renders.slice(renderCountAfterMount);
     expect(newRenders.every((v) => v === "inline-sentinel")).toBe(true);
+  });
+
+  it("reflects a changed emptyDoc while the handle is unresolved", () => {
+    mockUseDocHandle.mockReturnValue(undefined);
+    const renders: Array<string | undefined> = [];
+
+    act(() => {
+      root.render(
+        <HarnessWithEmptyDoc
+          emptyDoc={generateBlankMission({ name: "first-sentinel" })}
+          renders={renders}
+        />
+      );
+    });
+    expect(renders.at(-1)).toBe("first-sentinel");
+
+    act(() => {
+      root.render(
+        <HarnessWithEmptyDoc
+          emptyDoc={generateBlankMission({ name: "second-sentinel" })}
+          renders={renders}
+        />
+      );
+    });
+    expect(renders.at(-1)).toBe("second-sentinel");
+  });
+
+  it("inline emptyDoc with a selector that builds a new object renders once per update without a snapshot warning", () => {
+    mockUseDocHandle.mockReturnValue(undefined);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const renders: Array<{ name: string }> = [];
+
+    function NewObjectSelectionHarness({
+      renders,
+    }: {
+      renders: Array<{ name: string }>;
+    }): React.ReactElement {
+      // Both the emptyDoc and the selected object are new on every call, so Object.is never
+      // treats two selections as equal; only the per-hook doc/selector cache keeps the
+      // snapshot stable between useSyncExternalStore's repeated getSnapshot calls.
+      const selection = useDocSelector<Mission, { name: string }>(
+        FAKE_URL,
+        (doc) => ({ name: doc.name }),
+        Object.is,
+        generateBlankMission({ name: "inline" })
+      );
+      renders.push(selection);
+      return <div />;
+    }
+
+    try {
+      act(() => {
+        root.render(<NewObjectSelectionHarness renders={renders} />);
+      });
+      act(() => {
+        root.render(<NewObjectSelectionHarness renders={renders} />);
+      });
+
+      expect(renders).toHaveLength(2);
+      expect(renders.every((selection) => selection.name === "inline")).toBe(true);
+      const snapshotWarnings = consoleError.mock.calls.filter(([message]) =>
+        String(message).includes("getSnapshot should be cached")
+      );
+      expect(snapshotWarnings).toEqual([]);
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("forwards doc changes from the handle to all subscribers", () => {
