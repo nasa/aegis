@@ -224,14 +224,14 @@ test("admin uploads show processing, replace same-name files and cannot operate 
       mimeType: "text/plain",
       buffer: Buffer.from("replacement"),
     });
+    const replacementUpload = page.waitForResponse("**/api/v1/file/upload?*");
     await page.getByRole("button", { name: "Submit", exact: true }).click();
-    // A second upload with the same name replaces the existing file.
-    await expect
-      .poll(async () =>
-        (await (await request.get(`/static/${directory}/upload.txt`)).body()).toString()
-      )
-      .toBe("replacement");
+    const replacementResponse = await replacementUpload;
+    expect(replacementResponse.status(), await replacementResponse.text()).toBe(201);
     await expect(page.getByText(/Upload success\. Status 201/)).toBeVisible();
+    const replacement = await request.get(`/static/${directory}/upload.txt`);
+    expect(replacement.ok()).toBe(true);
+    expect(await replacement.text()).toBe("replacement");
     expect(
       (
         await request.post(`/api/v1/file/upload?missionId=${mission.id}`, {

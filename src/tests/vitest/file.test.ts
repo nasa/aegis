@@ -1,8 +1,11 @@
 // Testing file: file.tsx - using vitest
 import { deleteFile, listFiles, renameFile, unzip, moveFile } from "server/file/file";
 import * as fs from "fs";
+import { rename } from "node:fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
+
+vi.mock("node:fs/promises", { spy: true });
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -163,6 +166,23 @@ describe("File Functions", () => {
       );
       expect(fs.existsSync(path.join(staticTestDir, "staged-upload.txt"))).toBe(false);
       expect(fs.readdirSync(destinationDirectory)).toEqual(["upload.txt"]);
+    });
+
+    test("Move File: retries a transient rename error without deleting the existing file", async () => {
+      const destination = path.join(staticTestDir, "locked-upload.txt");
+      fs.writeFileSync(destination, "existing");
+      fs.writeFileSync(path.join(staticTestDir, "staged-retry.txt"), "replacement");
+      const code = process.platform === "win32" ? "EPERM" : "EBUSY";
+      const mockedRename = vi.mocked(rename).mockImplementationOnce(async () => {
+        expect(fs.readFileSync(destination, "utf8")).toBe("existing");
+        throw Object.assign(new Error("File is busy"), { code });
+      });
+
+      await moveFile("vitestTest/staged-retry.txt", "vitestTest", undefined, "locked-upload.txt");
+
+      expect(mockedRename).toHaveBeenCalledTimes(2);
+      expect(fs.readFileSync(destination, "utf8")).toBe("replacement");
+      expect(fs.existsSync(path.join(staticTestDir, "staged-retry.txt"))).toBe(false);
     });
 
     test("Unzip File: Failure zip file doesn't exist", async () => {
