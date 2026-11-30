@@ -123,6 +123,13 @@ describe("POST /traverses", () => {
       .send({ traverses: [{ waypoints }] });
     expect(response.status).toBe(400);
     expect(mocks.submitNewtonTraverse).not.toHaveBeenCalled();
+    expect(loggedRoutes()).toEqual([
+      {
+        logId: "api-route:newton/traverses:POST:rejectedUnsupportedPlanet",
+        httpMethod: "POST",
+        routeName: "newton/traverses",
+      },
+    ]);
   });
 
   it("answers each entry on its own, in order, with per-entry httpStatus", async () => {
@@ -225,16 +232,37 @@ describe("POST /traverses", () => {
     expect(response.status).toBe(404);
   });
 
-  it("is 503 when Newton isn't configured", async () => {
+  it("is 503 when Newton isn't configured, and logs it", async () => {
     mocks.isNewtonEnabled.mockReturnValue(false);
     const response = await supertest(app)
       .post(POST)
       .send({ traverses: [{ waypoints }] });
     expect(response.status).toBe(503);
+    expect(loggedRoutes()).toEqual([
+      {
+        logId: "api-route:newton/traverses:POST:rejectedNewtonNotConfigured",
+        httpMethod: "POST",
+        routeName: "newton/traverses",
+      },
+    ]);
   });
 });
 
 describe("GET /traverses", () => {
+  it("is 503 when Newton isn't configured, and logs it", async () => {
+    mocks.isNewtonEnabled.mockReturnValue(false);
+    const response = await supertest(app).get(getUrl(ID));
+    expect(response.status).toBe(503);
+    expect(mocks.getNewtonTraverseResult).not.toHaveBeenCalled();
+    expect(loggedRoutes()).toEqual([
+      {
+        logId: "api-route:newton/traverses:GET:rejectedNewtonNotConfigured",
+        httpMethod: "GET",
+        routeName: "newton/traverses",
+      },
+    ]);
+  });
+
   it("returns each job in order, raw only when asked", async () => {
     mocks.getNewtonTraverseResult.mockImplementation(async (id: string, raw: boolean) => ({
       status: "success",
@@ -382,6 +410,13 @@ describe("GET /health", () => {
     };
     mocks.newtonHealth.mockResolvedValue({ kind: "ok", status: 200, data: { status: "ok" } });
     expect((await supertest(app).get("/api/v1/newton/health")).status).toBe(401);
+    expect(loggedRoutes()).toEqual([
+      {
+        logId: "api-route:newton/health:GET:unauthorizedRequestNotSuperAdmin",
+        httpMethod: "GET",
+        routeName: "newton/health",
+      },
+    ]);
 
     mocks.emssTokenIsValid.mockImplementation((token) => token === "secret");
     const response = await supertest(app).get("/api/v1/newton/health").set("emss-token", "secret");

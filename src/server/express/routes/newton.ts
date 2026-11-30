@@ -212,6 +212,25 @@ function viewableMissionId(
     return null;
   }
   if (!isNewtonEnabled()) {
+    const fields = {
+      ...routeLogFields(req, route, missionId),
+      logLevel: "notice",
+      responseStatus: 503,
+      message: "Newton is not configured",
+    } as const;
+    switch (route) {
+      case "postTraverses":
+        serverLogger.apiRoute({
+          logId: "api-route:newton/traverses:POST:rejectedNewtonNotConfigured",
+          ...fields,
+        });
+        break;
+      case "getTraverses":
+        serverLogger.apiRoute({
+          logId: "api-route:newton/traverses:GET:rejectedNewtonNotConfigured",
+          ...fields,
+        });
+    }
     res.status(503).json({ status: "error", message: "Newton is not configured" });
     return null;
   }
@@ -239,9 +258,15 @@ async function missionPlanet(
   }
   const planet = newtonPlanet(handle.doc()?.planet);
   if (!planet) {
-    res
-      .status(400)
-      .json({ status: "error", message: "Newton doesn't support this mission's planet" });
+    const message = "Newton doesn't support this mission's planet";
+    serverLogger.apiRoute({
+      logId: "api-route:newton/traverses:POST:rejectedUnsupportedPlanet",
+      ...routeLogFields(req, "postTraverses", missionId),
+      logLevel: "notice",
+      responseStatus: 400,
+      message,
+    });
+    res.status(400).json({ status: "error", message });
     return null;
   }
   return { missionId, planet };
@@ -324,6 +349,13 @@ router.get("/traverses", async (req: Request, res: Response): Promise<void> => {
 /** Not tied to a mission, so only for super admins and `EMSS_TOKEN`. */
 router.get("/health", async (req: Request, res: Response): Promise<void> => {
   if (!emssTokenIsValid(emssToken(req)) && !req.session?.appUser?.isSuperAdmin) {
+    serverLogger.apiRoute({
+      logId: "api-route:newton/health:GET:unauthorizedRequestNotSuperAdmin",
+      ...routeLogFields(req, "health"),
+      logLevel: "warning",
+      responseStatus: 401,
+      message: "Unauthorized",
+    });
     res.status(401).json({ status: "failure", message: "Unauthorized" });
     return;
   }
