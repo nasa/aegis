@@ -10,8 +10,8 @@ import { reportSetHoveredTopItem, reportToggleColumnExpansion } from "store/repo
 import { useMissionDocSelector } from "utils/useDocSelector";
 import {
   formatReportColumnLabel,
+  getReportRexEvaName,
   groupCoverageColumns,
-  STM_COVERAGE_ORPHAN_GROUP_KEY,
 } from "utils/evaReportColumns";
 import { EmojiRenderer } from "components/interface/emojis";
 import {
@@ -128,15 +128,7 @@ const ColumnHeader: FunctionComponent<{ column: EvaReportColumn }> = ({ column }
   const isExpanded = expandedColumnKeys.includes(column.key);
 
   if (!isExpanded) {
-    return (
-      <SummaryHeaderCell
-        column={column}
-        isBaseline={isBaseline}
-        isExpanded={false}
-        cellKey={column.key}
-        label={formatReportColumnLabel(column)}
-      />
-    );
+    return <SummaryHeaderCell column={column} isBaseline={isBaseline} isExpanded={false} />;
   }
 
   const sequenceItems = sequenceByColumnKey[column.key] ?? [];
@@ -153,13 +145,7 @@ const ColumnHeader: FunctionComponent<{ column: EvaReportColumn }> = ({ column }
   return (
     <div className={styles.columnGroup} style={{ width: groupWidth }}>
       <div className={styles.headerColumns}>
-        <SummaryHeaderCell
-          column={column}
-          isBaseline={isBaseline}
-          isExpanded={true}
-          cellKey={column.key}
-          label={`${formatReportColumnLabel(column)} (Total)`}
-        />
+        <SummaryHeaderCell column={column} isBaseline={isBaseline} isExpanded={true} />
         {sequenceItems.map((item) => (
           <SequenceHeaderCell key={item.uuid} column={column} item={item} />
         ))}
@@ -172,18 +158,16 @@ const SummaryHeaderCell: FunctionComponent<{
   column: EvaReportColumn;
   isBaseline: boolean;
   isExpanded: boolean;
-  cellKey: string;
-  label: string;
-}> = ({ column, isBaseline, isExpanded, cellKey, label }) => {
+}> = ({ column, isBaseline, isExpanded }) => {
   const dispatch = useAppDispatch();
   const reportId = useReportId();
   const hoveredTopItem = useAppSelector((state) => state.report[reportId].hoveredTopItem, refEqual);
   const toggleExpansion = () =>
     dispatch(reportToggleColumnExpansion({ reportId, columnKey: column.key }));
-  const tooltipName =
-    column.isRex && column.groupKey !== STM_COVERAGE_ORPHAN_GROUP_KEY
-      ? `${formatReportColumnLabel(column)} (${column.groupLabel})`
-      : formatReportColumnLabel(column);
+  const columnName = formatReportColumnLabel(column);
+  const evaName = getReportRexEvaName(column);
+  const label = isExpanded ? `${columnName} (Total)` : columnName;
+  const tooltipName = evaName ? `${columnName} (${evaName})` : columnName;
   const expansionLabel = isExpanded
     ? column.campaignUuid
       ? "Collapse EVAs"
@@ -196,7 +180,7 @@ const SummaryHeaderCell: FunctionComponent<{
     <div
       className={`${styles.columnHeaderCell} ${isBaseline ? styles.columnHeaderCellBaseline : ""}`}
       data-executed={column.isRex || column.kind === "campaignExecuted"}
-      style={hoveredTopItem === cellKey ? { backgroundColor: "var(--stmCoverageHover)" } : null}
+      style={hoveredTopItem === column.key ? { backgroundColor: "var(--stmCoverageHover)" } : null}
       role="button"
       tabIndex={0}
       aria-expanded={isExpanded}
@@ -208,12 +192,21 @@ const SummaryHeaderCell: FunctionComponent<{
           toggleExpansion();
         }
       }}
-      onMouseEnter={() => dispatch(reportSetHoveredTopItem({ reportId, item: cellKey }))}
+      onMouseEnter={() => dispatch(reportSetHoveredTopItem({ reportId, item: column.key }))}
       data-tooltip-id="aegis-tooltip"
       data-tooltip-content={`${tooltipName}${isBaseline ? " (baseline)" : ""} — ${expansionLabel}`}
       data-tooltip-place="left-start"
     >
-      <div className={styles.rotatedLabel}>{label}</div>
+      <div className={`${styles.rotatedLabel}${evaName ? ` ${styles.rexLabel}` : ""}`}>
+        {evaName ? (
+          <>
+            <span>{evaName}</span>
+            <span>{label}</span>
+          </>
+        ) : (
+          label
+        )}
+      </div>
       <span
         className={styles.columnHeaderIcons}
         onClick={(e) => {

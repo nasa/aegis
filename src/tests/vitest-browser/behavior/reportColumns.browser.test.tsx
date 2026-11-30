@@ -113,6 +113,15 @@ for (const title of ["EVA Comparison", "EVA STM Coverage"]) {
     await expect.poll(() => labels(page)).toEqual(headers);
     let panel = await selector(page);
     await panel.getByRole("button", { name: "Expand Survey Alpha", exact: true }).click();
+    const showPlan = panel.getByLabelText("Show Survey Alpha", { exact: true }).last();
+    await setChecked(showPlan, false);
+    await expect.poll(() => labels(page)).toEqual(headers.slice(1));
+    const rexHeader = page.getByRole("button", { name: headers[1], exact: true });
+    await expect.element(rexHeader.getByText("Survey Alpha", { exact: true })).toBeVisible();
+    await expect.element(rexHeader.getByText("REX: Stopped Alpha", { exact: true })).toBeVisible();
+    const rexOption = page.getByRole("option", { name: "Survey Alpha / REX: Stopped Alpha" });
+    expect(rexOption.element().textContent).toBe("Survey Alpha / REX: Stopped Alpha");
+    await setChecked(showPlan, true);
     await setChecked(panel.getByLabelText("Show REX: Stopped Alpha", { exact: true }), false);
     await setChecked(panel.getByLabelText("Show Survey Bravo", { exact: true }), false);
     await panel.getByRole("button", { name: "Close column selector" }).click();
@@ -130,6 +139,14 @@ for (const title of ["EVA Comparison", "EVA STM Coverage"]) {
     await expect.poll(() => labels(page)).toEqual(headers);
     await page.getByRole("button", { name: headers[0], exact: true }).click();
     await page.getByRole("button", { name: headers[1], exact: true }).click();
+    const rexTotal = page.getByRole("button", {
+      name: "REX: Stopped Alpha (Survey Alpha): Collapse stations",
+      exact: true,
+    });
+    await expect.element(rexTotal.getByText("Survey Alpha", { exact: true })).toBeVisible();
+    await expect
+      .element(rexTotal.getByText("REX: Stopped Alpha (Total)", { exact: true }))
+      .toBeVisible();
     await expect.poll(() => page.getBySelector('[class*="stationHeaderCell"]').length).toBe(14);
     const filter = page.getBySelector(
       '[data-tooltip-content="Which REX action statuses count toward rule satisfaction"] select'
