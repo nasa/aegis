@@ -7,19 +7,104 @@ import { globalValues } from "../global";
 import type { DocHandle, AutomergeUrl, DocumentId } from "@automerge/automerge-repo/slim";
 import { serverLogger } from "utils/logging/serverLogger";
 import { asError } from "@emss/utils";
-import { generateBlankMission } from "store/storeUtils/mission";
+import { generateBlankMission, missionHasLanderDependentEntities } from "store/storeUtils/mission";
 import { Doc_Listing_db } from "server/database/models/doc_listing.model";
 import type { RequiredEntityData } from "@mikro-orm/core";
 import { deleteFile } from "server/file/file";
 import { missionFieldsValidator } from "utils/validateSchemaServer";
 import { createMissionSummary } from "server/automerge/missionCatalog";
 import { refreshMissionCatalog } from "server/automerge/missionCatalogRuntime";
+import { listMissionDems, readMissionDem } from "server/raster/missionDems";
+import { applyMissionPlanet } from "operations/apply/apply-mission";
+import { supportsUploadedGrid } from "utils/planets";
 
 /**
  * Endpoint for working with the mission document in automerge
  */
 
 const router = express.Router();
+
+router.get("/dems", async (req: Request, res: Response): Promise<void> => {
+  const missionId = Number(req.query.missionId);
+  const routeName = "missionAutomerge/dems";
+  const appUsername = req.session?.appUser?.username;
+  if (!Number.isSafeInteger(missionId) || missionId <= 0) {
+    serverLogger.apiRoute({
+      logId: "api-route:missionAutomerge/dems:GET:rejectedInvalidMissionId",
+      logLevel: "notice",
+      httpMethod: "GET",
+      responseStatus: 400,
+      routeName,
+      appUsername,
+      message: "Invalid mission ID",
+    });
+    res.status(400).json({ status: "error", message: "Invalid mission ID" });
+    return;
+  }
+  if (
+    !hasPerms({
+      missionId,
+      permission: "edit",
+      appUser: req.session?.appUser,
+      emssToken: req.headers["emss-token"] as string,
+    })
+  ) {
+    serverLogger.apiRoute({
+      logId: "api-route:missionAutomerge/dems:GET:unauthorizedRequestMissingEditPermission",
+      logLevel: "warning",
+      httpMethod: "GET",
+      responseStatus: 401,
+      routeName,
+      appUsername,
+      missionId,
+      message: "Unauthorized",
+    });
+    res.status(401).json({ status: "failure", message: "Unauthorized" });
+    return;
+  }
+  try {
+    if (!(await getAutomergeMissionHandle(missionId))) {
+      serverLogger.apiRoute({
+        logId: "api-route:missionAutomerge/dems:GET:missionDocumentNotFound",
+        logLevel: "notice",
+        httpMethod: "GET",
+        responseStatus: 404,
+        routeName,
+        appUsername,
+        missionId,
+        message: "Mission not found",
+      });
+      res.status(404).json({ status: "failure", message: "Mission not found" });
+      return;
+    }
+    const dems = await listMissionDems(missionId);
+    serverLogger.apiRoute({
+      logId: "api-route:missionAutomerge/dems:GET:listedMissionDems",
+      logLevel: "info",
+      httpMethod: "GET",
+      responseStatus: 200,
+      routeName,
+      appUsername,
+      missionId,
+      message: "Listed mission DEM files",
+    });
+    res.json({ status: "success", data: dems });
+  } catch (error) {
+    const cause = asError(error);
+    serverLogger.apiRoute({
+      logId: "api-route:missionAutomerge/dems:GET:failedToListMissionDems",
+      logLevel: "error",
+      httpMethod: "GET",
+      responseStatus: 500,
+      routeName,
+      appUsername,
+      missionId,
+      message: "Could not list mission DEM files",
+      error: cause,
+    });
+    res.status(500).json({ status: "error", message: cause.message });
+  }
+});
 
 // Await persistence and summary creation so an immediate admin-list refresh sees the archive change.
 router.post("/archive", async (req: Request, res: Response) => {
@@ -182,6 +267,7 @@ router.post("/", async (req: Request, res: Response): Promise<void> => {
  * single change(). It does NOT accept entity collections — use the websocket repo for those.
  * Access uses the standard mission edit permission: a valid EMSS token, a super-admin
  * session, or an authenticated user session with edit permission for the mission.
+ * Projection and action-system configuration additionally requires an admin role.
  *
  * Mounted as a POST sub-route so it never collides with the create
  * endpoint above and keeps the API to GET/POST/DELETE verbs.
@@ -211,7 +297,7 @@ router.post("/fields", async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  if (!missionId || isNaN(missionId)) {
+  if (!Number.isSafeInteger(missionId) || missionId <= 0) {
     res.status(400).json({ status: "error", message: "Invalid mission ID" });
     return;
   }
@@ -245,6 +331,42 @@ router.post("/fields", async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    const adminOnlyFields: (keyof MissionFields)[] = [
+      "actionSystemVersion",
+      "projIsCustom",
+      "projEpsg",
+      "projProj4String",
+      "projBoundsMinX",
+      "projBoundsMinY",
+      "projBoundsMaxX",
+      "projBoundsMaxY",
+      "projOriginX",
+      "projOriginY",
+      "projResZoomLevel",
+      "projResUnitsPerPixel",
+      "planet",
+      "earthGridLabelScheme",
+    ];
+    const changesAdminOnlyFields = applied.some((field) => adminOnlyFields.includes(field));
+    const hasAdminRole =
+      req.session?.appUser?.isAdmin ||
+      req.session?.appUser?.isSuperAdmin ||
+      emssTokenIsValid(emssToken);
+    if (changesAdminOnlyFields && !hasAdminRole) {
+      serverLogger.apiRoute({
+        logId: "mission-automerge:post:unauthorized",
+        logLevel: "warning",
+        httpMethod: "POST",
+        responseStatus: 401,
+        routeName: "missionAutomerge/fields",
+        appUsername: req.session?.appUser?.username,
+        missionId,
+        message: "Unauthorized",
+      });
+      res.status(401).json({ status: "failure", message: "Unauthorized" });
+      return;
+    }
+
     const mission = handle.doc();
     const requestedLanderLocation = fields.landerLocation;
     const landerLocationChanged =
@@ -262,8 +384,38 @@ router.post("/fields", async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    let demResolution: number | null | undefined;
+    if (fields.demFilePath !== undefined) {
+      try {
+        demResolution = fields.demFilePath
+          ? (await readMissionDem(missionId, fields.demFilePath)).resolution
+          : null;
+      } catch (error) {
+        const cause = asError(error);
+        serverLogger.apiRoute({
+          logId: "api-route:missionAutomerge/fields:POST:rejectedInvalidMissionDem",
+          logLevel: "notice",
+          httpMethod: "POST",
+          responseStatus: 400,
+          routeName: "missionAutomerge/fields",
+          appUsername: req.session?.appUser?.username,
+          missionId,
+          message: `Invalid DEM: ${cause.message}`,
+        });
+        res.status(400).json({ status: "error", message: `Invalid DEM: ${cause.message}` });
+        return;
+      }
+    }
+
     handle.change((m: Mission) => {
+      const demChanged =
+        fields.demFilePath !== undefined &&
+        (fields.demFilePath !== m.demFilePath || demResolution !== m.demResolution);
+      if (fields.planet !== undefined) applyMissionPlanet(m, fields.planet);
       Object.assign(m, fields);
+      if (!supportsUploadedGrid(m)) m.serverFileGrid = null;
+      if (demResolution !== undefined) m.demResolution = demResolution;
+      if (demChanged || landerLocationChanged) m.landerElevationMeters = null;
       m.updatedAt = new Date().getTime();
     });
 
@@ -378,15 +530,6 @@ router.delete("/", async (req: Request, res: Response): Promise<void> => {
 export default router;
 
 /**
- * Check if a mission has any stations placed with walkbacks to lander.
- */
-export function missionHasLanderDependentEntities(mission: Mission): boolean {
-  return Object.values(mission.stations ?? {}).some(
-    (station) => station.location != null || (station.walkbackPath?.length ?? 0) > 0
-  );
-}
-
-/**
  * Get the automerge document handle for a single mission.
  * @param missionId The ID of the mission to get the handle for
  * @returns The doc handle, or null if the mission is not found
@@ -413,11 +556,16 @@ export async function getAutomergeMissions(missionIds?: number[]): Promise<Missi
   const automergeListings = await getAutomergeDocListing(missionIds);
   const missionsToReturn: Mission[] = [];
   for (const listing of automergeListings) {
-    const handle = await globalValues.automergeRepo.find<Mission>(
-      listing.automergeUrl as AutomergeUrl
-    );
-    await handle.whenReady();
-    missionsToReturn.push(handle.doc());
+    try {
+      const handle = await globalValues.automergeRepo.find<Mission>(
+        listing.automergeUrl as AutomergeUrl
+      );
+      await handle.whenReady();
+      missionsToReturn.push(handle.doc());
+    } catch (error) {
+      // A concurrent deletion removes the listing before deleting its document.
+      if ((await getAutomergeDocListing([listing.missionId])).length > 0) throw error;
+    }
   }
 
   return missionsToReturn;

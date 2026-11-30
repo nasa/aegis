@@ -160,7 +160,16 @@ export async function sampleMissionTerrainProfile(
   };
 }
 
+/** A configured DEM that is missing from disk fails the same way on every retry. */
+const isMissingRasterFile = (error: unknown): boolean =>
+  (error as NodeJS.ErrnoException)?.code === "ENOENT";
+
+/** Hide the server's absolute raster path from clients. */
+const rasterErrorMessage = (error: unknown): string =>
+  isMissingRasterFile(error) ? "Mission DEM file not found" : asError(error).message;
+
 const rasterErrorStatus = (error: unknown): number => {
+  if (isMissingRasterFile(error)) return 404;
   if (error instanceof RasterSamplingWorkerPoolSupersededError) return 409;
   if (error instanceof RasterSamplingWorkerPoolUnavailableError) return 503;
   return /must|invalid|limit|configured|contain/i.test(asError(error).message) ? 400 : 500;
@@ -215,7 +224,7 @@ async function sampleMissionTerrainProfiles(
       } catch (error) {
         results[index] = {
           status: "error",
-          message: asError(error).message,
+          message: rasterErrorMessage(error),
           httpStatus: rasterErrorStatus(error),
         };
       }
@@ -277,7 +286,7 @@ const respondWithRasterRouteError = (
   missionId: number | undefined,
   error: unknown
 ): void => {
-  const message = asError(error).message;
+  const message = rasterErrorMessage(error);
 
   if (error instanceof RasterSamplingWorkerPoolSupersededError) {
     res.status(409).json({ status: "error", message });
@@ -287,7 +296,12 @@ const respondWithRasterRouteError = (
   const responseStatus = rasterErrorStatus(error);
   serverLogger.apiRoute({
     logId: "api-route:terrain-profile:POST:terrainProfileSamplingFailed",
-    logLevel: responseStatus === 400 ? "notice" : responseStatus === 503 ? "warning" : "error",
+    logLevel:
+      responseStatus === 400 || responseStatus === 404
+        ? "notice"
+        : responseStatus === 503
+          ? "warning"
+          : "error",
     httpMethod: "POST",
     responseStatus,
     routeName,
@@ -370,6 +384,18 @@ router.post(["/", "/batch"], async (req: Request, res: Response): Promise<void> 
       return;
     }
     const request = validateTerrainProfileRequest(req.body, mission.demResolution ?? 10);
+    const expectedDem = (req.body as TerrainProfilePostData).expectedDem;
+    if (
+      expectedDem &&
+      (expectedDem.demFilePath !== mission.demFilePath ||
+        expectedDem.demResolution !== mission.demResolution)
+    ) {
+      res.status(409).json({
+        status: "error",
+        message: "The selected DEM has not synced to the server. Try again once connected.",
+      });
+      return;
+    }
     const profile = await sampleMissionTerrainProfile(missionId, missionHandle, request, mission);
     res.status(200).json({
       status: "success",

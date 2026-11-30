@@ -25,33 +25,31 @@ export function getDistanceBetweenTwoCoordinates(
       Math.cos(deg2rad(point2.lat)) *
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
   return radius * c; // Distance in R units
 }
 
 /**
  * Find the grid coordinates of a point depending on which grid should be used.
- * LGRS values cover the whole Moon (LTM, LPS N, LPS S) at 10 m; `dynamicLgrs` selects the
- * `"full"` style with the zone/band prefix.
+ * With a grid system (the mission shows grid coordinates), the point's 10 m grid reference in
+ * that system in the given display style; otherwise the closest server-file grid point.
  * @param {AEGISPoint} point - the point to find coordinates for
  * @param {number} radius - The radius of the planet in question (usually meters)
+ * @param {LgrsGridSystem | null} gridSystem - the mission's coordinate system, or null
+ * @param {LgrsDisplayStyle} style - `"full"` adds the zone/band prefix
  * @reference http://www.movable-type.co.uk/scripts/latlong.html
  */
 export function getGridCoordinatesFromPoint(
   point: AEGISPoint,
   radius: number,
-  usingLGRSCoordinates: boolean,
+  gridSystem: LgrsGridSystem | null,
   globalGrid?: MissionGridPoint[][],
-  dynamicLgrs = false
+  style: LgrsDisplayStyle = "condensed"
 ): string {
   if (!point) return null;
 
-  if (usingLGRSCoordinates) {
-    return formatLgrsFromLatLon(
-      point,
-      LGRS_DISPLAY_PRECISION_METERS,
-      dynamicLgrs ? "full" : "condensed"
-    );
+  if (gridSystem) {
+    return formatLgrsFromLatLon(gridSystem, point, LGRS_DISPLAY_PRECISION_METERS, style);
   } else if (globalGrid) {
     return findGlobalGridCoordsFromPoint(globalGrid, point, radius);
   } else {
@@ -319,17 +317,17 @@ export function getTrueBearingFromLatLngPoints(
 /**
  * Segment bearing appropriate to the mission's coordinate frame.
  *
- * LGRS missions use the grid-north bearing in the origin's LGRS CRS (LPS or LTM zone), and
- * return NaN when either point cannot be projected. Other missions (e.g. Earth / Web Mercator)
- * use a true-north great-circle azimuth.
+ * With a grid system (the mission shows grid coordinates), the grid-north bearing in the
+ * origin's CRS of that system (e.g. LPS or an LTM zone), NaN when either point cannot be
+ * projected. Otherwise (e.g. Earth / Web Mercator) a true-north great-circle azimuth.
  */
 export function getSegmentBearing(
   origin: AEGISPoint,
   destination: AEGISPoint,
-  usingLGRSCoordinates: boolean
+  gridSystem: LgrsGridSystem | null
 ): number {
-  return usingLGRSCoordinates
-    ? getLgrsGridBearing(origin, destination)
+  return gridSystem
+    ? getLgrsGridBearing(gridSystem, origin, destination)
     : getTrueBearingFromLatLngPoints(origin, destination);
 }
 
@@ -401,6 +399,7 @@ export function addPointsAtMeters(
   meters: number,
   radius: number
 ): AEGISPoint[] {
+  if (!Number.isFinite(meters) || meters <= 0) return path;
   if (path.length < 2) return path;
   if (isEqual(path[0], path[1])) return path;
 
@@ -414,7 +413,7 @@ export function addPointsAtMeters(
 
     const distance = getDistanceBetweenTwoCoordinates(path[i], path[i + 1], radius);
     const nNeeded = Math.floor(distance / meters);
-    if (nNeeded === 0) continue;
+    if (!Number.isFinite(nNeeded) || nNeeded <= 0) continue;
     const interpolatedPoints = greatCircleInterpolate(path[i], path[i + 1], nNeeded);
     // const interpolatedPoints = linearInterpolate(path[i], path[i + 1], nNeeded);
     newPath.push(...interpolatedPoints);
@@ -441,15 +440,15 @@ export function greatCircleInterpolate(
   const startLonRad = deg2rad(start[1]);
   const endLatRad = deg2rad(end[0]);
   const endLonRad = deg2rad(end[1]);
-  const d = Math.acos(
-    Math.sin(startLatRad) * Math.sin(endLatRad) +
-      Math.cos(startLatRad) * Math.cos(endLatRad) * Math.cos(endLonRad - startLonRad)
-  ); // Angular distance
+  // Haversine distance on the unit sphere retains precision for nearly coincident points.
+  const d = getDistanceBetweenTwoCoordinates(startPoint, endPoint, 1);
+  if (d === 0) return Array.from({ length: n }, () => ({ ...startPoint }));
+  const sinD = Math.sin(d);
 
   for (let i = 1; i <= n; i++) {
     const f = i / (n + 1);
-    const A = Math.sin((1 - f) * d) / Math.sin(d);
-    const B = Math.sin(f * d) / Math.sin(d);
+    const A = Math.sin((1 - f) * d) / sinD;
+    const B = Math.sin(f * d) / sinD;
     const x =
       A * Math.cos(startLatRad) * Math.cos(startLonRad) +
       B * Math.cos(endLatRad) * Math.cos(endLonRad);

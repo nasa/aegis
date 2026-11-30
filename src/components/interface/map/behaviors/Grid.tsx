@@ -1,16 +1,16 @@
+import { getPlanetRadius } from "utils/planets";
 /**
- * Grid — behavior component that draws the mission grid lines and labels.
+ * Draws the mission grid lines and labels.
  *
- * Draws either the server-file grid (a loaded coordinate lattice) or the dynamic LGRS grid
- * (`createLgrsRenderPlan`, any lunar map projection) as OL features on dedicated VectorLayers.
+ * Draws either the server-file grid (a loaded coordinate lattice) or the dynamic grid of the
+ * mission's grid system (`createLgrsRenderPlan`: lunar LGRS, or Earth UTM/UPS in ACC or MGRS
+ * labels) as OL features on dedicated VectorLayers.
  * Grid density adapts to the visible portion (zoom level) to avoid rendering thousands of lines.
  *
- * Density is decided by the dashboard: the dashboard map publishes the spacing it
- * drew to `DashboardBoundsProvider` and the minimap redraws at that same
- * ground spacing, so the bounds box on the minimap contains as many grid lines
- * as the dashboard shows. The editor map is unaffected (no provider).
+ * The dashboard publishes its spacing to `DashboardBoundsProvider`. The minimap
+ * inherits that spacing and coarsens it as needed for legibility.
  *
- * Returns null — headless behavior component.
+ * This headless behavior returns null.
  */
 
 import { useEffect, useRef, useCallback, useMemo } from "react";
@@ -24,10 +24,16 @@ import { unByKey } from "ol/Observable";
 import { useAppSelector, deepEqual, refEqual } from "utils/useAppSelector";
 import { useMissionDocSelector } from "utils/useDocSelector";
 import { getGridBaseSpacingMeters } from "utils/mapping/grid";
+import {
+  fileGridStride,
+  gridCellWidth,
+  GRID_LABEL_MIN_PX,
+  MINIMAP_MIN_LINE_PX,
+} from "utils/mapping/gridSpacing";
 import { adjustGridIndex, findClosestPointInGlobalGrid } from "utils/mapping/geoMath";
 import { getLgrsCompatibility } from "utils/lgrs/compatibility";
-import { coarsenForMinimap, createLgrsRenderPlan } from "utils/lgrs/grid/plan";
-import { getLgrsMapAdapter } from "utils/lgrs/mapAdapter";
+import { createLgrsRenderPlan } from "@bfeist/planetary-grid-reference/grid";
+import { getLgrsGridBinding } from "@bfeist/planetary-grid-reference/grid";
 
 import { useMapContext } from "../MapProvider";
 import { useMapMenuContext } from "../MapMenuProvider";
@@ -37,12 +43,11 @@ import {
 } from "../DashboardBoundsProvider";
 import { MODE_CONFIGS } from "../utils/modeConfig";
 import { useCoordConverters } from "../hooks/useCoordConverters";
+import { useMissionGridSystem } from "../hooks/useMissionGridSystem";
 import { useResolvedMissionGrid } from "../hooks/useResolvedMissionGrid";
-import { createGridLabelStyleFn, createGridLineStyles } from "../utils/styles/grid";
+import { createGridLabelStyleFn, createGridLineStyles, gridLabelFits } from "../utils/styles/grid";
+import { getGroundMetersPerPixel } from "../utils/mapScale";
 import { Z_INDEX } from "../utils/zIndex";
-
-// Hide labels once adjacent labels would be closer than this many screen pixels.
-const LABEL_MIN_PX = 60;
 
 export function Grid(): null {
   const { map, mode } = useMapContext();
@@ -51,7 +56,7 @@ export function Grid(): null {
   const { gridSpacingMode, gridLabelInterval } = useMapMenuContext();
   const resolvedGrid = useResolvedMissionGrid();
 
-  // Dashboard↔minimap grid-density channel. Absent on the editor map.
+  // Grid spacing shared by the dashboard and minimap.
   const dashboardBounds = useOptionalDashboardBoundsContext();
   const publishSpacing = mode === "dashboard" ? dashboardBounds?.setGridSpacing : undefined;
   const inheritedSpacing = mode === "minimap" ? (dashboardBounds?.gridSpacing ?? null) : null;
@@ -59,19 +64,23 @@ export function Grid(): null {
   const projectionConfig = useMissionDocSelector(
     (doc) => ({
       id: doc.id,
-      planetRadius: doc.planetRadius,
+      planet: doc.planet,
       projIsCustom: doc.projIsCustom,
       projEpsg: doc.projEpsg,
       projProj4String: doc.projProj4String,
     }),
     deepEqual
   );
-  const planetRadius = projectionConfig?.planetRadius;
-  const lgrsAdapter = useMemo(() => {
-    if (!projectionConfig) return null;
-    const compatibility = getLgrsCompatibility(projectionConfig);
-    return compatibility.compatible ? getLgrsMapAdapter(compatibility.projection) : null;
-  }, [projectionConfig]);
+  const planetRadius = getPlanetRadius(projectionConfig);
+  // One instance per `system.key`, so the binding memo is keyed by projection and system.
+  const gridSystem = useMissionGridSystem();
+  const gridBinding = useMemo(() => {
+    if (!projectionConfig || !gridSystem) return null;
+    const compatibility = getLgrsCompatibility(gridSystem, projectionConfig);
+    return compatibility.compatible
+      ? getLgrsGridBinding(compatibility.projection, gridSystem)
+      : null;
+  }, [projectionConfig, gridSystem]);
 
   const selectedPresetUuid = useAppSelector((s) => s.preset.selectedPresetUuid, refEqual);
   const mapGridControl = useMissionDocSelector(
@@ -100,6 +109,7 @@ export function Grid(): null {
     const labelLayer = new VectorLayer({
       source: labelSource,
       zIndex: Z_INDEX.GRID_LABELS,
+      declutter: "mission-grid-labels",
     });
 
     map.addLayer(lineLayer);
@@ -121,8 +131,7 @@ export function Grid(): null {
     const labelLayer = labelLayerRef.current;
     if (!lineLayer || !labelLayer) return;
 
-    /** Draws the grid; returns the spacing it used, or null when nothing was drawn. */
-    const drawGrid = (): GridSpacingMeters | null => {
+    const drawGrid = (): GridSpacingMeters | "lgrs-zones" | null => {
       const lineSource = lineLayer.getSource()!;
       const labelSource = labelLayer.getSource()!;
       lineSource.clear();
@@ -130,20 +139,29 @@ export function Grid(): null {
       if (!mapGridControl?.visible || resolvedGrid.kind === "none") return null;
 
       const lineStyles = createGridLineStyles(mapGridControl.style);
-      const extent = map.getView().calculateExtent(map.getSize());
-      const resolution = map.getView().getResolution() ?? 0;
+      const view = map.getView();
+      const resolution = view.getResolution();
+      if (!resolution || !view.getCenter()) return null;
+      const extent = view.calculateExtent(map.getSize());
       const labelsEnabled = !!mapGridControl.labelsVisible && config.grid.labelsEnabled;
 
       if (resolvedGrid.kind === "dynamic-lgrs") {
-        if (!lgrsAdapter) return null;
+        if (!gridBinding) return null;
+        const systemKey = gridBinding.system.key;
+        // A spacing published under another system (e.g. mid scheme switch) does not apply.
+        const inheritedLgrsSpacing =
+          inheritedSpacing?.systemKey === undefined || inheritedSpacing.systemKey === systemKey
+            ? inheritedSpacing
+            : null;
         const plan = createLgrsRenderPlan({
-          adapter: lgrsAdapter,
+          binding: gridBinding,
           extent: [extent[0], extent[1], extent[2], extent[3]],
           resolution,
           gridSpacingMode,
           gridLabelInterval,
           labelsVisible: labelsEnabled,
-          inheritedSpacing,
+          labelFits: (text, cellPixels) => gridLabelFits(labelStyle(text, false), cellPixels),
+          inheritedSpacing: inheritedLgrsSpacing,
         });
 
         const lineFeatures = plan.lines.map((line) => {
@@ -158,13 +176,16 @@ export function Grid(): null {
         });
         lineSource.addFeatures(lineFeatures);
         labelSource.addFeatures(labelFeatures);
-        return plan.tier === "box" ? { line: plan.lineSpacing, label: plan.labelSpacing } : null;
+        if (plan.tier === "zone") return lineFeatures.length ? "lgrs-zones" : null;
+        if (!plan.lines.some((line) => line.kind === "grid")) return null;
+        return { line: plan.lineSpacing, label: plan.labelSpacing, systemKey };
       }
 
       if (!planetRadius) return null;
       const gridCoordinates = resolvedGrid.grid.coordinates;
       const numRows = gridCoordinates.length;
-      const numCols = gridCoordinates[0].length;
+      const numCols = gridCoordinates[0]?.length;
+      if (!numCols) return null;
 
       // Compute visible bounds in AEGISPoint space
       const topLeft = toAegisPoint([extent[0], extent[3]]);
@@ -175,59 +196,37 @@ export function Grid(): null {
       if (!startGridIdx || !endGridIdx) return null;
 
       // Base spacing (metres between adjacent grid lines), derived from the grid
-      // geometry — the single source of truth (see getGridBaseSpacingMeters).
+      // geometry (see getGridBaseSpacingMeters).
       const baseSpacing = getGridBaseSpacingMeters(resolvedGrid.grid, planetRadius);
 
       const basePointsShown =
-        (endGridIdx.row - startGridIdx.row) * (endGridIdx.col - startGridIdx.col);
+        (Math.abs(endGridIdx.row - startGridIdx.row) + 1) *
+        (Math.abs(endGridIdx.col - startGridIdx.col) + 1);
+      const metersPerPixel = getGroundMetersPerPixel(view, planetRadius) || 0;
+      const lineMinimum = inheritedSpacing
+        ? Math.max(inheritedSpacing.line, MINIMAP_MIN_LINE_PX * metersPerPixel)
+        : gridSpacingMode === "auto"
+          ? Math.max(
+              (Math.sqrt(basePointsShown) / 10) * baseSpacing,
+              labelsEnabled ? GRID_LABEL_MIN_PX * metersPerPixel : 0
+            )
+          : gridSpacingMode;
+      const inheritedStride =
+        inheritedSpacing && baseSpacing > 0
+          ? Math.max(1, Math.round(inheritedSpacing.line / baseSpacing))
+          : 1;
+      const lineZoomLevel =
+        baseSpacing > 0 ? fileGridStride(baseSpacing, lineMinimum, inheritedStride) : 1;
 
-      // --- Line stride ---
-      // The minimap mirrors the dashboard's ground spacing. Otherwise fixed mode
-      // draws every Nth grid line at a fixed ground spacing, independent of zoom,
-      // and auto mode targets ~100 visible cells at any zoom.
-      let lineZoomLevel: number;
-      if (inheritedSpacing && baseSpacing > 0) {
-        const spacing = coarsenForMinimap(inheritedSpacing.line, resolution);
-        lineZoomLevel = Math.max(1, Math.round(spacing / baseSpacing));
-      } else if (gridSpacingMode !== "auto" && baseSpacing > 0) {
-        lineZoomLevel = Math.max(1, Math.round(gridSpacingMode / baseSpacing));
-      } else {
-        lineZoomLevel = Math.max(1, Math.ceil(Math.sqrt(basePointsShown / 100)));
-      }
-
-      // --- Label stride + overlap cutoff ---
-      // Labels are always placed on a multiple of the line stride so they sit on
-      // drawn lines. The auto label interval hides labels when they would overlap
-      // (the "zoom-out cutoff"); a fixed label interval is always shown.
-      let labelZoomLevel: number;
-      let hideLabels = false;
-      if (inheritedSpacing && baseSpacing > 0) {
-        const rawLabelStride = Math.max(1, Math.round(inheritedSpacing.label / baseSpacing));
-        labelZoomLevel = Math.max(
-          lineZoomLevel,
-          Math.ceil(rawLabelStride / lineZoomLevel) * lineZoomLevel
-        );
-      } else if (gridSpacingMode === "auto") {
-        // Adaptive labels target ~25 visible.
-        const rawLabelInterval = Math.ceil(Math.sqrt(basePointsShown / 25));
-        labelZoomLevel = Math.ceil(rawLabelInterval / lineZoomLevel) * lineZoomLevel;
-      } else if (gridLabelInterval === "auto") {
-        // A label on every drawn line, hidden once they would overlap.
-        labelZoomLevel = lineZoomLevel;
-        if (baseSpacing > 0 && resolution > 0) {
-          const pxSpacing = (labelZoomLevel * baseSpacing) / resolution;
-          if (pxSpacing < LABEL_MIN_PX) hideLabels = true;
-        }
-      } else if (baseSpacing > 0) {
-        // Fixed label interval, aligned up to a multiple of the line stride.
-        const rawLabelStride = Math.max(1, Math.round(gridLabelInterval / baseSpacing));
-        labelZoomLevel = Math.max(
-          lineZoomLevel,
-          Math.ceil(rawLabelStride / lineZoomLevel) * lineZoomLevel
-        );
-      } else {
-        labelZoomLevel = lineZoomLevel;
-      }
+      const labelMinimum =
+        inheritedSpacing?.label ??
+        (gridSpacingMode === "auto"
+          ? (Math.sqrt(basePointsShown) / 5) * baseSpacing
+          : gridLabelInterval === "auto"
+            ? lineZoomLevel * baseSpacing
+            : gridLabelInterval);
+      const labelZoomLevel =
+        baseSpacing > 0 ? fileGridStride(baseSpacing, labelMinimum, lineZoomLevel) : lineZoomLevel;
 
       const spacing: GridSpacingMeters | null =
         baseSpacing > 0
@@ -236,6 +235,8 @@ export function Grid(): null {
 
       const startIndex = adjustGridIndex(startGridIdx, numRows, numCols, lineZoomLevel, true);
       const endIndex = adjustGridIndex(endGridIdx, numRows, numCols, lineZoomLevel, false);
+      const lineStart = adjustGridIndex(startGridIdx, numRows, numCols, 1, true);
+      const lineEnd = adjustGridIndex(endGridIdx, numRows, numCols, 1, false);
 
       const labelStartIndex = adjustGridIndex(startGridIdx, numRows, numCols, labelZoomLevel, true);
       const labelEndIndex = adjustGridIndex(endGridIdx, numRows, numCols, labelZoomLevel, false);
@@ -244,10 +245,8 @@ export function Grid(): null {
       // Horizontal lines (rows)
       for (let i = endIndex.row; i >= startIndex.row; i -= lineZoomLevel) {
         if (i < 0 || i >= numRows) continue;
-        const startCol = Math.max(0, startIndex.col);
-        const endCol = Math.min(numCols - 1, endIndex.col);
-        const p1 = gridCoordinates[i][startCol].coordinates;
-        const p2 = gridCoordinates[i][endCol].coordinates;
+        const p1 = gridCoordinates[i][lineStart.col]?.coordinates;
+        const p2 = gridCoordinates[i][lineEnd.col]?.coordinates;
         if (!p1 || !p2) continue;
 
         const coords = [toMapCoord(p1), toMapCoord(p2)];
@@ -259,10 +258,8 @@ export function Grid(): null {
       // Vertical lines (columns)
       for (let i = startIndex.col; i <= endIndex.col; i += lineZoomLevel) {
         if (i < 0 || i >= numCols) continue;
-        const startRow = Math.max(0, startIndex.row);
-        const endRow = Math.min(numRows - 1, endIndex.row);
-        const p1 = gridCoordinates[startRow][i].coordinates;
-        const p2 = gridCoordinates[endRow][i].coordinates;
+        const p1 = gridCoordinates[lineStart.row]?.[i]?.coordinates;
+        const p2 = gridCoordinates[lineEnd.row]?.[i]?.coordinates;
         if (!p1 || !p2) continue;
 
         const coords = [toMapCoord(p1), toMapCoord(p2)];
@@ -272,7 +269,8 @@ export function Grid(): null {
       }
 
       // --- Labels ---
-      if (!labelsEnabled || hideLabels) return spacing;
+      if (lineSource.isEmpty()) return null;
+      if (!labelsEnabled) return spacing;
 
       for (let i = labelEndIndex.row; i >= labelStartIndex.row; i -= labelZoomLevel) {
         for (let j = labelStartIndex.col; j <= labelEndIndex.col; j += labelZoomLevel) {
@@ -282,8 +280,21 @@ export function Grid(): null {
           if (!point.name) continue;
 
           const coord = toMapCoord(point.coordinates);
+          const style = labelStyle(point.name, false);
+          const rowNeighbor =
+            gridCoordinates[i + lineZoomLevel]?.[j] ?? gridCoordinates[i - lineZoomLevel]?.[j];
+          const colNeighbor =
+            gridCoordinates[i][j + lineZoomLevel] ?? gridCoordinates[i][j - lineZoomLevel];
+          if (!rowNeighbor?.coordinates || !colNeighbor?.coordinates) continue;
+          const cellPixels =
+            gridCellWidth(
+              coord,
+              toMapCoord(rowNeighbor.coordinates),
+              toMapCoord(colNeighbor.coordinates)
+            ) / resolution;
+          if (!gridLabelFits(style, cellPixels)) continue;
           const labelFeature = new Feature(new Point(coord));
-          labelFeature.setStyle(labelStyle(point.name, false));
+          labelFeature.setStyle(style);
           labelSource.addFeature(labelFeature);
         }
       }
@@ -295,12 +306,12 @@ export function Grid(): null {
     // draw entirely on maps that don't publish.
     const spacing = drawGrid();
     // The dashboard publishes what it drew so the minimap can mirror it.
-    publishSpacing?.(spacing);
+    publishSpacing?.(spacing === "lgrs-zones" ? null : spacing);
   }, [
     map,
     mapGridControl,
     planetRadius,
-    lgrsAdapter,
+    gridBinding,
     resolvedGrid,
     toMapCoord,
     toAegisPoint,
@@ -334,6 +345,7 @@ export function Grid(): null {
       view.on("change:center", scheduleRebuild),
       view.on("change:resolution", scheduleRebuild),
       map.on("moveend", finalRebuild),
+      map.on("change:size", scheduleRebuild),
     ];
 
     return () => {

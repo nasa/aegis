@@ -2,7 +2,7 @@
  * Browser-mode tests for `MouseCoordinateDisplay`.
  *
  * Mocks:
- *  - `utils/useDocSelector` — provides projection, planetRadius + usingLGRSCoordinates
+ *  - `utils/useDocSelector` — provides projection, planet, serverFileGrid and label scheme
  *  - `utils/mapping/geoMath` — stubs getGridCoordinatesFromPoint (server-file grid path)
  *  - `useResolvedMissionGrid` — provides the resolved grid kind
  *
@@ -11,6 +11,8 @@
  *  - Shows lat/lng identical to proj4 after a pointermove event
  *  - Shows whole-Moon LGRS strings (LTM, LPS N, LPS S; condensed and full)
  *  - Shows / skips the server-file grid coordinate
+ *  - Shows Earth ACC and MGRS strings at JSC and LGRS on the Moon, with explanatory indicators
+ *  - Reformats the last position, string and tag together, when the mission scheme changes
  *  - Coalesces pointermoves into one update per animation frame
  *  - Does not re-render for pointermoves that leave the displayed text unchanged
  *  - Removes the pointermove listener and cancels the pending frame on unmount
@@ -40,8 +42,9 @@ const mockMissionDoc = {
   projIsCustom: true,
   projEpsg: "TEST:MOON-EQC",
   projProj4String: MOON_EQC,
-  planetRadius: 1737400,
-  usingLGRSCoordinates: false,
+  planet: "mars" as Planet,
+  serverFileGrid: null as MissionGridDefinition | null,
+  earthGridLabelScheme: undefined as GridLabelScheme | undefined,
 };
 
 vi.mock("utils/useDocSelector", () => ({
@@ -82,13 +85,24 @@ function renderMouseCoordinateDisplay(mode: "editor" | "dashboard" | "minimap" =
 }
 
 function setMockProjection(projEpsg: string, projProj4String: string) {
+  mockMissionDoc.projIsCustom = true;
   mockMissionDoc.projEpsg = projEpsg;
   mockMissionDoc.projProj4String = projProj4String;
 }
 
+/** An Earth mission on the default Web Mercator map. */
+function setEarthMission(scheme: GridLabelScheme | undefined) {
+  mockMissionDoc.projIsCustom = false;
+  mockMissionDoc.projEpsg = "EPSG:3857";
+  mockMissionDoc.projProj4String = "";
+  mockMissionDoc.planet = "earth";
+  mockMissionDoc.earthGridLabelScheme = scheme;
+}
+
 /** Map coordinate of a lat/lng in the mocked mission projection. */
 function toMap(lat: number, lng: number): number[] {
-  return proj4(mockMissionDoc.projProj4String, "EPSG:4326").inverse([lng, lat]);
+  const projection = mockMissionDoc.projIsCustom ? mockMissionDoc.projProj4String : "EPSG:3857";
+  return proj4(projection, "EPSG:4326").inverse([lng, lat]);
 }
 
 function pointerMove(coordinate: number[]) {
@@ -100,9 +114,11 @@ function nextFrame(): Promise<void> {
 }
 
 beforeEach(() => {
+  mockMissionDoc.serverFileGrid = null;
   mockGridCoordResult = null;
   mockResolvedGrid = { kind: "none" };
-  mockMissionDoc.usingLGRSCoordinates = false;
+  mockMissionDoc.planet = "mars";
+  mockMissionDoc.earthGridLabelScheme = undefined;
   setMockProjection("TEST:MOON-EQC", MOON_EQC);
   renderCount = 0;
   harness = createReactHarness();
@@ -162,7 +178,7 @@ describe("MouseCoordinateDisplay", () => {
   ])("shows $expected for $name (dynamic grid: $dynamic)", async (testCase) => {
     const { lat, lng, dynamic, expected, south } = testCase;
     if (south) setMockProjection("TEST:SOUTH-CAP", SOUTH_CAP);
-    mockMissionDoc.usingLGRSCoordinates = true;
+    mockMissionDoc.planet = "moon";
     mockResolvedGrid = dynamic ? { kind: "dynamic-lgrs" } : { kind: "none" };
     renderMouseCoordinateDisplay("editor");
 
@@ -170,10 +186,59 @@ describe("MouseCoordinateDisplay", () => {
 
     await vi.waitFor(() => {
       expect(document.body.textContent).toContain(expected);
+      expect(document.querySelector("[data-testid='mouse-grid-scheme']")?.textContent).toBe("LGRS");
     });
   });
 
-  it("shows the server-file grid coordinate when one is found", async () => {
+  // JSC (29.5593, −95.0900), plan §3.4.
+  it.each([
+    { scheme: undefined, tag: "ACC", text: "15RTNDC X51 W77", dynamic: true },
+    { scheme: "mgrs", tag: "MGRS", text: "15R TN 9751 7177", dynamic: true },
+    { scheme: "lunar-acc", tag: "ACC", text: "X51 W77", dynamic: false },
+    { scheme: "mgrs", tag: "MGRS", text: "TN 9751 7177", dynamic: false },
+  ] as const)(
+    "shows $text [$tag] at JSC with mission scheme $scheme",
+    async ({ scheme, tag, text, dynamic }) => {
+      setEarthMission(scheme);
+      mockResolvedGrid = dynamic ? { kind: "dynamic-lgrs" } : { kind: "none" };
+      renderMouseCoordinateDisplay("editor");
+
+      pointerMove(toMap(29.5593, -95.09));
+
+      await vi.waitFor(() => {
+        const tagElement = document.querySelector("[data-testid='mouse-grid-scheme']");
+        expect(tagElement?.textContent).toBe(tag);
+        expect(tagElement?.parentElement?.textContent).toBe(`${text}${tag}`);
+      });
+    }
+  );
+
+  it("relabels the last position when the scheme switches, before the pointer moves", async () => {
+    setEarthMission("lunar-acc");
+    mockResolvedGrid = { kind: "dynamic-lgrs" };
+    renderMouseCoordinateDisplay("editor");
+    pointerMove(toMap(29.5593, -95.09));
+    const readout = () =>
+      document.querySelector("[data-testid='mouse-grid-scheme']")?.parentElement?.textContent;
+    await vi.waitFor(() => expect(readout()).toBe("15RTNDC X51 W77ACC"));
+
+    mockMissionDoc.earthGridLabelScheme = "mgrs";
+    renderMouseCoordinateDisplay("editor");
+
+    await vi.waitFor(() => expect(readout()).toBe("15R TN 9751 7177MGRS"));
+  });
+
+  it("shows no scheme for Mars", async () => {
+    mockMissionDoc.planet = "mars";
+    renderMouseCoordinateDisplay();
+    pointerMove(toMap(0, 0));
+    await nextFrame();
+    expect(harness.container.querySelector("[data-testid='mouse-grid-scheme']")).toBeNull();
+  });
+
+  it("shows an uploaded Earth grid coordinate with no planetary scheme tag", async () => {
+    mockMissionDoc.planet = "earth";
+    mockMissionDoc.serverFileGrid = { name: "USGS", fileName: "usgs.json", numRows: 1, numCols: 1 };
     mockGridCoordResult = "A-3";
     mockResolvedGrid = {
       kind: "server-file",
@@ -185,7 +250,64 @@ describe("MouseCoordinateDisplay", () => {
 
     await vi.waitFor(() => {
       expect(document.body.textContent).toContain("A-3");
+      expect(document.querySelector("[data-testid='mouse-grid-scheme']")).toBeNull();
     });
+  });
+
+  it("hides the scheme tag for an uploaded grid", async () => {
+    setEarthMission("mgrs");
+    mockResolvedGrid = {
+      kind: "server-file",
+      grid: { coordinates: [] } as unknown as MissionGrid,
+    };
+    renderMouseCoordinateDisplay("editor");
+
+    pointerMove(toMap(35.574972, -111.704697));
+
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain("35.574972, -111.704697");
+    });
+    expect(document.querySelector('[data-testid="mouse-grid-scheme"]')).toBeNull();
+  });
+
+  it("keeps the lat/lng readout on one line", async () => {
+    renderMouseCoordinateDisplay("editor");
+
+    pointerMove(toMap(-35.574972, -111.704697));
+
+    const readout = await vi.waitFor(() => {
+      const el = [...document.querySelectorAll("div")].find(
+        (d) => d.children.length === 0 && d.textContent === "-35.574972, -111.704697"
+      );
+      expect(el).toBeDefined();
+      return el!;
+    });
+    // A narrow, shrink-to-fit parent like the bottom-right overlay box.
+    readout.parentElement!.style.cssText = "position: absolute; width: 0";
+
+    // Every text fragment sits on the same line.
+    const range = document.createRange();
+    range.selectNodeContents(readout);
+    const lineTops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+    expect(lineTops.size).toBe(1);
+  });
+
+  it("keeps the readout width as the digits change", async () => {
+    setEarthMission("mgrs");
+    mockResolvedGrid = { kind: "dynamic-lgrs" };
+    renderMouseCoordinateDisplay("editor");
+    const container = harness.container.firstElementChild as HTMLElement;
+    container.style.cssText = "position: absolute; width: max-content";
+
+    const widthAt = async (lat: number, lng: number, latLng: string) => {
+      pointerMove(toMap(lat, lng));
+      await vi.waitFor(() => expect(container.firstElementChild?.textContent).toBe(latLng));
+      return container.getBoundingClientRect().width;
+    };
+
+    const firstWidth = await widthAt(11.111111, -111.111111, "11.111111, -111.111111");
+    const secondWidth = await widthAt(48.888888, -108.888888, "48.888888, -108.888888");
+    expect(secondWidth).toBe(firstWidth);
   });
 
   it("does not show a grid coordinate without LGRS or a grid", async () => {
@@ -201,7 +323,7 @@ describe("MouseCoordinateDisplay", () => {
   });
 
   it("coalesces pointermoves into one update per animation frame", async () => {
-    mockMissionDoc.usingLGRSCoordinates = true;
+    mockMissionDoc.planet = "moon";
     renderMouseCoordinateDisplay("editor");
     const rendersBefore = renderCount;
 
@@ -217,7 +339,7 @@ describe("MouseCoordinateDisplay", () => {
   });
 
   it("does not re-render when the displayed text is unchanged", async () => {
-    mockMissionDoc.usingLGRSCoordinates = true;
+    mockMissionDoc.planet = "moon";
     renderMouseCoordinateDisplay("editor");
 
     const coordinate = toMap(45, 90);

@@ -1,3 +1,4 @@
+import { getPlanetRadius } from "utils/planets";
 import isNumber from "lodash/isNumber";
 import type { MutableRefObject } from "react";
 import { isNotNumber } from "utils/formatting";
@@ -27,7 +28,7 @@ export const processEvaDataFromStore = ({
     | "demResolution"
     | "landerElevationMeters"
     | "landerLocation"
-    | "planetRadius"
+    | "planet"
     | "defaultEvaDuration"
   >;
   selectedEva: Eva;
@@ -100,7 +101,7 @@ export const processEvaDataFromStore = ({
         const landerDistance = getDistanceBetweenTwoCoordinates(
           station.location,
           partialMission.landerLocation,
-          partialMission.planetRadius
+          getPlanetRadius(partialMission)
         );
 
         if (landerDistance > storeRef.current.maxDistFromLanderMeters)
@@ -147,7 +148,7 @@ export const processEvaDataFromStore = ({
           const newWalkbackPath: AEGISPoint[] = addPointsAtMeters(
             walkbackPath,
             divisor,
-            partialMission.planetRadius
+            getPlanetRadius(partialMission)
           );
           walkback.subdividedPath = newWalkbackPath;
 
@@ -157,7 +158,7 @@ export const processEvaDataFromStore = ({
             const landerDistance = getDistanceBetweenTwoCoordinates(
               newWalkbackPath[i],
               partialMission.landerLocation,
-              partialMission.planetRadius
+              getPlanetRadius(partialMission)
             );
 
             if (landerDistance > storeRef.current.maxDistFromLanderMeters)
@@ -169,7 +170,7 @@ export const processEvaDataFromStore = ({
               const distanceSegment = getDistanceBetweenTwoCoordinates(
                 newWalkbackPath[i],
                 newWalkbackPath[i + 1],
-                partialMission.planetRadius
+                getPlanetRadius(partialMission)
               );
               walkback.subdividedDistMeters.push(distanceSegment);
               const walkbackTraverseRate = isNumber(station.walkbackTraverseRate)
@@ -238,58 +239,41 @@ export const processEvaDataFromStore = ({
       const newTraverse: AEGISPoint[] = addPointsAtMeters(
         terrain?.path ?? traverse.path,
         divisor,
-        partialMission.planetRadius
+        getPlanetRadius(partialMission)
       );
       EVASequenceItemForTimeline.traverse.subdividedPath = newTraverse;
 
-      const durationIsManual = !isNotNumber(traverse.duration);
-
       // Loop through new subdivided traverse
-      let calculatedDuration = 0;
       for (let i = 0; i < newTraverse.length; i++) {
         if (partialMission.landerLocation) {
           // Calculate distance from lander. Track max distance
           const landerDistance = getDistanceBetweenTwoCoordinates(
             newTraverse[i],
             partialMission.landerLocation,
-            partialMission.planetRadius
+            getPlanetRadius(partialMission)
           );
           if (landerDistance > storeRef.current.maxDistFromLanderMeters)
             storeRef.current.maxDistFromLanderMeters = landerDistance;
           EVASequenceItemForTimeline.traverse.subdividedDistFromLanderMeters.push(landerDistance);
         }
 
-        // Calculate duration. distance is in m, rate is in km/h, duration is in minutes
+        // Calculate distances between graph samples.
         if (i !== newTraverse.length - 1) {
           const distanceSegment = getDistanceBetweenTwoCoordinates(
             newTraverse[i],
             newTraverse[i + 1],
-            partialMission.planetRadius
+            getPlanetRadius(partialMission)
           );
           EVASequenceItemForTimeline.traverse.subdividedDistMeters.push(distanceSegment);
-          if (!durationIsManual) {
-            const duration = isNaN(traverseRate)
-              ? 0
-              : (distanceSegment / (+traverseRate * 1000)) * 60;
-            calculatedDuration += duration;
-          }
         }
       }
 
-      if (durationIsManual) {
-        // Assign total duration for the traverse and add it to the eva total duration
-        EVASequenceItemForTimeline.totalDurationMins = traverse.duration;
-        storeRef.current.evaLengthCalculatedMins += traverse.duration;
-      } else {
-        // Add traverse action durations onto the total duration for the traverse
-        // note: this is the "dwell time"
-        const actionDurationMins = calculatedFields?.totalDwellTime;
-        const calcTraversePlusActionDuration = Math.ceil(calculatedDuration) + actionDurationMins;
-
-        // Assign total duration for the traverse and add it to the eva total duration
-        EVASequenceItemForTimeline.totalDurationMins = calcTraversePlusActionDuration;
-        storeRef.current.evaLengthCalculatedMins += calcTraversePlusActionDuration;
-      }
+      // Use the traverse's movement estimate so graph sampling does not affect sequence timing.
+      const duration = isNotNumber(traverse.duration)
+        ? Math.ceil(calculatedFields.movementDurationMinutes) + calculatedFields.totalDwellTime
+        : traverse.duration;
+      EVASequenceItemForTimeline.totalDurationMins = duration;
+      storeRef.current.evaLengthCalculatedMins += duration;
     }
     storeRef.current.sequenceItems.push(EVASequenceItemForTimeline);
   }
@@ -301,7 +285,7 @@ export const processEvaDataFromStore = ({
     const newDistance = +getDistanceBetweenTwoCoordinates(
       posEntry.location,
       partialMission.landerLocation,
-      partialMission.planetRadius
+      getPlanetRadius(partialMission)
     ).toFixed(2);
     if (newDistance > storeRef.current.maxDistFromLanderMeters)
       storeRef.current.maxDistFromLanderMeters = newDistance;

@@ -1,3 +1,4 @@
+import { getPlanetRadius } from "utils/planets";
 import type { FunctionComponent } from "react";
 import { useCallback, useState } from "react";
 import paneStyles from "../global-pane-styles.module.css";
@@ -30,11 +31,13 @@ import { formatLgrsFromLatLon, LGRS_DISPLAY_PRECISION_METERS } from "utils/lgrs/
 import { useDocument } from "@automerge/automerge-repo-react-hooks";
 import type { AutomergeUrl } from "@automerge/automerge-repo";
 import { thunkDocUpdateLanderLocation } from "store/thunk/thunkMission";
+import { useMissionCoordinateSystem } from "components/interface/map/hooks/useMissionGridSystem";
 import { useResolvedMissionGrid } from "components/interface/map/hooks/useResolvedMissionGrid";
 
 const Info_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
   const dispatch = useAppDispatch();
   const resolvedGrid = useResolvedMissionGrid();
+  const gridSystem = useMissionCoordinateSystem();
   // Access the automerge mission document via the useDocument hook instead of the
   // useMissionDocSelector (to read) and updateMissionByField (to write). This is because for this
   // component, in particular, we access most/all of the properties of mission and it is simpler
@@ -59,9 +62,10 @@ const Info_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
   }, shallowEqual);
 
   const landerGridCoordinates = useAppSelector((state) => {
-    if (automergeMission.landerLocation && automergeMission.usingLGRSCoordinates) {
+    if (automergeMission.landerLocation && gridSystem) {
       return (
         formatLgrsFromLatLon(
+          gridSystem,
           automergeMission.landerLocation,
           LGRS_DISPLAY_PRECISION_METERS,
           resolvedGrid.kind === "dynamic-lgrs" ? "full" : "condensed"
@@ -75,7 +79,7 @@ const Info_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
       return findGlobalGridCoordsFromPoint(
         resolvedGrid.grid.coordinates,
         automergeMission.landerLocation,
-        automergeMission.planetRadius
+        getPlanetRadius(automergeMission)
       );
     } else {
       return "Not set";
@@ -250,6 +254,7 @@ const Info_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
                             automergeMission.projBoundsMinY,
                             automergeMission.projBoundsMaxY
                           ),
+                          validators.mustBeLatitude,
                         ],
                       }}
                       fieldPropsLng={{
@@ -262,6 +267,7 @@ const Info_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
                             automergeMission.projBoundsMinX,
                             automergeMission.projBoundsMaxX
                           ),
+                          validators.mustBeLongitude,
                         ],
                       }}
                       onSubmit={async (val: AEGISPoint) => {

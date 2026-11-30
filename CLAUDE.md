@@ -31,13 +31,16 @@ npm run lint:fix
 # Unit tests (Vitest)
 npm run test:vitest
 
-# Component/DOM tests (Vitest browser mode)
+# Component/DOM and client workflow tests (Vitest browser mode)
 npm run test:vitest:browser
 
-# Full CI check (lint + tsc + build + unit tests)
+# Client workflows with in-memory missions
+npm run test:vitest:browser:behavior
+
+# Standard checks (lint + tsc + build + Vitest suites)
 npm run test:all
 
-# E2E tests (Playwright)
+# Full E2E regression suite (all configured Playwright projects)
 npm run test:playwright
 
 # Database migrations
@@ -54,6 +57,25 @@ npm run seed
 Never modify the runtime logic, version, name, or data transformations of an existing migration. This applies to both Automerge and database migrations. Put every schema or data change in a new migration.
 
 When shared types change, use migration-local historical types to preserve the old migration's original input and output shapes. Only type declarations and type annotations may be adjusted for compatibility; do not add new fields, defaults, or transformations to an old migration to satisfy current types. Keep these type-only edits minimal and avoid reformatting the migration body.
+
+### New Automerge Migrations and the History-Compaction Schema
+
+The history-compaction migration (`Migration20261028000000`, `clear-document-history`) validates each document with `missionValidator` from `src/utils/validateSchemaServer.ts` before it replaces the document. That validator accepts either the current mission schema or a legacy schema built from it. Documents reach the compaction migration before any later migration has run, so the legacy schema must accept the document shape that every later migration expects as input. Otherwise, legacy documents fail with `Cannot replace invalid mission <id>: ...` during deployment.
+
+When a new Automerge migration changes the mission schema (adds, removes, renames, or retypes a field on the mission or any entity in it):
+
+1. **Update the legacy schema** in `validateSchemaServer.ts`, in the same change, with a comment naming the migration:
+   - **Added required field**: remove it from the relevant `required` list (`makeFieldsOptional`).
+   - **Removed field**: add it back to the relevant `properties` with its old type.
+   - **Renamed or retyped field**: do both of the above.
+   - Shared entity schemas are under `legacyDefinitions` (for example `Eva`, `Station`, `POI`, `PosEntry`). Rex and preset schemas are inline under `legacyMissionSchema.properties.rexes` / `.presets` `.additionalProperties`. Never edit `missionSchema` itself; the current branch must stay exact.
+2. **Extend the test** `runs after schema migrations and passes replacement handles to later migrations and release` in `src/tests/vitest/server/automerge/migrationClearHistory.test.ts`:
+   - Add the new migration to `schemaMigrations` (and move the filter's upper bound and the `edit-replacement` version past it).
+   - Put the field into its pre-migration state in the test's legacy setup. The documents are built with current `generateBlank*` helpers, so they already have the new shape; without this step the test passes even when the legacy schema is wrong.
+   - Assert the migrated result and update the expected history length.
+3. Regenerate the schema before running the test (`npm run schema:create:mission`); `.local/schemas/mission.json` is generated from the types and is not rebuilt by Vitest.
+
+`currentMissionValidator` (current schema only) is the check `migrateDocuments` runs after all migrations; do not loosen it.
 
 ## Database Models
 
@@ -81,6 +103,24 @@ Run `npm run test:all` before committing, opening or updating a merge request, o
 
 Fix failures in the required checks before committing or handing changes off for review. Include lint checks for changed code during development; this project has non-standard CSS and JS/TS lint rules. If lint fails, read the error output carefully and fix exactly what it reports rather than guessing at the rule.
 
+## Writing Tests: Fixtures and Runner Choice
+
+When creating a new feature branch, include companion tests for the new or changed functionality in the same branch and MR. Cover user-facing behavior and client workflows with Vitest Browser Mode using the existing fixtures, and assert meaningful feature outcomes, validation, cancellation and state transitions. Add focused Playwright tests when the behavior requires a real server or integration boundary, following the runner guidance below. Keep these tests alongside the implementation as the feature evolves.
+
+Choose the lowest test layer that exercises the contract. Use node Vitest for pure operations, calculations and server handlers. Use Vitest Browser Mode for component behavior and single-client workflows requiring real DOM, focus/keyboard behavior, canvas, layouts or OpenLayers. Do not add a full-stack Playwright test merely because a feature has a UI.
+
+For mission/dashboard workflows, reuse `test` and `expect` from `src/tests/vitest-browser/behavior/missionHarness.tsx`; read its [fixture guide](src/tests/vitest-browser/behavior/README.md) first. It mounts the real pages, Redux store, Automerge documents, hydration and map. Arrange data with `mission.change`, exercise behavior through actual controls, and assert independent results with `mission.read` and native Vitest locators. Use `mission.open()` / `mission.openDashboard()` for remounts, `requestHandlers` for explicit HTTP fixtures, `mission.captureDownload()` for generated Blob/filename assertions, and the existing pointer helpers for real map gestures. Reuse the shared mission/entity seeds instead of creating another app harness, mocked store, document singleton or copy of the fixture data.
+
+Use the existing smaller React harness and component fixtures for isolated component tests. Keep transport stubs explicit; unexpected HTTP requests and native dialogs must fail. Do not mock the operation or calculation being tested. Preserve meaningful validation, Save/Cancel, identity, ownership and relationship assertions.
+
+Use Playwright when the assertion requires the real server boundary: authentication or persisted permissions, REST contracts, database/file persistence after a fresh load or restart, socket/Automerge synchronization and recovery, genuinely concurrent browser UIs, actual browser/filesystem downloads, or served raster/HTTP assets. Import its isolated `test` and `expect` from `src/tests/playwright/fixtures/behavioralTest.ts`, and follow the [Playwright fixture guide](src/tests/playwright/README.md). Never depend on pre-existing mission IDs or duplicate its setup/cleanup.
+
+For mixed features, put validation and input/value matrices in Vitest Browser Mode and keep a thin Playwright integration check for the relevant server/peer/download boundary. A remount checks UI rehydration from the same in-memory document; it does not prove server persistence or multi-client convergence. A second UI is necessary only when the contract asserts live peer behavior or concurrency; a passive fresh reader can usually be a remount. Browser parity can run in Vitest's Firefox/WebKit projects; keep selected full-stack parity in Playwright. When migrating tests, move their assertions rather than deleting coverage, and retain each real integration boundary.
+
+CI uses six Chromium browser coverage shards (`test-vitest:browser:chromium`) with one worker each plus an independent single-worker Firefox/WebKit job (`test-vitest:browser:nonChromium`) that runs a smaller set of the Chromium tests targeted at workflows most likely to behave differently across engines. Coverage blobs from all six browser and three node shards merge into one report. Each browser shard and the Firefox/WebKit job publishes its own JUnit report; V8 coverage requires Chromium. The full Playwright suite runs automatically in four shards on every pipeline. Keep shard counts, artifact names, deployment gates and the validation instructions synchronized when changing this layout.
+
+For runner-layout changes, follow the [CI layout](docs/testing/ci-layout.md). Keep versioned testing documentation focused on reusable guidance. Store test-run logs, generated reports, benchmark results and dated scenario ledgers in CI artifacts or ignored local files; summarize validation and assertion mappings in the MR description.
+
 ## Logging
 
 Log through `clientLogger` (`utils/logging/clientLogger`) in browser code and `serverLogger` (`utils/logging/serverLogger`) in server code; both wrap `ConsoleLogger`.
@@ -89,6 +129,24 @@ Log through `clientLogger` (`utils/logging/clientLogger`) in browser code and `s
 - **Format:** `<category>:<function or handler>:<verbose camelCase description of the event>`, e.g. `socket-maestro-v2:sendMDAU:rejectedPayloadFailedSchemaValidation`. The first segment is the area of code (`server`, `automerge-migration`, `thunk-eva`, `socket-dust-v1`, ...), so you can still filter by area with a prefix query.
 - **`serverLogger.apiRoute()`** requires a `logId` in the form `api-route:<routeName>:<HTTP METHOD>:<description>`, e.g. `api-route:appUsers:GET:unauthorizedRequest`.
 - **Maestro v2 socket connection logs:** the `/maestro/v2` namespace logs every connection (`socket-maestro-v2:connection:maestroClientConnectedOrReconnected`, with `connectionStateRecovered` = Socket.IO's `socket.recovered`) and every disconnect, as `info` for client- or server-requested reasons and `warning` for lost connections (ping timeout, transport close/error). The disconnect log includes the Socket.IO `reason`, `description`, Maestro name, and joined mission ids. Connection state recovery is not enabled on the Socket.IO server, so `socket.recovered` is currently always `false`, and a reconnecting client arrives as a new socket id.
+- **Main-thread stall diagnostics** (`startMainThreadStallDiagnostics` in `src/server/express/server.ts`): Socket.IO (5 s ping interval / 5 s timeout) and the Automerge websocket keepalive (5 s) drop every client when the main thread blocks for roughly 5–10 s. To find what blocked it:
+  - `server:mainThreadStallMonitor:mainThreadBlockedLongEnoughToRiskDroppingSockets` (warning): a 250 ms timer fired more than 1 s late. Includes the stall length, the slowest Automerge operations and GC pauses in the 5 s before it, peer and socket counts, and memory.
+  - `server:automergeDocMetrics:slowAutomergeOperationOnMainThread` (notice, ≥ 250 ms) and `...:automergeOperationBlockedMainThreadForOverOneSecond` (warning, ≥ 1 s): one `repo.on("doc-metrics")` event (`doc-loaded`, `doc-saved`, `doc-compacted`, `generate-sync-message`, `receive-sync-message`) with mission id and peer id. At most 30 are logged per minute; the per-minute summary reports how many were suppressed (`slowAutomergeOperationLogsSuppressed`).
+  - `server:garbageCollectionObserver:longGarbageCollectionPauseOnMainThread` (warning, ≥ 500 ms).
+  - `server:automergeDocMetrics:automergeUsedSignificantMainThreadTimeInOneMinute` (notice): Automerge operations used ≥ 2 s of main-thread time in a minute, with per-type counts, totals, and maximums.
+
+## Before Finishing a Merge Request
+
+Run affected tests in their appropriate runner locally during development. Every pipeline runs the full Playwright suite automatically. Keep the MR in Draft until all four Playwright shards, all six `test-vitest:browser:chromium` shards, `test-vitest:browser:nonChromium` and the other required checks pass for the latest MR commit:
+
+1. Run the standard checks above.
+2. Review changed functionality and relevant state boundaries against the actual Vitest browser and Playwright fixtures and assertions using the [AI-assisted functionality audit](docs/testing/README.md). Update affected tests and record the reviewed scope, source evidence, unresolved expectations and remaining gaps in the MR description. Both browser suites form the executable scenario baseline; a passing test count does not establish functional completeness. Prefer the [mission browser harness](src/tests/vitest-browser/behavior/README.md) for client workflows. Keep real authentication, sockets, persistence, multiple UI clients, downloads, recovery and selected cross-browser parity in Playwright.
+3. Push the final changes. That commit's pipeline runs `test-playwright:start` automatically, which releases all four `test-playwright` shards, covering the full configured suite: authentication setup, Chromium regression tests, and Firefox/WebKit smoke and selected parity workflows. Wait for every shard, the automatic `test-vitest:browser:chromium` and `test-vitest:browser:nonChromium` jobs and the rest of the required pipeline to pass before marking the MR Ready.
+4. Record the tested commit, successful CI pipeline link, and any retries or skipped tests in the MR description. Check the full Playwright suite checkbox only after all four shards pass. Investigate failures and retries; do not present a partial or filtered run as full regression validation.
+
+A duplicate full local Playwright run is optional; use `npm run test:playwright` without filters or sharding when needed for diagnosis. `npm run test:all` does not run Playwright. Full Playwright execution runs on every push. Any new commit after validation invalidates the checkbox: return the MR to Draft and wait for all four Playwright shards to pass on the updated candidate. Refresh validation after incorporating target-branch changes as well.
+
+`test-playwright:start` runs automatically on every pipeline (`when: always`, `allow_failure: true`), and all four shards run after it succeeds and their setup dependencies finish. A failing shard fails the pipeline. Require all four shards to pass before marking an MR Ready and use the [MR template](.gitlab/merge_request_templates/Default.md) to record the evidence.
 
 ## Map / OpenLayers
 
@@ -149,17 +207,23 @@ The app is a monolithic full-stack TypeScript project with a React SPA frontend 
 - **Express 5** REST API on port 4001. Routes are organized by resource under `src/server/express/routes/`. REST routes cover infrastructure and admin concerns (auth, users, doc listings, elevation, grids, mission management utilities). Entity create/read/update/delete for action/eva/poi/rex/station/traverse/folder/preset/STM is **not** handled via REST — those operations go through Automerge. The `layer` and `sublayer` routes are kept for the GIS pipeline (`register.py`) and the admin layers page; they read and write the mission Automerge doc on the server.
 - **Elevation sampling** runs natively in the API through `src/server/raster/` and
   `src/server/elevation/`. It reads each mission's configured GeoTIFF directly from `STATIC_DIR`;
-  there is no separate GDAL/Python runtime service.
+  there is no separate GDAL/Python runtime service. A configured DEM missing from disk (`ENOENT`,
+  carried back from the raster worker as the error `code`) returns 404 "Mission DEM file not
+  found", which the client's terrain profile sync treats as permanent and does not retry.
 - **Terrain profile cache** — committed traverse and station walkback profiles are cached in the
   `terrain_profile_cache_db` table, keyed by `(mission_id, entity_uuid)`. `entity_uuid` is the
   traverse or station uuid, sent by the client as `entityUuid` on terrain profile requests.
   Client and server share `profileInputSignature`; `input_signature` stores geometry, sampling
   settings, and the DEM filepath. DEM releases use distinct filepaths; cache lookups do not poll
   file size or timestamps.
+- **Drag-preview profile coalescing** — queued preview samples are coalesced per
+  `${missionId}:${entityUuid}:preview` (no user or session part), and the superseded request gets 409. `thunkFetchTerrainProfile` fulfills with `null` on 409; callers narrow with
+  `thunkFetchTerrainProfile.fulfilled.match(...)` and keep the existing preview. Unit tests that
+  mock `store/thunk/thunkTerrainProfile` must give the mocked thunk a `fulfilled.match`.
 - **MikroORM 6** with PostgreSQL. Entity models live in `src/server/database/models/`. Legacy ORM definitions for entities that moved into the mission doc live in `_legacyModels.ts` and are used only by Automerge migrations; the folder, layer, sublayer, preset, and STM tables are read with raw SQL by `Migration20261009000000` and then dropped. Every request runs inside a `RequestContext` middleware for ORM isolation.
-- **Socket.io** runs on a single Socket.IO server instance mounted at path `/api/socket`, hosting multiple namespaces:
+- **Socket.io** runs on a single Socket.IO server instance mounted at path `/api/socket`, hosting multiple namespaces. Create the http server and Socket.IO server only through `createHttpServerWithSocketIo(app)` (`src/server/express/httpServer.ts`). It passes the Express app to `createServer` before Socket.IO attaches. Never add Express later with `server.on("request", app)`: Express would then also receive plain HTTP requests to `/api/socket`, throw `ERR_HTTP_HEADERS_SENT` after Socket.IO's 400, and exit the process (see `docs/app-socket.md`).
   - **Default namespace** (`/`) — handles AEGIS web-client connections: visitor presence, and heartbeats (`statusFromServer` every 10s). Handlers are in `src/server/express/sockets.ts`. It also carries the payload-free `bannersChanged` broadcast for notification banners (see below). Each browser tab holds **one** shared default-namespace socket (`getClientSocket()` in `src/utils/clientSocketHelpers.ts`), opened on every page and never disconnected by consumers; `SocketClient` is mounted once in `App.tsx`. `visitorJoin` records who the visitor is and does not join a room; `visitorPageChange` reports the page (`home`, `mission`, `dashboard`, `admin`, `versionCheck`, `other`) and joins the mission room only on mission and dashboard pages once that mission's permissions are loaded. The admin socket status page lists every visitor with its page. Admin inspector pages use `joinInspectorRoom` / `inspectorLeave` on the shared socket. `visitorJoin` and `visitorPageChange` payloads are not validated; the handlers, `disconnect`, and the heartbeat interval catch and log errors through `serverLogger` so a malformed payload cannot crash the server. Full details: `docs/app-socket.md`.
-  - **`/maestro/v2` namespace** — Maestro v2. Auth is enforced via EMSS token middleware. Emits `dataAll` (full `AegisSlice.AegisSlice` payload) throttled at 500 ms per mission to the room `maestro{missionId}`. Handlers: `missionJoin`, `missionLeave`, `subscribeToEva`, `unsubscribeToEva`, `getEverything`, `sendMDAU` (receives `MDAU.MaestroDataAegisUses` and writes back station updates to the Automerge doc), `getDebugInfo`. Setup in `src/server/maestro/v2/sockets-maestro.ts`; emission logic in `src/server/maestro/v2/sockets-maestro-emitters.ts`.
+  - **`/maestro/v2` namespace** — Maestro v2. Auth is enforced via EMSS token middleware. Emits `dataAll` (full `AegisSlice.AegisSlice` payload) throttled at 500 ms per mission to the room `maestro{missionId}`. Each `AegisAction` in the slice carries `markerId`, `containerId`, and `secondaryContainerId` from the REX action entry keyed by that action's uuid (`null` when no entry exists); Maestro sends the same three fields back in `MDAU` `actionEntries`, and they are merged into `rex.actionEntries`. Handlers: `missionJoin`, `missionLeave`, `subscribeToEva`, `unsubscribeToEva`, `getEverything`, `sendMDAU` (receives `MDAU.MaestroDataAegisUses` and writes back station updates to the Automerge doc), `getDebugInfo`. Setup in `src/server/maestro/v2/sockets-maestro.ts`; emission logic in `src/server/maestro/v2/sockets-maestro-emitters.ts`.
   - **`/dust/v1` namespace** — DUST (another external app-to-app client). Auth is enforced via `DUST_TOKEN` middleware (`dustTokenIsValid` in `src/utils/permissions.ts`), checked against `process.env.DUST_TOKEN`, and also accepts the `EMSS_TOKEN` master key (`emssTokenIsValid`) — see the "EMSS Token Is a Master Key" note below. Visitors join a mission room named `dust{missionId}`. Handlers: `missionJoin`, `getEverything`, `getDebugInfo`. `missionJoin` only acknowledges success once the mission's automerge doc listener is installed; a setup failure rolls back the join (visitor removed, room left) and answers `{ status: "error" }` so the client can retry. `getEverything(missionId, callback)` is an on-demand full resync returning `DustPosEntriesUpdate[]` for **every** rex on the mission (running or not); it reads only the doc handle cached by `missionJoin`, so it fails with `{ status: "error" }` unless the socket has successfully joined that mission first. Emits `posEntriesUpdate` (full current `posEntries` list for a running rex, in human-readable form with pos type/source names resolved, plus mission/rex/eva name+uuid) whenever anything in a running rex's payload changes — crew position add/edit/delete, pos type/source rename, or mission/rex/eva rename. Change detection compares the whole canonical payload, not just the `posEntries` array reference. Emits only to the mission's room, skipped entirely if no DUST sockets are connected at all, and skipped per-mission if that mission's room is empty. Setup in `src/server/dust/v1/sockets-dust.ts`; automerge doc-change diffing/emit logic in `src/server/dust/v1/sockets-dust-emitters.ts`; message types in `src/server/dust/v1/types/socketioDust.d.ts`. Connection/visitor state lives in `globalValues.dustV1`.
 
 ### EMSS Token Is a Master Key
@@ -189,6 +253,14 @@ A browser tab left open across a server restart holds in-memory Automerge state 
 ### Notification Banners
 
 Super admins manage banner messages at `/admin/notificationBanners`. Banners are stored in `notification_banner_db` and served by `/api/v1/notificationBanner` (`src/server/express/routes/notificationBanner.ts`). Each banner has a message, an `enabled` switch, an optional UTC start/end window, a scope (application-wide, or a list of missions shown on `/mission/:id`), a `#RRGGBB` background, and a `#RRGGBB` text color (the admin page only offers white or black). `NotificationBannerBar` (`src/components/page/notificationBannerBar.tsx`) is mounted once in `App.tsx` above the routes, so every page shows it except the dashboard (`/dashboard/:id`), where it renders nothing for any scope; routed pages fill the remaining height, so full-height pages must use `height: 100%`, not `100vh`. On any change, and at each start/end time (one server timer, `globalValues.notificationBannerTimer`), the server emits `bannersChanged` on the default namespace and clients refetch `GET /active` over REST. Users can dismiss a banner until they refresh the page. Full details: `docs/notification-banners.md`.
+
+### Displayed REX Activity Status
+
+Derive the status shown for a REX station, traverse, or action entry with `resolveDisplayedRexStatus` (`src/utils/component-helpers.ts`), never from the raw `rexStatus`. A `skipped` status always wins. Otherwise, both crews at 100% (`maestroPercentCompleteEv1/Ev2`) shows `complete`, because Maestro leaves an activity `in-progress` while an IV step is unchecked. The left-panel sequence rows, the status checkbox, the dashboard map in-progress highlighting (station ring, action markers and labels, Follow mode), and the dashboard timeline activity bars all use it. The left panel shows skipped with the strike-out style and the skipped icon; the dashboard timeline shows skipped with the same grey as complete. On the dashboard timeline, each crew's (EV1/EV2) box is grey when the activity is complete or skipped or that crew is at 100%, green only when the activity is `in-progress` and that crew is above 0%, and uncolored otherwise. Maestro does not report whether a crew has started, so a crew at 0% stays uncolored even though Maestro's own timeline may show it green. Maestro never sends `skipped` for stations or traverses, only for actions.
+
+### Lander Location Updates
+
+Change the lander location only through `thunkDocUpdateLanderLocation` (`src/store/thunk/thunkMission.ts`), which the mission preferences pane and the map lander marker use. In one change, it moves the lander, every lander egress/ingress station (`isLanderXgress`), the walkback end of every placed station, and the lander end of every egress/ingress traverse that touches a lander station, in the as-planned and every REX scope. It skips the update when the location is unchanged. If the elevation lookup fails, it still writes the move and sets `landerElevationMeters` and the lander station elevations to `null`. Once stations are placed (`missionHasLanderDependentEntities` in `src/store/storeUtils/mission.ts`), the admin mission page disables its lander latitude, longitude, elevation, and Calculate controls, and the server `missionAutomerge/fields` route rejects lander changes. Before that, the admin page edits them directly.
 
 ### Data Flow
 

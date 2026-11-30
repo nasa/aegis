@@ -86,9 +86,10 @@ one concern (one layer, one interaction, one overlay) and reconciles it against 
   projection for the box to render correctly. Also carries the two eyeball toggles the minimap
   mirrors from the dashboard menu (`showScaleBar`, `showArrows`) — the shared dashboard↔minimap
   channel for those values (see `MapMenuProvider` above) — plus `gridSpacing`, the grid line/label
-  spacing in metres that the dashboard `Grid` last drew (see §12 Grid). `setGridSpacing` keeps the
-  previous object when the numbers are unchanged, because the dashboard republishes every
-  animation frame while panning. `useOptionalDashboardBoundsContext()` returns `null` instead of
+  spacing in metres that the dashboard `Grid` last drew (see §12 Grid). A dynamic grid's spacing
+  carries its `system.key`, and a minimap on another system (e.g. mid scheme switch) ignores it.
+  `setGridSpacing` keeps the previous object when the values are unchanged, because the
+  dashboard republishes every animation frame while panning. `useOptionalDashboardBoundsContext()` returns `null` instead of
   throwing, for behaviors that also run on the editor map.
 
 ---
@@ -114,23 +115,54 @@ Bug-prone details:
   an error.
 - The projection **must be registered** before the converters run (MapProvider handles it).
 - The `projCode` derivation logic is **duplicated** in `MapProvider`, `useCoordConverters` and
-  `getLgrsMapProjection` (`utils/lgrs/mapAdapter.ts`) — keep all three in sync or the View, the
+  `getLgrsMapProjection` (`utils/lgrs/mapProjection.ts`) — keep all three in sync or the View, the
   converters and the LGRS grid/readout target different CRS.
 - Distances/bearings for traverses/measurements are computed **geodesically from lat/lng**
-  (haversine; with `usingLGRSCoordinates`, the grid-north bearing in the origin's LGRS CRS from
-  `utils/lgrs/bearing.ts`, NaN → `—` via `formatBearingDegrees`) in `utils/mapping/geoMath.ts`, **not** from
+  (haversine; on Earth and Moon, the grid-north bearing in the origin's CRS of the
+  mission's grid system from `utils/lgrs/bearing.ts`, NaN → `—` via `formatBearingDegrees`) in
+  `utils/mapping/geoMath.ts`, **not** from
   projected geometry — projected length over-reports on distorted projections (Web Mercator
   ≈ sec(lat)) and near the pole. `TimelineAstronaut` interpolates position with
   `LineString.getCoordinateAt()` in projected CRS (fine — it's a screen position, not a distance).
 
-**LGRS map adapter.** `getLgrsMapAdapter(getLgrsMapProjection(mission))` (`utils/lgrs/mapAdapter.ts`)
-is the cached map ↔ lat/lon ↔ LGRS (LPS S/N, LTM zone) converter used by the dynamic grid and the
-mouse readout. It builds proj4 converters once per projection and has closed-form fast paths
-(bit-identical to proj4) for polar stereographic, Web Mercator and `+approx` tmerc maps.
-`getAffine(crs)` reports when the map CRS is affine to an LGRS CRS, so grid lines can stay
-two-vertex segments. `getLgrsCompatibility(mission)` (`utils/lgrs/compatibility.ts`) gates dynamic
-LGRS: exact lunar radius plus a projection the adapter can build (any lunar projection, including
-the default EPSG:3857).
+**LGRS grid system and map binding.** Every CRS-dependent behaviour (readouts, pane and export
+coordinates, bearings, the dynamic grid) goes through an `LgrsGridSystem`
+(`src/typings/lgrs.d.ts`); the planner, clipping and map binding are body-neutral. The Moon is
+`moonGridSystem` (`@bfeist/planetary-grid-reference/moon`, LTM/LPS). Earth is
+`getEarthGridSystem(scheme)` (`@bfeist/planetary-grid-reference/analogs`): WGS84 UTM zones (Norway/Svalbard exceptions included) and UPS caps, one
+cached instance per scheme. The Earth grid uses the published ACC format for 1 km letters and
+digits, with an AEGIS-specific area prefix: MGRS 100 km square + `ABCD` 25 km sub-area
+(`15RTNDC X51 W77`). The 25 km areas sit
+on UTM 25 km multiples, so they don't line up with the site-centred USGS terrestrial training
+grids. Missions that need to match those maps use manually generated grids in `server-file`
+mode (see `src/utils/lgrs/README.md`, "Matching USGS training maps"). Canonical MGRS
+(`15R TN 9751 7177`, condensed `TN 9751 7177`) truncates digits. Both schemes share zones, lines
+and grid north; only labels and box spacings differ (ACC 10 m–25 km, MGRS 10 m–100 km). Earth has
+no zone tier, so its grid is hidden at continental zoom. CRS ids mean something only together
+with their system. `getMissionGridSystem(mission)`
+(`utils/lgrs/system.ts`) resolves a mission's system and its dynamic-grid compatibility;
+components use `useMissionGridSystem()` / `useMissionCoordinateSystem()`
+(`hooks/useMissionGridSystem.ts`, both null for unsupported bodies such as Mars).
+The reference system comes from `mission.planet`: Moon uses `moon-m2025` globally and
+Earth uses `earth-wgs84`. Earth draws an uploaded grid when `serverFileGrid` is present,
+otherwise its dynamic grid; Moon always uses its dynamic grid. Dynamic coordinate readouts and
+grid-north bearings use the planet's reference system. Uploaded Earth grids retain their
+custom coordinate readouts and true-north bearings. Earth
+missions (`earth-wgs84`) are labelled in `mission.earthGridLabelScheme`, set in the mission
+admin editor; the Moon always uses ACC. Map, readouts and exports share that scheme. The mouse
+readout identifies `ACC` / `MGRS` on Earth and `LGRS` on the Moon, with explanatory tooltips
+(no tag for an uploaded `server-file` grid).
+`MapMenuProvider` keeps any saved fixed grid spacing but
+exposes it only while the active system offers it (`getFixedGridSpacings`), otherwise `auto`.
+`getLgrsMapProjector(getLgrsMapProjection(mission))` is the
+cached, system-independent map ↔ lat/lon converter used by the mouse readout. It builds proj4
+converters once per projection and has closed-form fast paths (bit-identical to proj4) for polar
+stereographic, Web Mercator and `+approx` tmerc maps. `getLgrsGridBinding(projection, system)`
+(`@bfeist/planetary-grid-reference/grid`, cached by projection + `system.key`) adds map ↔ grid E/N for the
+dynamic grid; its `getAffine(crs)` reports when the map CRS is affine to a grid CRS, so grid lines
+can stay two-vertex segments. Lunar compatibility is the exact lunar radius plus a projection
+proj4 can build (any lunar projection, including the default EPSG:3857). Earth needs only a
+buildable projection; a radius that is not Earth-scale is an admin warning, not a block.
 
 Tile resolutions for legacy raster layers come from `buildLegacyResolutions()`
 (`utils/parsers/leafletShim.ts`). **Critical:** use the API `projResUnitsPerPixel`, NOT the XML
@@ -291,6 +323,11 @@ non-interactive — the edited item is manipulated only by `InteractionManager`.
   projected metres (embedded `crs` member first, whole-document coordinate bounds as the
   fallback). A malformed document or an unrecognized projected CRS **fails the load** rather
   than being reinterpreted as `EPSG:4326`.
+- **GeoJSON load failures are not retried on render.** OL's failure callback re-renders the
+  layer, so the loader leaves the failed extent marked as loaded. A 4xx response, malformed
+  JSON, or an unrecognized projection fails once and stays empty until the layer is rebuilt.
+  Network errors and 5xx/408/429 responses free the extent after a backoff (2 s doubling to
+  60 s, reset on success) so the next render refetches.
 - **Draggable data-layer labels.** Two flavours, both styled by `utils/styles/gazetteerLabels.ts`
   and both marked with the layer property `movableLabels`:
   - _Gazetteer/nomenclature_ — matched by sublayer name (`isGazetteerSublayer`) or by
@@ -406,7 +443,7 @@ for the timeline astronaut renders above all vector layers regardless.
 algorithm everywhere; only the numbers/flags differ per mode. Behaviors read from it rather than
 branching on mode. Sections: `map`, `lander`, `station`, `asset` (markers + label styling),
 `circle`,
-`traverse`, `markerLabel`, `pos`, `grid`, `dataLayer`, `scaleBar`. Notable flags that gate behavior:
+`traverse`, `markerLabel`, `pos`, `grid`, `scaleBar`, `dataLayer`. Notable flags that gate behavior:
 
 - editor: fully interactive; `station.zIndexOffset: 2000`; draggable/hoverable stations.
 - dashboard: larger icons and label fonts throughout, `tooltipOpacity 0.65`, `hoverable: false`
@@ -415,10 +452,8 @@ branching on mode. Sections: `map`, `lander`, `station`, `asset` (markers + labe
   `grid.labelsEnabled: false`, `dataLayer.labelsEnabled: false`, `asset.show: false` (no asset
   markers or uncertainty circles).
 
-**Every** on-map font size is a mode-config number — `circle.labelFontSize`,
-`traverse.bearing/distanceLabelFontSize`, `markerLabel.fontSize`, `asset.fontSize`,
-`grid.labelFontSize`, `scaleBar.fontSize`, and `dataLayer.gazetteer/featureFontSize`. Don't hardcode
-a `px` size in a style file; add it here instead.
+Canvas labels use mode-specific font sizes. The scale bar and coordinate readout share
+`mapReadoutText` in `mapOverlays.module.css`.
 
 `dataLayer` (`DataLayerConfig`) is the one section consumed outside the behavior components:
 `layerFactory` takes it on `LayerFactoryInput` and as the 2nd arg of `buildVectorStyleFn`, and
@@ -491,12 +526,11 @@ hides the group with `group.api.setVisible(false)` (content stays mounted, so in
 survives) and shows `RexMenuLauncher` in `MapOverlays`; clicking the launcher restores it. The
 tabs use a custom `nonClosable` tab component.
 
-The widget cannot be dragged/resized below 325×165 — `setConstraints` only affects docked
-panels, not a floating group's interactive resize handles (those are hardcoded in dockview-core
-to a 20px minimum), so the floor is enforced in CSS (`:global(.dv-resize-container:has(...))`
-in `missionDockviewLayout.module.css`) targeting the resize container that wraps the Positions
-tab's content. The same 325×165 is baked into the initial/reposition bounds math in
-`rex-menu.tsx` so the widget never computes an x/y assuming it's smaller than its enforced floor.
+The widget prefers a 325 by 165 minimum size, capped to the available map area so narrow
+layouts keep its minimize control and neighboring panels reachable. CSS enforces the resize
+minimum on `.dv-resize-container:has(...)` in `missionDockviewLayout.module.css` because
+Dockview's `setConstraints` only affects docked panels. Initial and repositioned bounds in
+`rex-menu.tsx` also stay within the map area.
 
 It is re-anchored to the top-right of the map whenever the map area's bounds change (e.g. the
 right panel opens/closes, which happens automatically on REX selection) via
@@ -540,47 +574,56 @@ Overlay gotchas:
 - Dashboard menus are hover-gated (mouseenter/mouseleave on `map.getTargetElement()`); if the
   target element isn't ready when the effect runs, listeners silently don't attach.
 - `MouseCoordinateDisplay` needs BOTH `config.map.showMouseCoords` (editor) AND the eyeball toggle.
-  It converts through the memoised LGRS map adapter, coalesces `pointermove` with
-  `requestAnimationFrame`, and only sets state when the formatted text changes.
-- `ScaleBar` assumes resolution == meters/pixel — only exact for a metric projected CRS;
-  approximate on EPSG:3857 away from the equator. Updates on `moveend` only.
+  It converts through the memoised map projector (formatter memoised per grid system), coalesces `pointermove` with
+  `requestAnimationFrame`, and only sets state when the formatted text changes. The Earth scheme
+  tag is stored with the formatted string, and a scheme switch reformats the last pointer
+  position, so the string and tag never disagree (the pointer is usually over the menu then).
+  The readout is Roboto Mono so the box doesn't resize as the digits change; the scheme tag is
+  pinned to the right edge.
+- `ScaleBar` measures ground resolution at the view centre using the projection and mission
+  radius and updates while the view moves. It sits in the bottom-left corner.
+  `MODE_CONFIGS[mode].scaleBar` sets its font scale, bar thickness, and whether intermediate ticks
+  are labelled;
+  the dashboard and minimap use 2× text, a thicker bar, and label only the total length.
 
 ---
 
 ## 12. Behavior component reference
 
-| Component            | Owns                                                   | Mode        | Reconciler                   | Notes                                                                                                                                                                                                                        |
-| -------------------- | ------------------------------------------------------ | ----------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TileLayers`         | all data layers (neg z) + label Translate              | all         | layer-level                  | preset hot-swap, async PMTiles, COG by ext, per-document GeoJSON CRS, draggable gazetteer/feature labels                                                                                                                     |
-| `Grid`               | own line + label layers                                | all         | rebuild on view move         | resolved server-file/dynamic LGRS source; dynamic LGRS = whole-Moon `createLgrsRenderPlan` (`utils/lgrs/grid/`): box tier per LPS/LTM region or zone-framework tier when zoomed out, seams stroked heavier, hard caps coarsen spacing; label `Style`s cached by text (`utils/styles/grid.ts`); dashboard publishes its spacing (null in zone tier), minimap mirrors it |
-| `Circles`            | own circle layers                                      | all         | **full rebuild** each change | dashed altColor = 2× layers; dupes station visibility logic                                                                                                                                                                  |
-| `TraverseLines`      | shared `traverseSource`                                | all         | ✅                           | geodesic bearings/distances; edit-drag detach dance                                                                                                                                                                          |
-| `WalkbackLines`      | shared `walkbackSource`                                | all         | ✅                           | feature id `walkback-${uuid}`; edit-drag dance                                                                                                                                                                               |
-| `MeasurementLines`   | shared `measurementSource`                             | editor      | ✅                           | edit-drag dance; new measurements spawn at viewport thirds                                                                                                                                                                   |
-| `StationMarkers`     | shared `stationSource`                                 | all         | ✅                           | dashboard in-progress green ring; drag = selected only                                                                                                                                                                       |
-| `PoiMarkers`         | shared `poiSource`                                     | all         | ✅                           | selected POI always shown; `source.changed()` repaint                                                                                                                                                                        |
-| `ActionMarkers`      | shared `actionSource`                                  | all         | ✅                           | shown only when parent selected + eyeball on; STM (v2) action label built from the definition via `getActionDisplayName` (not `action.name`)                                                                                 |
-| `LanderMarker`       | own source                                             | all         | single feature `"lander"`    | disabled mid-edit (sits on traverse endpoint)                                                                                                                                                                                |
-| `MarkerLabels`       | shared `labelSource`                                   | editor/dash | layout pass                  | single overlap-dim + drag-reposition system; freezes PET during drag; action labels use `getActionDisplayName` (STM v2 → built from definition)                                                                              |
-| `PosEntries`         | shared `posSource` (markers) + `posPathSource` (paths) + own radius layer | all | ✅ markers / rebuild paths + radii | every section while a REX is selected; newest-first by PET; epsilon egress skip; keeps the edited/in-edit entry visible; uncertainty radii for drawn markers (no ids, `CIRCLES` z-index) |
-| `AssetMarkers`       | shared `assetSource`                                   | all         | ✅                           | `getVisibleMapAssets` is the one visibility rule (also radii/labels); draws nothing when `MODE_CONFIGS[mode].asset.show` is false (minimap); editor draws the in-edit asset under the asset's id; click → `thunkJumpToAsset` |
-| `AssetUncertainty`   | own radius-circle layer                                | all         | **full rebuild** each change | filled polygons in `getAssetRadiusColor`, no stroke unless selected; gated by `asset.show` like AssetMarkers (minimap: off); no ids, not interactive; zero radius draws no circle                         |
-| `InteractionManager` | active Translate/Modify                                | editor      | —                            | one interaction at a time; auto-cancel-on-navigate                                                                                                                                                                           |
-| `HoverHighlight`     | own source                                             | editor      | —                            | clones hovered geometry; POS resolved from REX (not vector)                                                                                                                                                                  |
-| `SelectionHighlight` | own source + auto-pan                                  | editor      | —                            | one target via priority chain; pans only outside viewport & not mid-edit                                                                                                                                                     |
-| `TimelineAstronaut`  | `ol/Overlay`                                           | editor      | —                            | `getCoordinateAt(fraction)`; `percentElapsed === 0` is valid                                                                                                                                                                 |
-| `FollowMode`         | drives `view.fit()`                                    | dashboard   | —                            | sorts pos entries newest-first (documented fix); publishes `bigMapExtent`                                                                                                                                                    |
-| `AutoFitBounds`      | drives `view.fit()`                                    | minimap     | —                            | fits objects + dashboard box                                                                                                                                                                                                 |
-| `BigMapBoundsBox`    | own source                                             | minimap     | rebuild                      | draws dashboard viewport box                                                                                                                                                                                                 |
+| Component            | Owns                                                                      | Mode        | Reconciler                         | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------- | ----------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TileLayers`         | all data layers (neg z) + label Translate                                 | all         | layer-level                        | preset hot-swap, async PMTiles, COG by ext, per-document GeoJSON CRS, draggable gazetteer/feature labels                                                                                                                                                                                                                                                                                                                                                                                                |
+| `Grid`               | own line + label layers                                                   | all         | rebuild on view move               | resolved server-file/dynamic LGRS source; dynamic LGRS = `createLgrsRenderPlan` (`@bfeist/planetary-grid-reference/grid`) for the mission's grid system: box tier per region (LTM/LPS, UTM/UPS) or, Moon only, the zone-framework tier when zoomed out; seams (zone edges, band parallels, UTM/UPS limits) stroked heavier, hard caps coarsen spacing; label `Style`s cached by text (`utils/styles/grid.ts`); dashboard publishes its spacing with `systemKey` (null in zone tier), minimap mirrors it |
+| `Circles`            | own circle layers                                                         | all         | **full rebuild** each change       | dashed altColor = 2× layers; dupes station visibility logic                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `TraverseLines`      | shared `traverseSource`                                                   | all         | ✅                                 | geodesic bearings/distances; edit-drag detach dance                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `WalkbackLines`      | shared `walkbackSource`                                                   | all         | ✅                                 | feature id `walkback-${uuid}`; edit-drag dance                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `MeasurementLines`   | shared `measurementSource`                                                | editor      | ✅                                 | edit-drag dance; new measurements spawn at viewport thirds                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `StationMarkers`     | shared `stationSource`                                                    | all         | ✅                                 | dashboard in-progress green ring; drag = selected only                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `PoiMarkers`         | shared `poiSource`                                                        | all         | ✅                                 | selected POI always shown; `source.changed()` repaint                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `ActionMarkers`      | shared `actionSource`                                                     | all         | ✅                                 | shown only when parent selected + eyeball on; STM (v2) action label built from the definition via `getActionDisplayName` (not `action.name`)                                                                                                                                                                                                                                                                                                                                                            |
+| `LanderMarker`       | own source                                                                | all         | single feature `"lander"`          | disabled mid-edit (sits on traverse endpoint)                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `MarkerLabels`       | shared `labelSource`                                                      | editor/dash | layout pass                        | single overlap-dim + drag-reposition system; freezes PET during drag; action labels use `getActionDisplayName` (STM v2 → built from definition)                                                                                                                                                                                                                                                                                                                                                         |
+| `PosEntries`         | shared `posSource` (markers) + `posPathSource` (paths) + own radius layer | all         | ✅ markers / rebuild paths + radii | every section while a REX is selected; newest-first by PET; epsilon egress skip; keeps the edited/in-edit entry visible; uncertainty radii for drawn markers (no ids, `CIRCLES` z-index)                                                                                                                                                                                                                                                                                                                |
+| `AssetMarkers`       | shared `assetSource`                                                      | all         | ✅                                 | `getVisibleMapAssets` is the one visibility rule (also radii/labels); draws nothing when `MODE_CONFIGS[mode].asset.show` is false (minimap); editor draws the in-edit asset under the asset's id; click → `thunkJumpToAsset`                                                                                                                                                                                                                                                                            |
+| `AssetUncertainty`   | own radius-circle layer                                                   | all         | **full rebuild** each change       | filled polygons in `getAssetRadiusColor`, no stroke unless selected; gated by `asset.show` like AssetMarkers (minimap: off); no ids, not interactive; zero radius draws no circle                                                                                                                                                                                                                                                                                                                       |
+| `InteractionManager` | active Translate/Modify                                                   | editor      | —                                  | one interaction at a time; auto-cancel-on-navigate                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `HoverHighlight`     | own source                                                                | editor      | —                                  | clones hovered geometry; POS resolved from REX (not vector)                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `SelectionHighlight` | own source + auto-pan                                                     | editor      | —                                  | one target via priority chain; pans only outside viewport & not mid-edit                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `TimelineAstronaut`  | `ol/Overlay`                                                              | editor      | —                                  | `getCoordinateAt(fraction)`; `percentElapsed === 0` is valid                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `FollowMode`         | drives `view.fit()`                                                       | dashboard   | —                                  | sorts pos entries newest-first (documented fix); publishes `bigMapExtent`                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `AutoFitBounds`      | drives `view.fit()`                                                       | minimap     | —                                  | fits objects + dashboard box                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `BigMapBoundsBox`    | own source                                                                | minimap     | rebuild                            | draws dashboard viewport box                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 > **Grid density is owned by the dashboard.** After each rebuild the dashboard `Grid` publishes the
 > line + label spacing it used (in projection metres) to `DashboardBoundsProvider`; the minimap
 > `Grid` uses that spacing in place of its own auto/fixed calculation, so the bounds box contains
 > as many grid lines as the dashboard shows. The editor map has no provider and is unaffected.
-> One safety valve: because the minimap is far more zoomed out, the inherited spacing is doubled
-> until adjacent lines are ≥ `MINIMAP_MIN_LINE_PX` (3px) apart — doubling keeps the drawn lines a
-> subset of the dashboard's. Both paths (dynamic-LGRS and server-file grid) implement this; the
-> dynamic-LGRS plan applies the coarsening per region via `inheritedSpacing`.
+> When the minimap needs more room, it coarsens to a compatible interval with at least 3 pixels
+> between lines. This keeps the minimap lines aligned with the dashboard grid. Dynamic grids use
+> the grid system's box spacings: 10 m, 100 m, 1 km, and 25 km for LGRS/ACC, and 10 m to 100 km
+> for MGRS. `Grid` passes `labelFits`, so auto spacing skips intervals whose labels would not fit
+> a cell and labels that do not fit their cell are omitted. Server-file grids use whole index
+> strides so their lines and labels stay on the uploaded lattice.
 
 ---
 

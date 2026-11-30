@@ -39,6 +39,7 @@ import { MeasurementLines } from "components/interface/map/behaviors/Measurement
 import { Z_INDEX } from "components/interface/map/utils/zIndex";
 import { measureSlice } from "store/measure";
 import { mapSlice } from "store/map";
+import { interfaceSlice } from "store/interface";
 import type * as UseDocSelectorModule from "utils/useDocSelector";
 import { createReactHarness, type ReactHarness } from "./helpers/reactBrowserHarness";
 
@@ -61,8 +62,8 @@ vi.mock("utils/useDocSelector", async (importOriginal) => {
   const actual = await importOriginal<typeof UseDocSelectorModule>();
   return {
     ...actual,
-    useMissionDocSelector: (selector: (m: { planetRadius: number }) => unknown) =>
-      selector({ planetRadius: 1737400 }),
+    useMissionDocSelector: (selector: (m: { planet: Planet }) => unknown) =>
+      selector({ planet: "moon" }),
   };
 });
 
@@ -97,6 +98,7 @@ function makeStore(preloadedState: PartialPreloadedState = {}) {
     reducer: {
       measure: measureSlice.reducer,
       map: mapSlice.reducer,
+      interface: interfaceSlice.reducer,
     },
     preloadedState,
   });

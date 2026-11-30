@@ -1,6 +1,8 @@
+import { getPlanetRadius } from "utils/planets";
 import appCreateAsyncThunk from "./thunkUtil";
 import { thunkFetchTerrainProfile } from "./thunkTerrainProfile";
 import { getSegmentBearing, getTotalDistance } from "utils/mapping/geoMath";
+import { getMissionCoordinateSystem } from "utils/lgrs/system";
 import { removeMeasurement, setSelectedMeasurementUuid, upsertMeasurement } from "store/measure";
 import { v4 as uuidv4 } from "uuid";
 import { updateMapDirective } from "store/map";
@@ -36,12 +38,13 @@ export const thunkUpdateMeasurementPath = appCreateAsyncThunk<
   //calculate new path distances
   const pathSegmentDistances: number[] = [];
   for (let i = 1; i < path.length; i++) {
-    pathSegmentDistances.push(getTotalDistance([path[i - 1], path[i]], mission.planetRadius));
+    pathSegmentDistances.push(getTotalDistance([path[i - 1], path[i]], getPlanetRadius(mission)));
   }
 
+  const gridSystem = getMissionCoordinateSystem(mission);
   const pathSegmentBearings: number[] = [];
   for (let i = 1; i < path.length; i++) {
-    pathSegmentBearings.push(getSegmentBearing(path[i - 1], path[i], mission.usingLGRSCoordinates));
+    pathSegmentBearings.push(getSegmentBearing(path[i - 1], path[i], gridSystem));
   }
 
   const pendingElevations = profileMatchesSegmentCount(
@@ -81,7 +84,7 @@ export const thunkUpdateMeasurementPath = appCreateAsyncThunk<
     })
   );
 
-  if (profileResponse.meta.requestStatus !== "fulfilled") return;
+  if (!thunkFetchTerrainProfile.fulfilled.match(profileResponse)) return;
   if (getMissionDocHandle() !== missionDocHandle || getState().user.appUser?.username !== username)
     return;
 
@@ -90,7 +93,9 @@ export const thunkUpdateMeasurementPath = appCreateAsyncThunk<
   );
   if (!currentMeasurement) return;
 
-  const profile = profileResponse.payload as TerrainProfile;
+  // A superseded sample resolves to null; a newer request is already in flight.
+  const profile = profileResponse.payload;
+  if (!profile) return;
   const currentSegmentCount = currentMeasurement.pathSegmentDistances.length;
   if (
     !profileMatchesSegmentCount(profile.elevationsMeters, currentSegmentCount) ||
@@ -155,7 +160,7 @@ export const thunkAddNewMeasurement = appCreateAsyncThunk<void>(
       }
     }
 
-    const distance = getTotalDistance(path, mission.planetRadius);
+    const distance = getTotalDistance(path, getPlanetRadius(mission));
 
     const profileResponse = await dispatch(
       thunkFetchTerrainProfile({
@@ -164,14 +169,14 @@ export const thunkAddNewMeasurement = appCreateAsyncThunk<void>(
         uuid: measurementUuid,
       })
     );
-    const profile =
-      profileResponse.meta.requestStatus === "fulfilled"
-        ? (profileResponse.payload as TerrainProfile)
-        : null;
+    const profile = thunkFetchTerrainProfile.fulfilled.match(profileResponse)
+      ? profileResponse.payload
+      : null;
 
+    const gridSystem = getMissionCoordinateSystem(mission);
     const pathSegmentBearings: number[] = [];
     for (let i = 1; i < path.length; i++) {
-      const bearing = getSegmentBearing(path[i - 1], path[i], mission.usingLGRSCoordinates);
+      const bearing = getSegmentBearing(path[i - 1], path[i], gridSystem);
       pathSegmentBearings.push(bearing);
     }
 

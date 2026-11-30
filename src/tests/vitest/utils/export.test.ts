@@ -13,9 +13,14 @@ import {
   makeEquipmentReadable,
   makeExportEvas,
   makeExportString,
+  makeExportMission,
   makeReadableActionDefinition,
   makeReadableMissionPriority,
 } from "utils/export";
+import { getLgrsGridBearing } from "utils/lgrs/bearing";
+import { moonGridSystem } from "@bfeist/planetary-grid-reference/moon";
+import { getGridSystem } from "utils/lgrs/system";
+import { getTrueBearingFromLatLngPoints } from "utils/mapping/geoMath";
 import { v4 as uuidv4 } from "uuid";
 
 describe("Export tests", () => {
@@ -196,7 +201,6 @@ describe("Export tests", () => {
 
   test("exports full LGRS coordinates", () => {
     const mission = generateBlankMission({ name: "LGRS Export Mission" });
-    mission.usingLGRSCoordinates = true;
     mission.landerLocation = { lat: -89, lng: -133 };
 
     const output = makeExportString({
@@ -223,7 +227,6 @@ describe("Export tests", () => {
     ["LPS N", { lat: 80, lng: 10 }, "ZCA B47 B40"],
   ])("exports full %s LGRS coordinates for every entity", (_system, location, expected) => {
     const mission = generateBlankMission({ name: "Whole-Moon LGRS Export Mission" });
-    mission.usingLGRSCoordinates = true;
     mission.landerLocation = location;
     const poi = generateBlankPoi({ location });
     const station = generateBlankStation({ location });
@@ -286,4 +289,160 @@ describe("Export tests", () => {
     expect(exportTraverse.calculatedFields).not.toHaveProperty("ascentDescentAvailable");
     expect(exportEva.calculatedFields).not.toHaveProperty("totalTraverseAscentDescentAvailable");
   });
+
+  describe("grid systems", () => {
+    const JSC = { lat: 29.5593, lng: -95.09 };
+    const JSC_MGRS = "15R TN 9751 7177";
+    const path = [JSC, { lat: 29.5693, lng: -95.07 }];
+
+    /** A mission with a POI, a station, an action and a one-traverse EVA, exported in full. */
+    const exportAll = (fields: Partial<Mission>) => {
+      const poi = generateBlankPoi({ location: JSC });
+      const station = generateBlankStation({ location: JSC });
+      const action = generateBlankAction({ location: JSC });
+      const traverse = generateBlankTraverse({ path, pathSegmentDistances: [2200] });
+      const eva = generateBlankEVA({
+        sequence: [
+          { type: "station", uuid: station.uuid },
+          { type: "traverse", uuid: traverse.uuid },
+        ],
+      });
+      const mission = generateBlankMission({
+        landerLocation: JSC,
+        pois: { [poi.uuid]: poi },
+        stations: { [station.uuid]: station },
+        actions: { [action.uuid]: action },
+        traverses: { [traverse.uuid]: traverse },
+        evas: { [eva.uuid]: eva },
+        ...fields,
+      });
+      const output = JSON.parse(
+        makeExportString({
+          terrainProfiles: {},
+          mission,
+          selectEvas: true,
+          selectMission: true,
+          selectPois: true,
+          selectStations: true,
+          selectActions: true,
+          selectTraverses: true,
+          selectRexes: false,
+        })
+      );
+      const located: ExportCoordinates[] = [
+        output.exportMission,
+        ...output.pois,
+        ...output.stations,
+        ...output.actions,
+        output.evas[0].sequenceReadable[0],
+      ];
+      const bearings: number[] = [
+        output.traverses[0].calculatedFields.bearings[0],
+        output.evas[0].sequenceReadable[1].calculatedFields.bearings[0],
+      ];
+      return { output, located, bearings };
+    };
+
+    test("derives ACC coordinates and grid bearings for Earth", () => {
+      const { output, located, bearings } = exportAll({
+        planet: "earth",
+      });
+      expect(output.exportMission).toMatchObject({
+        planet: "earth",
+        earthGridLabelScheme: "lunar-acc",
+      });
+      for (const item of located) {
+        expect(item).toMatchObject({ gridCoordinates: "15RTNDC X51 W77" });
+        expect(item).not.toHaveProperty("mgrsCoordinates");
+      }
+      for (const bearing of bearings) {
+        expect(bearing).toBe(
+          getLgrsGridBearing(getGridSystem("earth-wgs84", "lunar-acc"), path[0], path[1])
+        );
+      }
+    });
+
+    test("gives null grid coordinates for an item without a location", () => {
+      const { output } = exportAll({
+        planet: "earth",
+        landerLocation: { lat: null, lng: null },
+      });
+      expect(output.exportMission.gridCoordinates).toBeNull();
+    });
+
+    // Depends on the Earth grid system (`getGridSystem("earth-wgs84", scheme)`).
+    test.each([
+      ["lunar-acc", "15RTNDC X51 W77"],
+      ["mgrs", JSC_MGRS],
+    ] as const)(
+      "exports %s grid coordinates in the mission's label scheme",
+      (earthGridLabelScheme, expected) => {
+        const { output, located, bearings } = exportAll({
+          planet: "earth",
+          earthGridLabelScheme,
+        });
+        expect(output.exportMission.earthGridLabelScheme).toBe(earthGridLabelScheme);
+        for (const item of located) {
+          expect(item).toMatchObject({ gridCoordinates: expected });
+          expect(item).not.toHaveProperty("mgrsCoordinates");
+        }
+        // Grid north in the origin's UTM zone, the same in either scheme.
+        const gridBearing = getLgrsGridBearing(
+          getGridSystem("earth-wgs84", "lunar-acc"),
+          path[0],
+          path[1]
+        );
+        expect(gridBearing).not.toBe(getTrueBearingFromLatLngPoints(path[0], path[1]));
+        for (const bearing of bearings) expect(bearing).toBe(gridBearing);
+      }
+    );
+
+    test("keeps lunar exports in ACC", () => {
+      const { output, located, bearings } = exportAll({
+        planet: "moon",
+        earthGridLabelScheme: "mgrs",
+      });
+      expect(output.exportMission).toMatchObject({
+        planet: "moon",
+        earthGridLabelScheme: "lunar-acc",
+      });
+      for (const item of located) {
+        expect(item).not.toHaveProperty("mgrsCoordinates");
+        expect(item.gridCoordinates).toBe(moonGridSystem.formatPoint(JSC.lat, JSC.lng, 10, "full"));
+      }
+      for (const bearing of bearings) {
+        expect(bearing).toBe(getLgrsGridBearing(moonGridSystem, path[0], path[1]));
+      }
+    });
+
+    test("leaves Mars without a grid reference system", () => {
+      const { output, located, bearings } = exportAll({ planet: "mars" });
+      expect(output.exportMission.gridSystem).toBeNull();
+      for (const bearing of bearings)
+        expect(bearing).toBe(getTrueBearingFromLatLngPoints(path[0], path[1]));
+      for (const item of located) expect(item).not.toHaveProperty("mgrsCoordinates");
+    });
+  });
+});
+
+test("uploaded Earth grids keep custom labels", () => {
+  const point = { lat: 29.5593, lng: -95.09 };
+  const mission = generateBlankMission({
+    planet: "earth",
+    landerLocation: point,
+    serverFileGrid: { name: "USGS", fileName: "usgs.json", numRows: 3, numCols: 3 },
+  });
+  const exported = makeExportMission({
+    mission,
+    missionGrid: Array.from({ length: 3 }, (_, row) =>
+      Array.from({ length: 3 }, (_, col) => ({
+        id: row * 3 + col,
+        index: { row, col },
+        coordinates: { lat: point.lat + (1 - row) * 0.001, lng: point.lng + (col - 1) * 0.001 },
+        name: "Custom A-1",
+      }))
+    ),
+  });
+  expect(exported.gridCoordinates).toBe("Custom A-1");
+  expect(exported).not.toHaveProperty("mgrsCoordinates");
 });

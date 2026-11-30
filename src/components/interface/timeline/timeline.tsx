@@ -1,3 +1,4 @@
+import { getPlanetRadius } from "utils/planets";
 import paper from "paper";
 import type { FunctionComponent, MutableRefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -43,7 +44,7 @@ const NavTimeline: FunctionComponent = () => {
       demResolution: mission.demResolution,
       defaultEvaDuration: mission.defaultEvaDuration,
       landerLocation: mission.landerLocation,
-      planetRadius: mission.planetRadius,
+      planet: mission.planet,
       landerElevationMeters: mission.landerElevationMeters,
       actionSystemVersion: mission.actionSystemVersion,
     }),
@@ -215,15 +216,16 @@ const NavTimeline: FunctionComponent = () => {
 
     // check if there is a filter on positions by source
     const mapDisplayPosUuids = display.submenuPos.sourceUuids;
+    const posEntries = selectedRex.posEntries ?? [];
     const selectedPos = mapDisplayPosUuids.length
-      ? selectedRex.posEntries.filter((pos) => mapDisplayPosUuids.includes(pos.posSourceUuid))
-      : selectedRex.posEntries;
+      ? posEntries.filter((pos) => mapDisplayPosUuids.includes(pos.posSourceUuid))
+      : posEntries;
 
     for (const posEntry of selectedPos || []) {
       const distFromLander = getDistanceBetweenTwoCoordinates(
         partialMission.landerLocation,
         posEntry.location,
-        partialMission.planetRadius
+        getPlanetRadius(partialMission)
       );
       posForPaper.push({ ...posEntry, distanceFromLanderMeters: distFromLander });
     }
@@ -432,8 +434,8 @@ const NavTimeline: FunctionComponent = () => {
       if (animationFrame !== null) cancelAnimationFrame(animationFrame);
       animationFrame = requestAnimationFrame(() => {
         animationFrame = null;
-        const width = canvasElement.clientWidth;
-        const height = canvasElement.clientHeight;
+        const width = container.clientWidth;
+        const height = container.clientHeight;
         if (
           width <= 0 ||
           height <= 0 ||

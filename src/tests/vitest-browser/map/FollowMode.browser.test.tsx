@@ -40,6 +40,7 @@ import { traverseSlice } from "store/traverse";
 import { rexSlice } from "store/rex";
 import { evaSlice } from "store/eva";
 import { actionSlice } from "store/action";
+import { interfaceSlice } from "store/interface";
 import { createReactHarness, type ReactHarness } from "./helpers/reactBrowserHarness";
 
 // ---------------------------------------------------------------------------
@@ -55,10 +56,10 @@ vi.mock("components/interface/map/hooks/useCoordConverters", () => ({
 }));
 
 const mockMissionDoc: Partial<Mission> & {
-  planetRadius: number;
+  planet: Planet;
   landerLocation: AEGISPoint | null;
 } = {
-  planetRadius: 1737400,
+  planet: "moon",
   landerLocation: null,
 };
 
@@ -184,6 +185,7 @@ function makeStore(preloadedState: PartialPreloadedState = {}) {
       rex: rexSlice.reducer,
       eva: evaSlice.reducer,
       action: actionSlice.reducer,
+      interface: interfaceSlice.reducer,
     },
     preloadedState,
   });
@@ -232,7 +234,7 @@ function renderFollowMode(mode: "editor" | "dashboard" | "minimap" = "dashboard"
 }
 
 beforeEach(() => {
-  mockMissionDoc.planetRadius = 1737400;
+  mockMissionDoc.planet = "moon";
   mockMissionDoc.landerLocation = null;
   mockMissionDoc.rexes = undefined;
   mockMissionDoc.evas = undefined;

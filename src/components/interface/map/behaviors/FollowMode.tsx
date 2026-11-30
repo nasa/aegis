@@ -13,13 +13,14 @@ import { boundingExtent } from "ol/extent";
 import type { Coordinate } from "ol/coordinate";
 import { deepEqual, refEqual } from "utils/useAppSelector";
 import { useMissionDocSelector } from "utils/useDocSelector";
+import { resolveDisplayedRexStatus } from "utils/component-helpers";
 import { getLatestPosEntriesByType } from "utils/posEntries";
+import { PLANETS } from "utils/planets";
 import { useMapContext } from "../MapProvider";
 import { useCoordConverters } from "../hooks/useCoordConverters";
 import { useDashboardBoundsContext } from "../DashboardBoundsProvider";
 import { useFollowModeContext } from "../FollowModeProvider";
 import { useMapMenuContext } from "../MapMenuProvider";
-import { maxZoomForPlanet } from "../utils/planetScale";
 
 export function FollowMode(): null {
   const { map, mode } = useMapContext();
@@ -28,7 +29,7 @@ export function FollowMode(): null {
   const { followMode, followModeOptions } = useFollowModeContext();
   const { submenuPos: mapDisplayPos } = useMapMenuContext();
 
-  const planetRadius = useMissionDocSelector((doc) => doc.planetRadius, refEqual);
+  const planet = useMissionDocSelector((doc) => doc.planet, refEqual);
 
   const runningRex = useMissionDocSelector(
     (m) => Object.values(m.rexes ?? {}).find((r) => r.isRunning) ?? null,
@@ -89,14 +90,18 @@ export function FollowMode(): null {
     const stationsFromDoc = allStationsFromDoc ?? [];
     const stationEntries = runningRex?.stationEntries;
     if (!stationEntries) return [];
-    return stationsFromDoc.filter((s) => stationEntries[s.uuid]?.rexStatus === "in-progress");
+    return stationsFromDoc.filter(
+      (s) => resolveDisplayedRexStatus(stationEntries[s.uuid]) === "in-progress"
+    );
   }, [runningRex, allStationsFromDoc]);
 
   const traversesInProgress = useMemo(() => {
     const traversesFromDoc = allTraversesFromDoc ?? [];
     const traverseEntries = runningRex?.traverseEntries;
     if (!traverseEntries) return [];
-    return traversesFromDoc.filter((t) => traverseEntries[t.uuid]?.rexStatus === "in-progress");
+    return traversesFromDoc.filter(
+      (t) => resolveDisplayedRexStatus(traverseEntries[t.uuid]) === "in-progress"
+    );
   }, [runningRex, allTraversesFromDoc]);
 
   // --- Auto-pan/zoom ---
@@ -150,7 +155,7 @@ export function FollowMode(): null {
     if (points.length === 0) return;
 
     const extent = boundingExtent(points);
-    const maxZoom = maxZoomForPlanet(planetRadius);
+    const maxZoom = PLANETS[planet ?? "moon"].maxZoom;
     map.getView().fit(extent, { padding: [100, 100, 100, 100], maxZoom, duration: 500 });
   }, [
     mode,
@@ -162,7 +167,7 @@ export function FollowMode(): null {
     mapDisplayPos.show,
     allActionsFromDoc,
     runningRex,
-    planetRadius,
+    planet,
     toMapCoord,
     map,
   ]);

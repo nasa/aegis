@@ -12,8 +12,6 @@ export const generateBlankMission = (partialMission?: Partial<Mission>): Mission
     id: null,
     name: "",
     maestroDocId: null,
-    usingLGRSCoordinates: false,
-    gridRenderMode: "server-file",
     description: "",
     actionSystemVersion: 1,
     actionDefinitions: null,
@@ -21,7 +19,7 @@ export const generateBlankMission = (partialMission?: Partial<Mission>): Mission
     actionDefinitionConjunctions: structuredClone(DEFAULT_ACTION_DEFINITION_CONJUNCTIONS),
     missionBanner: "",
     landerLocation: { lat: null, lng: null },
-    landerElevationMeters: 0,
+    landerElevationMeters: null,
     traverseRate: 2,
     defaultEvaDuration: 240,
     walkbackRate: 2,
@@ -29,10 +27,11 @@ export const generateBlankMission = (partialMission?: Partial<Mission>): Mission
     geographicUnits: {},
     missionPriorities: {},
     serverFileGrid: null,
-    planetRadius: 1737400, // moon
+    planet: "moon",
+    earthGridLabelScheme: "lunar-acc",
     initialZoom: 14,
     demFilePath: "",
-    demResolution: 0,
+    demResolution: null,
     projIsCustom: false,
     projEpsg: "",
     projProj4String: "",
@@ -252,3 +251,12 @@ export const generateBlankMissionPriority = (
   };
   return { ...defaultNewMissionPriority, ...partialMissionPriority };
 };
+
+/**
+ * Check if a mission has any stations placed with walkbacks to lander.
+ */
+export function missionHasLanderDependentEntities(mission: Mission): boolean {
+  return Object.values(mission.stations ?? {}).some(
+    (station) => station.location != null || (station.walkbackPath?.length ?? 0) > 0
+  );
+}

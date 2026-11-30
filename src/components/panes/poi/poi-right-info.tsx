@@ -1,3 +1,4 @@
+import { getPlanetRadius } from "utils/planets";
 import type { FunctionComponent } from "react";
 import { useMemo } from "react";
 import paneStyles from "../global-pane-styles.module.css";
@@ -27,6 +28,7 @@ import { getCalcFieldsForPoi } from "store/processing/calculatedFields";
 import { findGlobalGridCoordsFromPoint } from "utils/mapping/geoMath";
 import { formatLgrsFromLatLon, LGRS_DISPLAY_PRECISION_METERS } from "utils/lgrs/display";
 import { useMissionDocSelector } from "utils/useDocSelector";
+import { useMissionCoordinateSystem } from "components/interface/map/hooks/useMissionGridSystem";
 import { useResolvedMissionGrid } from "components/interface/map/hooks/useResolvedMissionGrid";
 import { createQuickMapLinkState, isQuickMapPoint, openQuickMap } from "utils/quickMap";
 
@@ -35,10 +37,10 @@ const Info_Panel: FunctionComponent<{
 }> = ({ editMode }) => {
   const dispatch = useAppDispatch();
   const resolvedGrid = useResolvedMissionGrid();
+  const gridSystem = useMissionCoordinateSystem();
   const partialMission = useMissionDocSelector(
     (mission) => ({
-      usingLGRSCoordinates: mission.usingLGRSCoordinates,
-      planetRadius: mission.planetRadius,
+      planetRadius: getPlanetRadius(mission),
       projBoundsMinY: mission.projBoundsMinY,
       projBoundsMaxY: mission.projBoundsMaxY,
       projBoundsMinX: mission.projBoundsMinX,
@@ -106,9 +108,10 @@ const Info_Panel: FunctionComponent<{
 
   const gridCornerPoint = useAppSelector((state) => state.map.gridCornerPoint, refEqual);
   const poiGridCoordinates = useMemo(() => {
-    if (selectedPoi?.location && partialMission.usingLGRSCoordinates) {
+    if (selectedPoi?.location && gridSystem) {
       return (
         formatLgrsFromLatLon(
+          gridSystem,
           selectedPoi.location,
           LGRS_DISPLAY_PRECISION_METERS,
           resolvedGrid.kind === "dynamic-lgrs" ? "full" : "condensed"
@@ -123,13 +126,7 @@ const Info_Panel: FunctionComponent<{
     } else {
       return "Not set";
     }
-  }, [
-    selectedPoi,
-    partialMission.usingLGRSCoordinates,
-    partialMission.planetRadius,
-    gridCornerPoint,
-    resolvedGrid,
-  ]);
+  }, [selectedPoi, gridSystem, partialMission.planetRadius, gridCornerPoint, resolvedGrid]);
 
   const mapAction = thisMapDirective?.mapAction ? thisMapDirective.mapAction : null;
 
@@ -326,6 +323,7 @@ const Info_Panel: FunctionComponent<{
                           partialMission.projBoundsMinY,
                           partialMission.projBoundsMaxY
                         ),
+                        validators.mustBeLatitude,
                       ],
                     }}
                     fieldPropsLng={{
@@ -338,6 +336,7 @@ const Info_Panel: FunctionComponent<{
                           partialMission.projBoundsMinX,
                           partialMission.projBoundsMaxX
                         ),
+                        validators.mustBeLongitude,
                       ],
                     }}
                     onSubmit={(val: AEGISPoint) => {

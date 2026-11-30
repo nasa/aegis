@@ -8,7 +8,11 @@ import { refEqual, shallowEqual, useAppSelector } from "utils/useAppSelector";
 import { useAppDispatch } from "utils/useAppDispatch";
 import { reportSetHoveredTopItem, reportToggleColumnExpansion } from "store/report";
 import { useMissionDocSelector } from "utils/useDocSelector";
-import { groupCoverageColumns } from "utils/evaReportColumns";
+import {
+  formatReportColumnLabel,
+  getReportRexEvaName,
+  groupCoverageColumns,
+} from "utils/evaReportColumns";
 import { EmojiRenderer } from "components/interface/emojis";
 import {
   StmTierTitle,
@@ -19,22 +23,6 @@ import {
   EVA_COMPARISON_STATION_CELL_WIDTH,
 } from "../../stm-rules/stm-rules-tier-titles";
 import { useReportId } from "../reports-context";
-
-/** Column title: the EVA name for plan columns, "REX: <name>" for executions. */
-const columnTitle = (column: EvaReportColumn) =>
-  column.isRex
-    ? `REX: ${column.label}`
-    : column.campaignUuid
-      ? `${column.groupLabel}: ${column.label}`
-      : column.label;
-
-/** Tooltip title: like columnTitle but names the parent EVA on REX columns. */
-const columnTooltipName = (column: EvaReportColumn) =>
-  column.isRex
-    ? `REX: ${column.label} (${column.groupLabel})`
-    : column.campaignUuid
-      ? `${column.groupLabel}: ${column.label}`
-      : column.label;
 
 /**
  * The shared column-header band for the column-family reports. Columns are
@@ -140,15 +128,7 @@ const ColumnHeader: FunctionComponent<{ column: EvaReportColumn }> = ({ column }
   const isExpanded = expandedColumnKeys.includes(column.key);
 
   if (!isExpanded) {
-    return (
-      <SummaryHeaderCell
-        column={column}
-        isBaseline={isBaseline}
-        isExpanded={false}
-        cellKey={column.key}
-        label={columnTitle(column)}
-      />
-    );
+    return <SummaryHeaderCell column={column} isBaseline={isBaseline} isExpanded={false} />;
   }
 
   const sequenceItems = sequenceByColumnKey[column.key] ?? [];
@@ -165,13 +145,7 @@ const ColumnHeader: FunctionComponent<{ column: EvaReportColumn }> = ({ column }
   return (
     <div className={styles.columnGroup} style={{ width: groupWidth }}>
       <div className={styles.headerColumns}>
-        <SummaryHeaderCell
-          column={column}
-          isBaseline={isBaseline}
-          isExpanded={true}
-          cellKey={column.key}
-          label={`${columnTitle(column)} (Total)`}
-        />
+        <SummaryHeaderCell column={column} isBaseline={isBaseline} isExpanded={true} />
         {sequenceItems.map((item) => (
           <SequenceHeaderCell key={item.uuid} column={column} item={item} />
         ))}
@@ -184,14 +158,16 @@ const SummaryHeaderCell: FunctionComponent<{
   column: EvaReportColumn;
   isBaseline: boolean;
   isExpanded: boolean;
-  cellKey: string;
-  label: string;
-}> = ({ column, isBaseline, isExpanded, cellKey, label }) => {
+}> = ({ column, isBaseline, isExpanded }) => {
   const dispatch = useAppDispatch();
   const reportId = useReportId();
   const hoveredTopItem = useAppSelector((state) => state.report[reportId].hoveredTopItem, refEqual);
   const toggleExpansion = () =>
     dispatch(reportToggleColumnExpansion({ reportId, columnKey: column.key }));
+  const columnName = formatReportColumnLabel(column);
+  const evaName = getReportRexEvaName(column);
+  const label = isExpanded ? `${columnName} (Total)` : columnName;
+  const tooltipName = evaName ? `${columnName} (${evaName})` : columnName;
   const expansionLabel = isExpanded
     ? column.campaignUuid
       ? "Collapse EVAs"
@@ -203,11 +179,12 @@ const SummaryHeaderCell: FunctionComponent<{
   return (
     <div
       className={`${styles.columnHeaderCell} ${isBaseline ? styles.columnHeaderCellBaseline : ""}`}
-      style={hoveredTopItem === cellKey ? { backgroundColor: "var(--stmCoverageHover)" } : null}
+      data-executed={column.isRex || column.kind === "campaignExecuted"}
+      style={hoveredTopItem === column.key ? { backgroundColor: "var(--stmCoverageHover)" } : null}
       role="button"
       tabIndex={0}
       aria-expanded={isExpanded}
-      aria-label={`${columnTooltipName(column)}: ${expansionLabel}`}
+      aria-label={`${tooltipName}: ${expansionLabel}`}
       onClick={toggleExpansion}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -215,12 +192,21 @@ const SummaryHeaderCell: FunctionComponent<{
           toggleExpansion();
         }
       }}
-      onMouseEnter={() => dispatch(reportSetHoveredTopItem({ reportId, item: cellKey }))}
+      onMouseEnter={() => dispatch(reportSetHoveredTopItem({ reportId, item: column.key }))}
       data-tooltip-id="aegis-tooltip"
-      data-tooltip-html={`${columnTooltipName(column)}${isBaseline ? " (baseline)" : ""} — ${expansionLabel}`}
+      data-tooltip-content={`${tooltipName}${isBaseline ? " (baseline)" : ""} — ${expansionLabel}`}
       data-tooltip-place="left-start"
     >
-      <div className={styles.rotatedLabel}>{label}</div>
+      <div className={`${styles.rotatedLabel}${evaName ? ` ${styles.rexLabel}` : ""}`}>
+        {evaName ? (
+          <>
+            <span>{evaName}</span>
+            <span>{label}</span>
+          </>
+        ) : (
+          label
+        )}
+      </div>
       <span
         className={styles.columnHeaderIcons}
         onClick={(e) => {
@@ -228,7 +214,7 @@ const SummaryHeaderCell: FunctionComponent<{
           toggleExpansion();
         }}
         data-tooltip-id="aegis-tooltip"
-        data-tooltip-html={expansionLabel}
+        data-tooltip-content={expansionLabel}
       >
         <FontAwesomeIcon icon={isExpanded ? faMinusCircle : faPlusCircle} />
       </span>
@@ -253,10 +239,11 @@ const SequenceHeaderCell: FunctionComponent<{
   return (
     <div
       className={styles.stationHeaderCell}
+      data-executed={column.kind === "campaignExecuted"}
       style={hoveredTopItem === cellKey ? { backgroundColor: "var(--stmCoverageHover)" } : null}
       onMouseEnter={() => dispatch(reportSetHoveredTopItem({ reportId, item: cellKey }))}
       data-tooltip-id="aegis-tooltip"
-      data-tooltip-html={item.name}
+      data-tooltip-content={item.name}
       data-tooltip-place="left-start"
     >
       <div className={styles.rotatedLabel}>{item.name}</div>
