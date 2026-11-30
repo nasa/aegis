@@ -2,7 +2,8 @@
  *  to outer-scope variables so test assertions can read what the hook returned. */
 
 /**
- * Regression tests for the OpenLayers marker-label flicker during a running REX.
+ * Regression tests for OpenLayers marker-label repaints and memory during a
+ * running REX.
  *
  * A running REX relabels every crew position once a second ("04m17s ago / EV1
  * (T)"), so `runLayout` re-runs every PET second. Two defects fell out of that:
@@ -10,9 +11,8 @@
  *  1. Every label on the map was rewritten on each pass — `setCoordinates` and
  *     a freshly allocated `anchorCoord` array both fire an OL change event on
  *     identity alone — so static station/POI labels repainted once a second.
- *  2. Each new position text added a canvas to an unbounded style cache, and an
- *     entry to OL's global 1024-slot icon-image cache keyed off it, which then
- *     evicted the labels still on screen.
+ *  2. Each new position text added a canvas to an unbounded style cache, which
+ *     grew for the length of the EVA.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -212,7 +212,7 @@ function setupRunningRexWithStationLabel() {
   });
 }
 
-describe("MarkerLabels flicker during a running REX", () => {
+describe("MarkerLabels repaints during a running REX", () => {
   it("leaves a static station label untouched while PET ticks", async () => {
     setupRunningRexWithStationLabel();
 

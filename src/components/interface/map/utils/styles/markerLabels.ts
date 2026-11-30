@@ -35,8 +35,8 @@ const DOT_RADIUS = 3;
 /**
  * Cap on cached label canvases. A running REX relabels every crew position
  * once a second ("04m17s ago / EV1 (T)"), so each tick is a new cache key that
- * is never read again. Without a cap the canvases — and the OL icon-image
- * entries keyed off them — grow without bound for the length of the EVA.
+ * is never read again. Without a cap the canvases grow without bound for the
+ * length of the EVA.
  * Evicting in least-recently-used order keeps the labels actually on screen,
  * which are re-requested every frame.
  */

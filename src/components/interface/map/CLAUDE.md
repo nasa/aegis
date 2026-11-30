@@ -372,9 +372,12 @@ a cache key omits a varying input:
 - `markerLabels.ts` (`createMarkerLabelStyle`): caches the rendered text-box canvas by
   `name-labelType-fontSize-fontWeight-dpr`, as a **bounded LRU** (`MAX_LABEL_CANVASES`, 256).
   The bound is load-bearing: a running REX rewrites every crew-position label once a second
-  ("04m17s ago / EV1 (T)"), so each tick is a new key that is never read again. Unbounded it
-  retained ~3,600 canvases (~57 MB) per label per hour and pushed OL's **global** 1024-slot
-  `IconImageCache` into permanent eviction, which evicted the labels still on screen.
+  ("04m17s ago / EV1 (T)"), so each tick is a new key that is never read again. Unbounded, one
+  crew label whose position is not updated retained ~3,600 canvases per hour (~63 MB at 100%
+  display scaling, ~143 MB at 150%). OL's **global** `IconImageCache` is separately capped at
+  1024 entries: once over the cap it drops about a quarter of its entries in one pass. Labels
+  already on screen keep their image, and a canvas `img` is ready immediately, so those passes
+  cause no visible change.
   Draws a dashed black+white connector from label to
   anchor (skipped when the label is within 2px of the anchor). Opacity applied via `Icon.opacity`,
   not baked.
@@ -648,7 +651,7 @@ Overlay gotchas:
    re-setting identical coordinates repaints _every_ label on the map once a second. Compare values
    before writing, and only call `layer.changed()` when the pass actually mutated something. (§12)
 6. **Unbounded per-text style caches** — any cache keyed on label text must be bounded when the
-   text is time-derived; it also feeds OL's shared 1024-entry `IconImageCache`. (§8)
+   text is time-derived, or it leaks memory for the length of the EVA. (§8)
 7. **lng/lat order & silent `[0,0]`** in coord converters. (§3)
 8. **projCode duplicated** in MapProvider vs useCoordConverters. (§3)
 9. **Duplicated logic to keep in sync:**
