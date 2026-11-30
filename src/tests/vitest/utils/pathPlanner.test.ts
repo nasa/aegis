@@ -92,12 +92,17 @@ describe("pathPlanErrorFromResponse", () => {
   test.each([
     [401, "You don't have access to this mission", false],
     [400, "bad slope", false],
-    [503, "Newton unavailable, try again", true],
-    [undefined, "Newton unavailable, try again", true],
+    [409, "bad slope", true],
+    [503, "Newton is not responding", true],
+    [undefined, "Newton is not responding", true],
   ])("HTTP %s", (httpStatus, message, retryable) => {
-    expect(
-      pathPlanErrorFromResponse({ status: "failure", message: "bad slope", httpStatus })
-    ).toMatchObject({ message, retryable });
+    const error = pathPlanErrorFromResponse({
+      status: "failure",
+      message: "bad slope",
+      httpStatus,
+    });
+    expect(error).toMatchObject({ message, retryable });
+    expect(!!error.unreachable).toBe(!httpStatus || httpStatus >= 500);
   });
 });
 

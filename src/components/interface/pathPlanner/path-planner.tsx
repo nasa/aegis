@@ -27,6 +27,9 @@ import { useMissionCoordinateSystem } from "components/interface/map/hooks/useMi
 import { useResolvedMissionGrid } from "components/interface/map/hooks/useResolvedMissionGrid";
 import { isPathPlanResultCurrent, pathLengthMeters, pathPlanPointName } from "utils/pathPlanner";
 
+const NEWTON_DOWN_MESSAGE =
+  "Newton is not responding. The Path Planner comes back on its own once Newton answers.";
+
 /** Is the plan waiting on AEGIS or Newton (shows a spinner)? */
 export const isPathPlanBusy = (plan: PathPlan): boolean =>
   !plan.request.error && plan.request.status === "pending";
@@ -222,6 +225,11 @@ const PathPlanner: FunctionComponent = () => {
     refEqual
   );
 
+  const newtonDown = useAppSelector(
+    (state) => state.pathPlanner.coverage.status === "error",
+    refEqual
+  );
+
   const status = plan ? pathPlanStatusLabel(plan) : "";
   const failed = !!plan?.request.error;
 
@@ -258,6 +266,8 @@ const PathPlanner: FunctionComponent = () => {
                   <Button
                     label="Edit Points on Map"
                     style={{ width: "125px" }}
+                    enabled={!newtonDown}
+                    toolTip={newtonDown ? NEWTON_DOWN_MESSAGE : undefined}
                     onClick={() =>
                       dispatch(
                         updateMapDirective({
@@ -270,13 +280,22 @@ const PathPlanner: FunctionComponent = () => {
                   />
                 )}
               </div>
-              <SlopeLimitField plan={plan} enabled={!editing} />
+              <SlopeLimitField plan={plan} enabled={!editing && !newtonDown} />
             </>
           )}
         </div>
         <div className={measureStyles.measureBodyRightContainer}>
           <PathPlannerTabs />
           <div className={`${measureStyles.measureCanvasContainer} ${styles.body}`}>
+            {newtonDown && (
+              <div
+                className={styles.newtonDown}
+                role="alert"
+                data-testid="path-planner-newton-down"
+              >
+                {NEWTON_DOWN_MESSAGE}
+              </div>
+            )}
             {plan ? (
               <>
                 <div
@@ -292,7 +311,7 @@ const PathPlanner: FunctionComponent = () => {
                     />
                   )}
                   <span>{status}</span>
-                  {failed && plan.request.error.retryable && (
+                  {failed && plan.request.error.retryable && !newtonDown && (
                     <Button
                       label="Retry"
                       size="xs"

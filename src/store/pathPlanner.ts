@@ -114,6 +114,12 @@ export const pathPlannerSlice = createSlice({
     coverageCheckStarted: (state, action: { payload: string }) => {
       state.coverage = { key: action.payload, status: "checking", coverage: null };
     },
+    /** A Newton request got no answer: grey out the tool until coverage answers again. */
+    newtonUnreachable: (state) => {
+      if (state.coverage.status !== "ready") return;
+      state.coverage.status = "error";
+      state.coverage.coverage = null;
+    },
     coverageReceived: (
       state,
       action: { payload: { key: string; coverage: NewtonCoverage | null } }
@@ -141,6 +147,7 @@ export const {
   pathPlanResultReceived,
   pathPlanRequestFailed,
   coverageCheckStarted,
+  newtonUnreachable,
   coverageReceived,
   obliterateState,
 } = pathPlannerSlice.actions;

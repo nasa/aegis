@@ -16,6 +16,8 @@ type PathPlanRequestStatus = "idle" | "debouncing" | "pending" | "ready" | "erro
 type PathPlanError = {
   message: string;
   retryable: boolean;
+  /** Newton or AEGIS didn't answer; the plan runs again once Newton coverage answers. */
+  unreachable?: boolean;
   /** Indices into `PathPlan.points` that Newton reports as not traversable. */
   blockedWaypoints: number[];
 };

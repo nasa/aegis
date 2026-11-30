@@ -9,7 +9,12 @@ import { Provider } from "react-redux";
 import { page, userEvent } from "vitest/browser";
 
 import PathPlanner from "components/interface/pathPlanner/path-planner";
-import { pathPlannerSlice } from "store/pathPlanner";
+import {
+  coverageCheckStarted,
+  coverageReceived,
+  newtonUnreachable,
+  pathPlannerSlice,
+} from "store/pathPlanner";
 import { mapSlice, updateMapDirective } from "store/map";
 import {
   NEWTON_TOOL_DEBOUNCE_MS,
@@ -46,14 +51,12 @@ const newton = vi.hoisted(() => ({
     >(),
   getNewtonTraverses:
     vi.fn<(missionId: number, ids: string[]) => Promise<NewtonTraverseResultResponse[]>>(),
-  deleteNewtonTraverse: vi.fn(async () => ({ status: "success" as const, message: "ok" })),
   /** What Newton's job reports when polled. */
   jobStatus: "succeeded" as NewtonTraverseStatus,
 }));
 vi.mock("http-client/newton", () => ({
   postNewtonTraverses: newton.postNewtonTraverses,
   getNewtonTraverses: newton.getNewtonTraverses,
-  deleteNewtonTraverse: newton.deleteNewtonTraverse,
   newtonPollDelayMs: () => 2_000,
   isNewtonTraverseFinished: ({ status }: Pick<NewtonTraverseResult, "status">) =>
     status === "succeeded" || status === "failed" || status === "cancelled",
@@ -254,6 +257,32 @@ describe("PathPlanner panel", () => {
     await store.dispatch(thunkFlushPathPlan({ uuid }));
     await vi.waitFor(() => expect(textOf("path-plan-status")).toBe("Outside the map"));
     expect(harness.container.querySelector('[data-testid="path-plan-spinner"]')).toBeNull();
+  });
+
+  it("greys out while Newton isn't responding, keeping the last path", async () => {
+    store.dispatch(coverageCheckStarted("k"));
+    store.dispatch(
+      coverageReceived({
+        key: "k",
+        coverage: { supported: true, reason: "covered", planet: "moon", probedBy: null, maps: [] },
+      })
+    );
+    const { uuid } = plan();
+    await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, GOAL] }));
+    await store.dispatch(thunkFlushPathPlan({ uuid }));
+    await vi.waitFor(() => expect(textOf("path-plan-status")).toBe("Ready"));
+    expect(harness.container.querySelector('[data-testid="path-planner-newton-down"]')).toBeNull();
+
+    store.dispatch(newtonUnreachable());
+    await vi.waitFor(() =>
+      expect(textOf("path-planner-newton-down")).toMatch(/^Newton is not responding/)
+    );
+    const edit = page.getByLabelText("Edit Points on Map");
+    await expect.element(edit).toHaveAttribute("aria-disabled", "true");
+    await expect.element(page.getByLabelText("Slope limit (degrees)")).toBeDisabled();
+    (edit.element() as HTMLElement).click();
+    expect(store.getState().map.mapDirective).toBeNull();
+    expect(textOf("path-plan-length")).not.toBe("—");
   });
 
   it("an emptied slope limit field goes back to the default", async () => {

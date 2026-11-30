@@ -2,7 +2,6 @@ import { v4 as uuidv4 } from "uuid";
 
 import { getMissionDocHandle } from "client/automergeDocHandles";
 import {
-  deleteNewtonTraverse,
   getNewtonCoverage,
   getNewtonTraverses,
   isNewtonTraverseFinished,
@@ -14,6 +13,7 @@ import {
   addPathPlan,
   coverageCheckStarted,
   coverageReceived,
+  newtonUnreachable,
   pathPlanIdle,
   pathPlanRequestFailed,
   pathPlanRequestStarted,
@@ -28,6 +28,7 @@ import { getAccurateNow } from "utils/formatting";
 import { clientLogger } from "utils/logging/clientLogger";
 import { newtonInputSignature, newtonPlanet } from "utils/newtonInputs";
 import {
+  NEWTON_UNREACHABLE_ERROR,
   pathLengthMeters,
   pathPlanErrorFromResponse,
   pathPlanErrorFromResult,
@@ -44,25 +45,15 @@ export const NEWTON_TOOL_DEBOUNCE_MS = 750;
 export const NEWTON_DEFAULT_SLOPE_LIMIT = 20;
 /** Points closer than this are not sent. */
 export const NEWTON_TOOL_MIN_DISTANCE_M = 1;
-const RETRY_BASE_MS = 2_000;
-const RETRY_MAX_MS = 60_000;
-const MAX_RETRIES = 3;
+/** Waits before retrying a request Newton didn't answer; then the tool greys out. */
+const RETRY_DELAYS_MS = [2_000, 4_000] as const;
+/** Re-posts when Newton no longer knows a job. */
+const MAX_RESUBMITS = 3;
 
 const PLAN_COLORS = ["#ff8c42", "#4ecdc4", "#c77dff", "#f9c74f", "#43aa8b", "#f94144"];
 
-/** The Newton job a plan last submitted. */
-type SubmittedJob = {
-  missionId: number;
-  traverseId: string;
-  /** Only `new` jobs are ours to cancel; the others are shared with other callers. */
-  reuse: NewtonTraverseReuse;
-  /** Last status seen, or null before the first poll. */
-  status: NewtonTraverseStatus | null;
-};
-
 type PlanRuntime = {
   debounce?: ReturnType<typeof setTimeout>;
-  job?: SubmittedJob;
   inFlight: boolean;
   /** Inputs changed while a request was in flight; request again when it settles. */
   dirty: boolean;
@@ -98,59 +89,21 @@ const wait = (runtime: PlanRuntime, ms: number) =>
 
 const entryOf = <T>(entries: NewtonEntryResponse<T>[]): NewtonEntryResponse<T> => entries[0];
 
-/** Cancels `job` if this tab started it and it hasn't finished. Never waits or throws. */
-function cancelIfOurs(job: SubmittedJob | undefined): void {
-  if (!job || job.reuse !== "new") return;
-  if (job.status && isNewtonTraverseFinished({ status: job.status })) return;
-  deleteNewtonTraverse(job.missionId, job.traverseId)
-    .then((response) => {
-      if (response.status === "success") return;
-      clientLogger.warning({
-        logId: "pathPlanner:cancelIfOurs:cancelRefused",
-        logValue: `Newton didn't cancel ${job.traverseId}: ${response.message}`,
-      });
-    })
-    .catch((reason) =>
-      clientLogger.warning({
-        logId: "pathPlanner:cancelIfOurs:cancelFailed",
-        logValue: `Couldn't cancel ${job.traverseId}: ${reason instanceof Error ? reason.message : String(reason)}`,
-      })
-    );
-}
-
-/** Makes `submission` the plan's job and cancels the job it replaces. */
-function adoptJob(runtime: PlanRuntime, missionId: number, submission: NewtonTraverseSubmission) {
-  const previous = runtime.job;
-  if (previous?.traverseId === submission.traverseId) return; // the same job, still ours
-  runtime.job = {
-    missionId,
-    traverseId: submission.traverseId,
-    reuse: submission.reuse,
-    status: null,
-  };
-  cancelIfOurs(previous);
-}
-
-/** The plan no longer wants its job: cancel it if it's ours and still running. */
-function dropJob(runtime: PlanRuntime | undefined): void {
-  if (!runtime) return;
-  cancelIfOurs(runtime.job);
-  runtime.job = undefined;
-}
-
-/** Stops every request loop and timer, and cancels unfinished jobs; called on store reset. */
+/** Stops every request loop and timer; called on store reset. */
 export function stopPathPlanner(): void {
   generation++;
   for (const runtime of runtimes.values()) {
     clearTimeout(runtime.debounce);
     runtime.wake?.();
-    dropJob(runtime);
   }
   runtimes.clear();
 }
 
 const findPlan = (state: RootState, uuid: string) =>
   state.pathPlanner.plans.find((plan) => plan.uuid === uuid);
+
+/** A Newton request or coverage check went unanswered; nothing is sent until coverage answers. */
+const isNewtonDown = (state: RootState): boolean => state.pathPlanner.coverage.status === "error";
 
 /** The signature for a plan's current inputs, or null when Newton can't plan it. */
 function planSignature(
@@ -179,9 +132,9 @@ function schedulePathPlanRequest(dispatch: AppDispatch, uuid: string): void {
 
 /**
  * Submits the plan's inputs to Newton, then polls the job until it finishes. At most one runs
- * per plan; a change while it runs marks the plan dirty and it runs again for the latest
- * inputs. A new submission cancels the plan's previous job if this tab started it and it is
- * unfinished.
+ * per plan; a change while it runs marks the plan dirty, the run stops using its job, and it
+ * runs again for the latest inputs. Only a response for the latest inputs is kept, so an
+ * older request that lands late never replaces a newer one's path.
  */
 export const thunkRunPathPlanRequest = appCreateAsyncThunk<{ uuid: string }>(
   "pathPlanner/runRequest",
@@ -209,6 +162,17 @@ export const thunkRunPathPlanRequest = appCreateAsyncThunk<{ uuid: string }>(
         if (!plan.pointsTouched) return;
         if (runtime.debounce) return; // a newer change is still settling
 
+        if (isNewtonDown(getState())) {
+          dispatch(
+            pathPlanRequestFailed({
+              uuid,
+              inputSignature: plan.request.inputSignature,
+              error: NEWTON_UNREACHABLE_ERROR,
+            })
+          );
+          return;
+        }
+
         const planned = planSignature(plan, mission);
         if (!planned) {
           dispatch(pathPlanIdle(uuid));
@@ -226,7 +190,6 @@ export const thunkRunPathPlanRequest = appCreateAsyncThunk<{ uuid: string }>(
           return;
         }
         if (!(pathLengthMeters(plan.points, mission.planet) >= NEWTON_TOOL_MIN_DISTANCE_M)) {
-          dropJob(runtime);
           dispatch(pathPlanIdle(uuid));
           continue;
         }
@@ -237,12 +200,18 @@ export const thunkRunPathPlanRequest = appCreateAsyncThunk<{ uuid: string }>(
         let traverseId: string | null = null;
         let polls = 0;
         let retries = 0;
+        let resubmits = 0;
         const retryOrFail = async (response: NewtonEntryResponse<unknown>): Promise<boolean> => {
-          if (isRetryableStatus(response.httpStatus) && retries < MAX_RETRIES) {
-            await wait(runtime, Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** retries++));
-            return true;
+          let error: PathPlanError;
+          if (isRetryableStatus(response.httpStatus) && retries < RETRY_DELAYS_MS.length) {
+            await wait(runtime, RETRY_DELAYS_MS[retries++]);
+            if (!isNewtonDown(getState())) return true;
+            // Another plan found Newton down meanwhile.
+            error = NEWTON_UNREACHABLE_ERROR;
+          } else {
+            error = pathPlanErrorFromResponse(response);
           }
-          const error = pathPlanErrorFromResponse(response);
+          if (error.unreachable) dispatch(newtonUnreachable());
           dispatch(pathPlanRequestFailed({ uuid, inputSignature: signature, error }));
           return false;
         };
@@ -252,19 +221,9 @@ export const thunkRunPathPlanRequest = appCreateAsyncThunk<{ uuid: string }>(
             const response = await postNewtonTraverses(missionId, [
               { waypoints, params: plan.params },
             ]).then(entryOf);
-            if (response.status === "success" && response.data) {
-              // Adopt it even if the inputs changed meanwhile, so the next submission cancels it.
-              adoptJob(runtime, missionId, response.data);
-              const gone =
-                runGeneration !== generation ||
-                getMissionDocHandle() !== handle ||
-                !findPlan(getState(), uuid);
-              if (gone) dropJob(runtime);
-            }
             if (!stillWanted(signature) || runtime.dirty) break;
             if (response.status !== "success" || !response.data) {
               if (await retryOrFail(response)) continue;
-              dropJob(runtime);
               break;
             }
             traverseId = response.data.traverseId;
@@ -275,10 +234,9 @@ export const thunkRunPathPlanRequest = appCreateAsyncThunk<{ uuid: string }>(
           const response = await getNewtonTraverses(missionId, [traverseId]).then(entryOf);
           if (!stillWanted(signature) || runtime.dirty) break;
           if (response.status !== "success" || !response.data) {
-            if (response.httpStatus === 404 && retries < MAX_RETRIES) {
+            if (response.httpStatus === 404 && resubmits < MAX_RESUBMITS) {
               // Newton no longer has the job: submit again.
-              retries++;
-              runtime.job = undefined;
+              resubmits++;
               traverseId = null;
               continue;
             }
@@ -288,7 +246,6 @@ export const thunkRunPathPlanRequest = appCreateAsyncThunk<{ uuid: string }>(
 
           retries = 0;
           const result = response.data;
-          if (runtime.job?.traverseId === traverseId) runtime.job.status = result.status;
           dispatch(
             pathPlanResultReceived({ uuid, result: { ...result, inputSignature: signature } })
           );
@@ -318,9 +275,16 @@ export const newtonCoverageKey = (
     mission.landerLocation?.lng ?? null,
   ]);
 
-/** How often to check again that Newton still answers, and to retry once it hasn't. */
+/** How often to check again that Newton still answers. */
 export const NEWTON_COVERAGE_RECHECK_MS = 60_000;
-export const NEWTON_COVERAGE_RETRY_MS = 15_000;
+/**
+ * Once Newton stops answering, check again after 30–60 s. Each tab picks its own delay, so tabs
+ * don't all hit a restarting Newton at once.
+ */
+export const NEWTON_COVERAGE_RETRY_MIN_MS = 30_000;
+export const NEWTON_COVERAGE_RETRY_JITTER_MS = 30_000;
+export const newtonCoverageRetryMs = (random: number = Math.random()): number =>
+  NEWTON_COVERAGE_RETRY_MIN_MS + Math.floor(random * NEWTON_COVERAGE_RETRY_JITTER_MS);
 
 let coverageCheckInFlight = false;
 
@@ -341,6 +305,7 @@ export const thunkCheckNewtonCoverage = appCreateAsyncThunk<{
     if (answered && current.status === "ready" && !recheck) return;
     if (answered && coverageCheckInFlight) return;
     if (!answered) dispatch(coverageCheckStarted(key));
+    const wasDown = isNewtonDown(getState());
     coverageCheckInFlight = true;
     let coverage: NewtonCoverage | null = null;
     try {
@@ -355,6 +320,11 @@ export const thunkCheckNewtonCoverage = appCreateAsyncThunk<{
       coverageCheckInFlight = false;
     }
     dispatch(coverageReceived({ key, coverage }));
+    if (!wasDown || !coverage?.supported || isNewtonDown(getState())) return;
+    // Newton is back: plan again whatever it didn't answer.
+    for (const plan of getState().pathPlanner.plans) {
+      if (plan.request.error?.unreachable) dispatch(thunkRetryPathPlan({ uuid: plan.uuid }));
+    }
   }
 );
 
@@ -470,7 +440,6 @@ export const thunkRemovePathPlan = appCreateAsyncThunk<{ uuid: string }>(
     if (runtime) {
       clearTimeout(runtime.debounce);
       runtime.wake?.();
-      dropJob(runtime);
     }
     runtimes.delete(uuid);
     dispatch(removePathPlan(uuid));

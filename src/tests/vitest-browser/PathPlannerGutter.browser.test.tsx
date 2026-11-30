@@ -11,7 +11,11 @@ import { page } from "vitest/browser";
 import { BottomControlPanel } from "components/interface/side-controls";
 import { interfaceSlice, setBottomSectionSelected } from "store/interface";
 import { pathPlannerSlice } from "store/pathPlanner";
-import { NEWTON_COVERAGE_RECHECK_MS, NEWTON_COVERAGE_RETRY_MS } from "store/thunk/thunkPathPlanner";
+import {
+  NEWTON_COVERAGE_RECHECK_MS,
+  NEWTON_COVERAGE_RETRY_JITTER_MS,
+  NEWTON_COVERAGE_RETRY_MIN_MS,
+} from "store/thunk/thunkPathPlanner";
 import { evaSlice } from "store/eva";
 import { createReactHarness, type ReactHarness } from "./map/helpers/reactBrowserHarness";
 
@@ -164,8 +168,11 @@ describe("Path Planner gutter button", () => {
       // The open tool stays open; its plans report their own errors.
       expect(store.getState().interface.bottomSectionSelectedLabel).toBe("pathPlanner");
 
+      // Checks again slowly: not before 30 s, and by 60 s.
       getNewtonCoverage.mockResolvedValueOnce(coverage("covered"));
-      await vi.advanceTimersByTimeAsync(NEWTON_COVERAGE_RETRY_MS);
+      await vi.advanceTimersByTimeAsync(NEWTON_COVERAGE_RETRY_MIN_MS - 1);
+      expect(getNewtonCoverage).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(NEWTON_COVERAGE_RETRY_JITTER_MS + 1);
       await vi.waitFor(() => expect(button().getAttribute("aria-disabled")).toBe("false"));
       expect(getNewtonCoverage).toHaveBeenCalledTimes(3);
     } finally {

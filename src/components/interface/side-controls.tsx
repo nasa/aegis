@@ -33,7 +33,7 @@ import PathPlanner from "./pathPlanner/path-planner";
 import { thunkSetRightPanelIsOpenIfAuto } from "store/thunk/thunkInterface";
 import {
   NEWTON_COVERAGE_RECHECK_MS,
-  NEWTON_COVERAGE_RETRY_MS,
+  newtonCoverageRetryMs,
   newtonCoverageKey,
   thunkCheckNewtonCoverage,
 } from "store/thunk/thunkPathPlanner";
@@ -265,7 +265,7 @@ function useNewtonCoverage(): {
   // Check again in the background so the button follows Newton going down and coming back.
   useEffect(() => {
     if (!missionId || !key || (answer !== "ready" && answer !== "error")) return undefined;
-    const delay = answer === "error" ? NEWTON_COVERAGE_RETRY_MS : NEWTON_COVERAGE_RECHECK_MS;
+    const delay = answer === "error" ? newtonCoverageRetryMs() : NEWTON_COVERAGE_RECHECK_MS;
     const timer = setInterval(
       () => dispatch(thunkCheckNewtonCoverage({ missionId, key, recheck: true })),
       delay

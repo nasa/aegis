@@ -97,6 +97,17 @@ export function pathPlanErrorFromResult(
   }
 }
 
+/** Newton or AEGIS didn't answer: a timeout, a network error, or a 5xx. */
+export const isNewtonUnreachable = (httpStatus: number | undefined): boolean =>
+  !httpStatus || httpStatus >= 500;
+
+export const NEWTON_UNREACHABLE_ERROR: PathPlanError = {
+  message: "Newton is not responding",
+  retryable: true,
+  unreachable: true,
+  blockedWaypoints: [],
+};
+
 /** The message for a request that AEGIS or Newton refused, or that couldn't reach them. */
 export function pathPlanErrorFromResponse(response: NewtonEntryResponse<unknown>): PathPlanError {
   const status = response.httpStatus;
@@ -114,7 +125,12 @@ export function pathPlanErrorFromResponse(response: NewtonEntryResponse<unknown>
       blockedWaypoints: [],
     };
   }
-  return { message: "Newton unavailable, try again", retryable: true, blockedWaypoints: [] };
+  if (isNewtonUnreachable(status)) return NEWTON_UNREACHABLE_ERROR;
+  return {
+    message: response.message || "Newton request failed",
+    retryable: true,
+    blockedWaypoints: [],
+  };
 }
 
 /** The Path Planner button's tooltip. */

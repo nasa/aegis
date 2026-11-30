@@ -243,9 +243,15 @@ The app is a monolithic full-stack TypeScript project with a React SPA frontend 
   or over the lander location when there's no DEM. "No" answers (`no_slope_map`,
   `unsupported_planet`, `no_area`, `disabled`) are `200` with `supported: false`, and a Newton
   outage, or no answer within 5 s, is `503`. The client checks when the mission or DEM changes
-  (`thunkCheckNewtonCoverage`), then again every 60 s, or every 15 s after a failure. It greys out
-  the experimental Path Planner gutter button until the mission is covered and while Newton is
-  not responding.
+  (`thunkCheckNewtonCoverage`), then again every 60 s, or after a failure every 30–60 s (each tab
+  picks its delay, so tabs don't all hit a restarting Newton at once). It greys out the
+  experimental Path Planner gutter button and panel until the mission is covered and while Newton
+  is not responding.
+- **Path Planner and a Newton outage** — browser calls to the Newton routes time out after 20 s.
+  A request Newton doesn't answer (timeout, network error or 5xx) is retried after 2 s and 4 s;
+  then the tool greys out (`newtonUnreachable`) and sends nothing until a coverage check answers,
+  when the failed plans run again once. Newton's own answers (`no_path`, a blocked point, `400`)
+  don't grey it out.
 - **MikroORM 6** with PostgreSQL. Entity models live in `src/server/database/models/`. Legacy ORM definitions for entities that moved into the mission doc live in `_legacyModels.ts` and are used only by Automerge migrations; the folder, layer, sublayer, preset, and STM tables are read with raw SQL by `Migration20261009000000` and then dropped. Every request runs inside a `RequestContext` middleware for ORM isolation.
 - **Socket.io** runs on a single Socket.IO server instance mounted at path `/api/socket`, hosting multiple namespaces. Create the http server and Socket.IO server only through `createHttpServerWithSocketIo(app)` (`src/server/express/httpServer.ts`). It passes the Express app to `createServer` before Socket.IO attaches. Never add Express later with `server.on("request", app)`: Express would then also receive plain HTTP requests to `/api/socket`, throw `ERR_HTTP_HEADERS_SENT` after Socket.IO's 400, and exit the process (see `docs/app-socket.md`).
   - **Default namespace** (`/`) — handles AEGIS web-client connections: visitor presence, and heartbeats (`statusFromServer` every 10s). Handlers are in `src/server/express/sockets.ts`. It also carries the payload-free `bannersChanged` broadcast for notification banners (see below). Each browser tab holds **one** shared default-namespace socket (`getClientSocket()` in `src/utils/clientSocketHelpers.ts`), opened on every page and never disconnected by consumers; `SocketClient` is mounted once in `App.tsx`. `visitorJoin` records who the visitor is and does not join a room; `visitorPageChange` reports the page (`home`, `mission`, `dashboard`, `admin`, `versionCheck`, `other`) and joins the mission room only on mission and dashboard pages once that mission's permissions are loaded. The admin socket status page lists every visitor with its page. Admin inspector pages use `joinInspectorRoom` / `inspectorLeave` on the shared socket. `visitorJoin` and `visitorPageChange` payloads are not validated; the handlers, `disconnect`, and the heartbeat interval catch and log errors through `serverLogger` so a malformed payload cannot crash the server. Full details: `docs/app-socket.md`.
