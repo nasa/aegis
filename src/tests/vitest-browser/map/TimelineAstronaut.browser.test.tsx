@@ -35,6 +35,7 @@ import { stationSlice } from "store/station";
 import { traverseSlice } from "store/traverse";
 import { measureSlice } from "store/measure";
 import { createReactHarness, type ReactHarness } from "./helpers/reactBrowserHarness";
+import { shownEmoji } from "../behavior/browserAssertions";
 
 vi.mock("components/interface/map/hooks/useCoordConverters", () => ({
   useCoordConverters: () => ({
@@ -333,9 +334,9 @@ describe("TimelineAstronaut", () => {
 
     const overlay = findAstronautOverlay()!;
     const el = overlay.getElement() as HTMLElement;
-    expect(el.textContent).toBe("❌");
+    expect(shownEmoji(el)).toBe("❌");
     expect(el.dataset.timelineMarker).toBe("measurement");
-    expect(el.querySelector("img")).toBeNull();
+    expect(el.querySelector(`img[src="${EV_ICON_SRC}"]`)).toBeNull();
 
     const pos = overlay.getPosition();
     expect(pos).not.toBeUndefined();

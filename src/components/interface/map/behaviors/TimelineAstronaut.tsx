@@ -16,6 +16,7 @@ import { LineString } from "ol/geom";
 
 import { useAppSelector, deepEqual, refEqual } from "utils/useAppSelector";
 import { useMissionDocSelector } from "utils/useDocSelector";
+import { getFluentEmojiSvg } from "utils/emojis";
 import { useMapContext } from "../MapProvider";
 import { useCoordConverters } from "../hooks/useCoordConverters";
 import { EV_ICON_SRC, MODE_CONFIGS } from "../utils/modeConfig";
@@ -23,7 +24,7 @@ import { EV_ICON_SRC, MODE_CONFIGS } from "../utils/modeConfig";
 /** Editor-only marker, sized to match the editor's "EV*" POS marker icon. */
 const ASTRONAUT_ICON_SIZE_PX = MODE_CONFIGS.editor.pos.evIconSize;
 const MEASUREMENT_MARKER_TEXT = "❌";
-const MEASUREMENT_MARKER_FONT_SIZE = "15px";
+const MEASUREMENT_MARKER_FONT_SIZE_PX = 15;
 
 /** Replace the overlay element's content with the astronaut SVG. */
 function showAstronautIcon(element: HTMLDivElement): void {
@@ -40,11 +41,32 @@ function showAstronautIcon(element: HTMLDivElement): void {
   element.dataset.timelineMarker = "astronaut";
 }
 
-/** Replace the overlay element's content with the measurement X emoji. */
+/**
+ * Replace the overlay element's content with the measurement X emoji, as its Fluent emoji SVG when
+ * it exists and as system font text otherwise.
+ */
 function showMeasurementMarker(element: HTMLDivElement): void {
   if (element.dataset.timelineMarker === "measurement") return;
-  element.textContent = MEASUREMENT_MARKER_TEXT;
-  element.style.fontSize = MEASUREMENT_MARKER_FONT_SIZE;
+  const fluentEmojiSvg = getFluentEmojiSvg(MEASUREMENT_MARKER_TEXT);
+  if (fluentEmojiSvg) {
+    const measurementImage = document.createElement("img");
+    measurementImage.src = fluentEmojiSvg.src;
+    measurementImage.alt = fluentEmojiSvg.alt;
+    measurementImage.width = MEASUREMENT_MARKER_FONT_SIZE_PX;
+    measurementImage.height = MEASUREMENT_MARKER_FONT_SIZE_PX;
+    measurementImage.draggable = false;
+    measurementImage.style.display = "block";
+    measurementImage.onerror = () => {
+      if (element.dataset.timelineMarker !== "measurement") return;
+      element.textContent = MEASUREMENT_MARKER_TEXT;
+      element.style.fontSize = `${MEASUREMENT_MARKER_FONT_SIZE_PX}px`;
+    };
+    element.replaceChildren(measurementImage);
+    element.style.fontSize = "";
+  } else {
+    element.textContent = MEASUREMENT_MARKER_TEXT;
+    element.style.fontSize = `${MEASUREMENT_MARKER_FONT_SIZE_PX}px`;
+  }
   element.dataset.timelineMarker = "measurement";
 }
 

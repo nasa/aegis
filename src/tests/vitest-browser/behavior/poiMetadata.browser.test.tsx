@@ -1,5 +1,5 @@
 import { userEvent } from "vitest/browser";
-import { exactText } from "./browserAssertions";
+import { emojiIcon, exactText, shownEmoji } from "./browserAssertions";
 import type VectorLayer from "ol/layer/Vector";
 import type Icon from "ol/style/Icon";
 import { test, expect } from "./missionHarness";
@@ -28,7 +28,21 @@ function poiMarker(uuid: string) {
   const style = Array.isArray(styles) ? styles[0] : styles;
   if (!style) return null;
   const canvas = (style.getImage() as Icon)?.getImage(1) as HTMLCanvasElement;
-  return { emoji: feature.get("emoji"), image: canvas?.toDataURL() };
+  return {
+    emoji: feature.get("emoji"),
+    image: canvas?.toDataURL(),
+    painted: canvasHasPaint(canvas),
+  };
+}
+
+/** A Fluent emoji SVG draws into the marker canvas after its SVG loads; until then it is blank. */
+function canvasHasPaint(canvas: HTMLCanvasElement | undefined): boolean {
+  if (!canvas) return false;
+  const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+  for (let alphaIndex = 3; alphaIndex < data.length; alphaIndex += 4) {
+    if (data[alphaIndex] > 0) return true;
+  }
+  return false;
 }
 
 test.describe("POI metadata contracts", () => {
@@ -100,19 +114,18 @@ test.describe("POI metadata contracts", () => {
         const glyph = String.fromCodePoint(parseInt(icon, 16));
         await dropdown.click();
         const options = dropdown.getBySelector('[class*="iconDropdownModalList"]');
-        await options.getByText(glyph, { exact: true }).click();
+        await emojiIcon(options, glyph).click();
         await expect.poll(() => options.length).toBe(0);
         await expect
           .poll(async () => (await mission.read()).pois[mission.ids.poiA].icon)
           .toBe(icon);
 
+        await expect.element(emojiIcon(page.getByLabelText("poiList-item"), glyph)).toBeVisible();
         await expect
-          .element(page.getByLabelText("poiList-item").getByText(glyph, { exact: true }))
-          .toBeVisible();
-        await expect
-          .element(page.getBySelector('[class*="iconDropdownContainer"]'))
-          .toMatchTextContent(exactText(glyph));
+          .poll(() => shownEmoji(page.getBySelector('[class*="iconDropdownContainer"]').element()))
+          .toBe(glyph);
         await expect.poll(async () => (await poiMarker(mission.ids.poiA))?.emoji).toBe(icon);
+        await expect.poll(async () => (await poiMarker(mission.ids.poiA))?.painted).toBe(true);
 
         const marker = await poiMarker(mission.ids.poiA);
         expect(marker.image).toMatch(/^data:image\/png;base64,/);
@@ -147,9 +160,10 @@ test.describe("POI metadata contracts", () => {
       await expect.poll(() => poiMarker(mission.ids.poiA)).toEqual(savedMarker);
       await expect
         .element(
-          page
-            .getByLabelText("poiList-item")
-            .getByText(String.fromCodePoint(parseInt(icons.at(-1), 16)), { exact: true })
+          emojiIcon(
+            page.getByLabelText("poiList-item"),
+            String.fromCodePoint(parseInt(icons.at(-1), 16))
+          )
         )
         .toBeVisible();
     });

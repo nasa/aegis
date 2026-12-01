@@ -10,9 +10,15 @@
  * HiDPI displays and Windows display-scaling > 100%; drawing happens in logical
  * (CSS) px via `ctx.scale`, and callers size the OL `Icon` in logical px so it
  * composites 1:1 with the map's pixel-ratio-scaled canvas.
+ *
+ * Emojis with a Fluent emoji SVG (see `getFluentEmojiSvg`) draw the SVG with the same
+ * shadow instead of the system font glyph.
  */
 
+import { getFluentEmojiSvg } from "utils/emojis";
+
 const canvasCache = new Map<string, HTMLCanvasElement>();
+const fluentEmojiSvgLoadListeners = new Set<() => void>();
 
 /**
  * Render an emoji string (hex code or literal) to a square canvas.
@@ -34,6 +40,77 @@ export function renderEmojiToCanvas(emoji: string, size = 32): HTMLCanvasElement
 
   const ctx = canvas.getContext("2d")!;
   ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, size, size);
+
+  // The Fluent emoji SVG loads asynchronously into this same canvas (blank until then), so OL
+  // styles holding the canvas show the SVG on the next map render.
+  const fluentEmojiSvg = getFluentEmojiSvg(emoji);
+  if (fluentEmojiSvg) {
+    const svgImage = new Image();
+    svgImage.onload = () => {
+      drawFluentEmojiSvg(ctx, svgImage, size);
+      notifyFluentEmojiSvgLoadListeners();
+    };
+    svgImage.onerror = () => {
+      drawEmojiText(ctx, emoji, size);
+      notifyFluentEmojiSvgLoadListeners();
+    };
+    svgImage.src = fluentEmojiSvg.src;
+  } else {
+    drawEmojiText(ctx, emoji, size);
+  }
+
+  canvasCache.set(key, canvas);
+  return canvas;
+}
+
+/**
+ * Register a callback for when a Fluent emoji SVG finishes loading into a canvas returned by
+ * `renderEmojiToCanvas`, so the map can re-render. Returns the unsubscribe function.
+ */
+export function subscribeToFluentEmojiSvgLoads(listener: () => void): () => void {
+  fluentEmojiSvgLoadListeners.add(listener);
+  return () => {
+    fluentEmojiSvgLoadListeners.delete(listener);
+  };
+}
+
+function notifyFluentEmojiSvgLoadListeners(): void {
+  for (const listener of fluentEmojiSvgLoadListeners) listener();
+}
+
+/** Soft black shadow color and blur shared by the system font and Fluent emoji SVG drawing. */
+function applyEmojiShadow(ctx: CanvasRenderingContext2D, size: number): void {
+  ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+  ctx.shadowBlur = Math.max(2, size * 0.12);
+}
+
+function clearEmojiShadow(ctx: CanvasRenderingContext2D): void {
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+}
+
+/**
+ * Draw a Fluent emoji SVG centered at the same size as the text glyph, with the same soft
+ * shadow passes as `drawEmojiText`.
+ */
+function drawFluentEmojiSvg(
+  ctx: CanvasRenderingContext2D,
+  svgImage: HTMLImageElement,
+  size: number
+): void {
+  const svgSize = size * 0.75;
+  const offset = (size - svgSize) / 2;
+  ctx.clearRect(0, 0, size, size);
+  applyEmojiShadow(ctx, size);
+  ctx.drawImage(svgImage, offset, offset, svgSize, svgSize);
+  ctx.drawImage(svgImage, offset, offset, svgSize, svgSize);
+  clearEmojiShadow(ctx);
+  ctx.drawImage(svgImage, offset, offset, svgSize, svgSize);
+}
+
+/** Draw the emoji as text with the system emoji font. */
+function drawEmojiText(ctx: CanvasRenderingContext2D, emoji: string, size: number): void {
   ctx.clearRect(0, 0, size, size);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
@@ -60,16 +137,11 @@ export function renderEmojiToCanvas(emoji: string, size = 32): HTMLCanvasElement
   // Soft black shadow behind the emoji character.
   // Draw twice so the soft shadow builds up enough contrast on light terrain,
   // then a final pass with the shadow disabled keeps the glyph itself crisp.
-  ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
-  ctx.shadowBlur = Math.max(2, size * 0.12);
+  applyEmojiShadow(ctx, size);
   ctx.fillText(char, drawX, drawY);
   ctx.fillText(char, drawX, drawY);
-  ctx.shadowColor = "transparent";
-  ctx.shadowBlur = 0;
+  clearEmojiShadow(ctx);
   ctx.fillText(char, drawX, drawY);
-
-  canvasCache.set(key, canvas);
-  return canvas;
 }
 
 /**

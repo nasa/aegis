@@ -1,11 +1,14 @@
 import type { FunctionComponent } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Picker } from "emoji-mart";
 import emojiPickerData from "@emoji-mart/data";
-import { getCustomEmoji } from "utils/emojis";
+import { getCustomEmoji, getFluentEmojiSvg } from "utils/emojis";
 
 /**
  * Component to render both standard Unicode emojis and custom emoji images
+ *
+ * Unicode emojis with a Fluent emoji SVG render as that SVG; the rest, and any SVG that fails
+ * to load, render as text with the system emoji font.
  *
  * Image-backed icons are sized by `customSizeEm` unless `imageClassName` is
  * supplied, in which case the class takes over all sizing/spacing.
@@ -18,6 +21,7 @@ export const EmojiRenderer: FunctionComponent<{
   /** Optional wrapper class for Unicode emoji text. */
   textClassName?: string;
 }> = ({ iconValue, customSizeEm = 1.1, imageClassName, textClassName }) => {
+  const [failedSvgSrc, setFailedSvgSrc] = useState<string>();
   if (!iconValue) return null;
 
   const imageStyle = imageClassName
@@ -32,6 +36,22 @@ export const EmojiRenderer: FunctionComponent<{
         alt={customEmoji.alt}
         className={imageClassName}
         style={imageStyle}
+      />
+    );
+  }
+
+  const fluentEmojiSvg = getFluentEmojiSvg(iconValue);
+  if (fluentEmojiSvg && fluentEmojiSvg.src !== failedSvgSrc) {
+    return (
+      <img
+        src={fluentEmojiSvg.src}
+        alt={fluentEmojiSvg.alt}
+        className={imageClassName}
+        // Lowers the image to where an emoji glyph sits relative to the text baseline.
+        style={imageStyle && { ...imageStyle, verticalAlign: "-0.15em" }}
+        draggable={false}
+        loading="lazy"
+        onError={() => setFailedSvgSrc(fluentEmojiSvg.src)}
       />
     );
   }

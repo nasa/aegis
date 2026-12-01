@@ -120,7 +120,7 @@ const Assoc_POI: FunctionComponent<{
         }}
       >
         <div className={assocPoisStyles.poiIcon}>
-          {String.fromCodePoint(parseInt(poi.icon, 16))}
+          <EmojiRenderer iconValue={poi.icon} />
         </div>
         <div className={assocPoisStyles.stationPoiSubheading}>{poi.name}</div>
       </div>

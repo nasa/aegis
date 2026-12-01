@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StrictMode } from "react";
 import { EmojiPicker } from "components/interface/emojis";
+import { getFluentEmojiSvg } from "utils/emojis";
 import { createReactHarness, type ReactHarness } from "./map/helpers/reactBrowserHarness";
 
 let harness: ReactHarness;
@@ -63,5 +64,23 @@ describe("Emoji picker React integration", () => {
     (await pickerButton('button[aria-label="😀"]')).click();
     expect(onSelect).toHaveBeenCalledTimes(2);
     expect(harness.container.querySelectorAll("em-emoji-picker")).toHaveLength(1);
+  });
+
+  it("saves the chosen skin tone, and that toned emoji has a Fluent emoji SVG", async () => {
+    // emoji-mart keeps the chosen tone (3 = medium-light) in local storage.
+    window.localStorage.setItem("emoji-mart.skin", "3");
+    try {
+      const onSelect = vi.fn();
+      harness.render(<EmojiPicker onEmojiSelect={onSelect} />);
+      await pickerButton('[aria-label="Choose default skin tone"]');
+      (await pickerButton('button[aria-label="👍🏼"]')).click();
+      expect(onSelect).toHaveBeenCalledWith(
+        expect.objectContaining({ unified: "1f44d-1f3fc" }),
+        expect.anything()
+      );
+      expect(getFluentEmojiSvg("1f44d-1f3fc")?.src).toMatch(/1f44d-1f3fc.*\.svg/);
+    } finally {
+      window.localStorage.removeItem("emoji-mart.skin");
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { exactText, isVisible } from "./browserAssertions";
+import { emojiIcon, exactText, isVisible } from "./browserAssertions";
 import type { BrowserPage as Page } from "vitest/browser";
 import type VectorLayer from "ol/layer/Vector";
 import type Icon from "ol/style/Icon";
@@ -104,10 +104,12 @@ test.describe("Shared station metadata and usage", () => {
       .toMatch(/^1f536$/i);
     await expect
       .element(
-        page
-          .getByLabelText("stationList-item", { exact: true })
-          .filter({ hasText: "Bravo station" })
-          .getByText(glyph, { exact: true })
+        emojiIcon(
+          page
+            .getByLabelText("stationList-item", { exact: true })
+            .filter({ hasText: "Bravo station" }),
+          glyph
+        )
       )
       .toBeVisible();
     await expect.poll(async () => (await stationMarker(mission.ids.stationB))?.emoji).toBe("1f536");
