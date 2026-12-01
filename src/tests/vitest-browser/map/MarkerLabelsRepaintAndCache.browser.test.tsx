@@ -11,7 +11,7 @@
  *  1. Every label on the map was rewritten on each pass — `setCoordinates` and
  *     a freshly allocated `anchorCoord` array both fire an OL change event on
  *     identity alone — so static station/POI labels repainted once a second.
- *  2. Each new position text added a canvas to an unbounded style cache, which
+ *  2. Each new position text added a canvas to a text-keyed style cache, which
  *     grew for the length of the EVA.
  */
 
@@ -270,40 +270,42 @@ describe("marker label canvas cache", () => {
     return `${minutes}m${seconds}s ago / EV1 (T)`;
   }
 
-  function canvasFor(styleFn: ReturnType<typeof createMarkerLabelStyle>, text: string) {
-    const style = asArray(styleFn(posLabelFeature(text), 1))[0];
+  function canvasFor(styleFn: ReturnType<typeof createMarkerLabelStyle>, feature: Feature) {
+    const style = asArray(styleFn(feature, 1))[0];
     return (style.getImage() as Icon).getImage(1) as HTMLCanvasElement;
   }
 
-  it("evicts stale position-age canvases instead of retaining every tick", () => {
+  it("drops a label's old canvas when its text changes", () => {
     const styleFn = createMarkerLabelStyle(14, 1.5);
+    const feature = posLabelFeature(ageText(0));
+    const firstCanvas = canvasFor(styleFn, feature);
 
-    const firstCanvas = canvasFor(styleFn, ageText(0));
+    // An hour of once-a-second relabelling of a single crew position. A
+    // text-keyed cache retained 3,600 canvases (~57 MB for one label).
+    for (let second = 1; second < 3600; second++) {
+      feature.set("name", ageText(second));
+      canvasFor(styleFn, feature);
+    }
 
-    // An hour of once-a-second relabelling of a single crew position.
-    // Unbounded, this retained 3,600 canvases (~57 MB for one label).
-    for (let second = 1; second < 3600; second++) canvasFor(styleFn, ageText(second));
-
-    // The long-expired text is no longer held, so it has to be re-rendered.
-    expect(canvasFor(styleFn, ageText(0))).not.toBe(firstCanvas);
+    // Only the current text is held, so returning to an old text redraws it.
+    feature.set("name", ageText(0));
+    expect(canvasFor(styleFn, feature)).not.toBe(firstCanvas);
   });
 
-  it("keeps recently drawn labels cached so on-screen labels are not re-rendered", () => {
+  it("reuses a label's canvas while its text is unchanged", () => {
     const styleFn = createMarkerLabelStyle(14, 1.5);
+    const feature = posLabelFeature("05s ago / EV1 (T)");
 
-    for (let second = 0; second < 3600; second++) canvasFor(styleFn, ageText(second));
-
-    // The labels currently on screen are the most recent ones, and they are
-    // re-requested every frame — they must survive eviction.
-    const recent = ageText(3599);
-    expect(canvasFor(styleFn, recent)).toBe(canvasFor(styleFn, recent));
+    expect(canvasFor(styleFn, feature)).toBe(canvasFor(styleFn, feature));
   });
 
-  it("still reuses the canvas for an unchanged label", () => {
+  it("keeps every label's canvas cached regardless of how many labels exist", () => {
     const styleFn = createMarkerLabelStyle(14, 1.5);
-    const first = asArray(styleFn(posLabelFeature("05s ago / EV1 (T)"), 1))[0];
-    const second = asArray(styleFn(posLabelFeature("05s ago / EV1 (T)"), 1))[0];
+    const features = Array.from({ length: 1000 }, (_, i) => posLabelFeature(`Label ${i}`));
+    const firstPass = features.map((feature) => canvasFor(styleFn, feature));
 
-    expect((first.getImage() as Icon).getImage(1)).toBe((second.getImage() as Icon).getImage(1));
+    features.forEach((feature, i) => {
+      expect(canvasFor(styleFn, feature)).toBe(firstPass[i]);
+    });
   });
 });
