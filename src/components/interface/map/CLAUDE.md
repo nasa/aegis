@@ -369,8 +369,12 @@ a cache key omits a varying input:
   size change requires rebuilding the whole builder, not re-calling it. Selected marker →
   `zIndex 9999`; dashboard in-progress stations get a green ring (triggered by
   `config.station.hoverable === false`).
-- `markerLabels.ts` (`createMarkerLabelStyle`): caches the rendered text-box canvas by
-  `name-labelType-fontSize-fontWeight-dpr`. Draws a dashed black+white connector from label to
+- `markerLabels.ts` (`createMarkerLabelStyle`): caches one rendered text-box canvas **per
+  label feature** (a `WeakMap<Feature, …>`), redrawn only when
+  `name-labelType-fontSize-fontWeight-dpr` changes. Crew-position labels change text every PET
+  second ("04m17s ago / EV1 (T)"), so the cache holds only each feature's current canvas, and the
+  WeakMap frees a removed feature's canvas.
+  Draws a dashed black+white connector from label to
   anchor (skipped when the label is within 2px of the anchor). Opacity applied via `Icon.opacity`,
   not baked.
   Asset labels take per-mode colors/font size/weight from
@@ -602,7 +606,7 @@ Overlay gotchas:
 | `PoiMarkers`         | shared `poiSource`                                                        | all         | ✅                                 | selected POI always shown; `source.changed()` repaint                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `ActionMarkers`      | shared `actionSource`                                                     | all         | ✅                                 | shown only when parent selected + eyeball on; STM (v2) action label built from the definition via `getActionDisplayName` (not `action.name`)                                                                                                                                                                                                                                                                                                                                                            |
 | `LanderMarker`       | own source                                                                | all         | single feature `"lander"`          | disabled mid-edit (sits on traverse endpoint)                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `MarkerLabels`       | shared `labelSource`                                                      | editor/dash | layout pass                        | single overlap-dim + drag-reposition system; freezes PET during drag; action labels use `getActionDisplayName` (STM v2 → built from definition)                                                                                                                                                                                                                                                                                                                                                         |
+| `MarkerLabels`       | shared `labelSource`                                                      | editor/dash | layout pass                        | single overlap-dim + drag-reposition system; freezes PET during drag; action labels use `getActionDisplayName` (STM v2 → built from definition); `runLayout` writes a feature prop/geometry only when the value actually changed and calls `layer.changed()` only when it mutated something — otherwise each PET second repaints every label (§13.5)                                                                                                                                                    |
 | `PosEntries`         | shared `posSource` (markers) + `posPathSource` (paths) + own radius layer | all         | ✅ markers / rebuild paths + radii | every section while a REX is selected; newest-first by PET; epsilon egress skip; keeps the edited/in-edit entry visible; uncertainty radii for drawn markers (no ids, `CIRCLES` z-index)                                                                                                                                                                                                                                                                                                                |
 | `AssetMarkers`       | shared `assetSource`                                                      | all         | ✅                                 | `getVisibleMapAssets` is the one visibility rule (also radii/labels); draws nothing when `MODE_CONFIGS[mode].asset.show` is false (minimap); editor draws the in-edit asset under the asset's id; click → `thunkJumpToAsset`                                                                                                                                                                                                                                                                            |
 | `AssetUncertainty`   | own radius-circle layer                                                   | all         | **full rebuild** each change       | filled polygons in `getAssetRadiusColor`, no stroke unless selected; gated by `asset.show` like AssetMarkers (minimap: off); no ids, not interactive; zero radius draws no circle                                                                                                                                                                                                                                                                                                                       |
@@ -635,9 +639,18 @@ Overlay gotchas:
 3. **Shared sources** — mutating one affects every sibling map; per-map diffs go in the style fn. (§5)
 4. **Style cache keys** — a change to an input not in the key (e.g. `iconSize` in markers) needs
    the builder rebuilt, not re-called. (§8)
-5. **lng/lat order & silent `[0,0]`** in coord converters. (§3)
-6. **projCode duplicated** in MapProvider vs useCoordConverters. (§3)
-7. **Duplicated logic to keep in sync:**
+5. **Per-tick label churn** — `MarkerLabels.runLayout` re-runs once per second while a REX's PET
+   runs. `useRexPetTime` polls every 100 ms, but the PET string has whole-second resolution and the
+   setter keeps the previous value when it is unchanged, so `labelInfos` only rebuilds when the
+   second changes. `feature.set` and `geometry.setCoordinates` fire a change event on **identity**,
+   so writing an equal-but-new `anchorCoord` array (every `toMapCoord` call returns a new array) or
+   re-setting identical coordinates repaints _every_ label on the map once a second. Compare values
+   before writing, and only call `layer.changed()` when the pass actually mutated something. (§12)
+6. **Time-derived label text** — key per-label style caches on the feature, not the text, so a
+   label's canvases do not accumulate each PET second. (§8)
+7. **lng/lat order & silent `[0,0]`** in coord converters. (§3)
+8. **projCode duplicated** in MapProvider vs useCoordConverters. (§3)
+9. **Duplicated logic to keep in sync:**
    - Station visible-set: `StationMarkers`, `Circles`, `MarkerLabels`.
    - POS latest/filter/egress-skip: `PosEntries` (epsilon `1e-7°`) vs `MarkerLabels` (exact float
      equality — **known inconsistency**).
@@ -645,13 +658,13 @@ Overlay gotchas:
      `getLatestPosEntriesByType` in `utils/posEntries.ts`), shared by `PosEntries`,
      `MarkerLabels`, `FollowMode`, and the Positions table; `AutoFitBounds` does **not** sort
      (candidate stale-tracking bug).
-8. **"First running REX" assumption** in `FollowModeProvider`, `MapFollowMenu`, `map-menu` —
-   mismatches with "selected REX" used elsewhere. `useRexPetTime` takes an optional `rexUuid`;
-   `MarkerLabels` passes the selected REX so POS label ages work for stopped REXes.
-9. **Effects that reset user state** on REX/source change: `map-menu` sourceUuids reset,
-   `map-menu-pos` cancelling the position edit session when the selected REX changes,
-   `FollowModeProvider` option rebuild — can clobber in-progress edits/selections.
-10. **Custom vs Mercator tile grid** — Mercator must use default EPSG:3857 grid. (§7)
+10. **"First running REX" assumption** in `FollowModeProvider`, `MapFollowMenu`, `map-menu` —
+    mismatches with "selected REX" used elsewhere. `useRexPetTime` takes an optional `rexUuid`;
+    `MarkerLabels` passes the selected REX so POS label ages work for stopped REXes.
+11. **Effects that reset user state** on REX/source change: `map-menu` sourceUuids reset,
+    `map-menu-pos` cancelling the position edit session when the selected REX changes,
+    `FollowModeProvider` option rebuild — can clobber in-progress edits/selections.
+12. **Custom vs Mercator tile grid** — Mercator must use default EPSG:3857 grid. (§7)
 
 ---
 

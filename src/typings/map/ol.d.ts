@@ -176,3 +176,9 @@ interface ScaleBarConfig {
   /** When false, only the total length and unit are labelled. */
   showTickLabels: boolean;
 }
+
+/** A label feature's rendered text-box canvas and the inputs it was drawn from. */
+interface MarkerLabelCanvasEntry {
+  key: string;
+  canvas: HTMLCanvasElement;
+}
