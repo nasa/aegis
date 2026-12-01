@@ -1,5 +1,5 @@
 import { userEvent } from "vitest/browser";
-import { emojiIcon, exactText, shownEmoji } from "./browserAssertions";
+import { canvasHasPaint, emojiIcon, exactText, shownEmoji } from "./browserAssertions";
 import type VectorLayer from "ol/layer/Vector";
 import type Icon from "ol/style/Icon";
 import { test, expect } from "./missionHarness";
@@ -33,16 +33,6 @@ function poiMarker(uuid: string) {
     image: canvas?.toDataURL(),
     painted: canvasHasPaint(canvas),
   };
-}
-
-/** A Fluent emoji SVG draws into the marker canvas after its SVG loads; until then it is blank. */
-function canvasHasPaint(canvas: HTMLCanvasElement | undefined): boolean {
-  if (!canvas) return false;
-  const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
-  for (let alphaIndex = 3; alphaIndex < data.length; alphaIndex += 4) {
-    if (data[alphaIndex] > 0) return true;
-  }
-  return false;
 }
 
 test.describe("POI metadata contracts", () => {

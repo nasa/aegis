@@ -1,6 +1,6 @@
 /**
- * Writes one SVG file per Microsoft Fluent Emoji (Color style) into src/assets/emoji/, named by
- * the emoji's hex code points (for example `1f680.svg`, `1f44d-1f3fb.svg`).
+ * Writes one SVG file per Microsoft Fluent Emoji (Color style) into the app's emoji asset folder,
+ * named by the emoji's lowercase hex code points joined by `-`.
  *
  * The Color set (`@iconify-json/fluent-emoji`) has no code point map, so the map from the Flat
  * set (`@iconify-json/fluent-emoji-flat`), which uses the same icon names, is used instead. Its

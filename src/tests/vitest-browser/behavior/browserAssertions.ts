@@ -32,3 +32,16 @@ export function emojiIcon(container: Locator, glyph: string): Locator {
 export function shownEmoji(element: Element): string {
   return element.querySelector("img")?.alt ?? element.textContent?.trim() ?? "";
 }
+
+/**
+ * Whether a marker canvas has any painted pixel. The canvas shows the system font glyph until its
+ * Fluent emoji SVG loads and replaces it.
+ */
+export function canvasHasPaint(canvas: HTMLCanvasElement | undefined): boolean {
+  if (!canvas) return false;
+  const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+  for (let alphaIndex = 3; alphaIndex < data.length; alphaIndex += 4) {
+    if (data[alphaIndex] > 0) return true;
+  }
+  return false;
+}

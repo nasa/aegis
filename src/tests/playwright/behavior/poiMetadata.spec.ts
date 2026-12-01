@@ -27,7 +27,7 @@ async function poiMarker(page: Page, uuid: string) {
     const style = Array.isArray(styles) ? styles[0] : styles;
     if (!style) return null;
     const canvas = (style.getImage() as Icon)?.getImage(1) as HTMLCanvasElement;
-    // A Fluent emoji SVG draws into the marker canvas after its SVG loads; until then it is blank.
+    // The marker canvas shows the system font glyph until its Fluent emoji SVG loads and replaces it.
     const pixels = canvas?.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
     const painted = !!pixels?.some((value, index) => index % 4 === 3 && value > 0);
     return { emoji: feature.get("emoji"), image: canvas?.toDataURL(), painted };

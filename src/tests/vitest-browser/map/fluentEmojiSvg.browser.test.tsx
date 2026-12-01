@@ -63,25 +63,30 @@ function nextFluentEmojiSvgLoad(): Promise<void> {
 }
 
 describe("renderEmojiToCanvas with Fluent emoji SVGs", () => {
-  it("draws the SVG into the returned canvas with a shadow, then notifies listeners", async () => {
+  it("shows the system font glyph until the SVG loads, then draws the SVG with a shadow", async () => {
     const size = 40;
     const svgLoaded = nextFluentEmojiSvgLoad();
     const canvas = renderEmojiToCanvas(SVG_UNIFIED, size);
-    expect(countNonTransparentPixels(canvas)).toBe(0);
+    // The marker is never blank, so it is visible and clickable before the SVG loads.
+    expect(countNonTransparentPixels(canvas)).toBeGreaterThan(20);
+    const glyphPixels = canvas.toDataURL();
 
     await svgLoaded;
     expect(countNonTransparentPixels(canvas)).toBeGreaterThan(20);
+    expect(canvas.toDataURL()).not.toBe(glyphPixels);
     // The SVG fills the center 75%; only the shadow paints the outer 12.5% margin.
     const marginDevicePx = Math.floor(canvas.width * 0.1);
     expect(countNonTransparentPixels(canvas, marginDevicePx)).toBeGreaterThan(0);
     expect(renderEmojiToCanvas(SVG_UNIFIED, size)).toBe(canvas);
   });
 
-  it("falls back to the system font glyph when the SVG fails to load", async () => {
+  it("keeps the system font glyph when the SVG fails to load", async () => {
     const svgFailed = nextFluentEmojiSvgLoad();
     const canvas = renderEmojiToCanvas(MISSING_SVG_UNIFIED, 32);
+    const glyphPixels = canvas.toDataURL();
     await svgFailed;
     expect(countNonTransparentPixels(canvas)).toBeGreaterThan(20);
+    expect(canvas.toDataURL()).toBe(glyphPixels);
   });
 
   it("stops notifying a listener after it unsubscribes", async () => {
@@ -159,10 +164,44 @@ describe("EmojiRenderer with Fluent emoji SVGs", () => {
     expect(harness.container.textContent).toBe("");
   });
 
+  it("sizes the SVG like a system font glyph, ignoring the image icon size", () => {
+    harness.render(
+      <div style={{ fontSize: "20px" }}>
+        <EmojiRenderer iconValue={SVG_UNIFIED} customSizeEm={1.5} imageClassName="imageSizing" />
+      </div>
+    );
+    const image = harness.container.querySelector("img")!;
+    expect(image.style.width).toBe("1em");
+    expect(image.style.height).toBe("1em");
+    expect(image.className).toBe("");
+    expect(image.getBoundingClientRect().width).toBe(20);
+  });
+
+  it("wraps the SVG in textClassName like system font text", () => {
+    harness.render(<EmojiRenderer iconValue={SVG_UNIFIED} textClassName="glyphWrapper" />);
+    const wrapper = harness.container.querySelector("span.glyphWrapper");
+    expect(wrapper?.querySelector("img")?.alt).toBe("🧑‍🚀");
+  });
+
+  it("loads the SVG immediately instead of lazily", () => {
+    harness.render(<EmojiRenderer iconValue={SVG_UNIFIED} />);
+    expect(harness.container.querySelector("img")!.getAttribute("loading")).toBeNull();
+  });
+
   it("falls back to system font text when the SVG fails to load", async () => {
     harness.render(<EmojiRenderer iconValue={MISSING_SVG_UNIFIED} />);
     await expect.poll(() => harness.container.querySelector("img")).toBeNull();
     expect(harness.container.textContent).toBe("🛸");
+  });
+
+  it("renders a literal emoji character as text, the same as the map marker does", () => {
+    harness.render(<EmojiRenderer iconValue="🔴" />);
+    expect(harness.container.textContent).toBe("🔴");
+  });
+
+  it("renders nothing for a hex value that is not a valid code point", () => {
+    harness.render(<EmojiRenderer iconValue="ffffffff" />);
+    expect(harness.container.innerHTML).toBe("");
   });
 
   it("renders system font text for an emoji without a Fluent emoji SVG", () => {

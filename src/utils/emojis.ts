@@ -1,9 +1,8 @@
 import { decodeEmoji } from "utils/formatting";
 
 /**
- * Microsoft Fluent emoji SVGs (Color style): one generated SVG per emoji, named by its hex code
- * points with every `fe0f` removed (for example `1f602.svg`, `2764.svg`, `1f9d1-200d-1f680.svg`,
- * `1f44d-1f3fb.svg`). Vite lists the folder at build time, so an emoji without a file is known
+ * Microsoft Fluent emoji SVGs (Color style): one generated SVG per emoji, named by its lowercase
+ * hex code points joined by `-`, with every `fe0f` removed. Vite lists the folder at build time, so an emoji without a file is known
  * without a request and renders with the system emoji font instead. `no-inline` keeps every SVG
  * a separate cacheable file instead of a data URL in the bundle.
  */
@@ -31,12 +30,20 @@ export function getCustomEmoji(iconValue: string): { src: string; alt: string } 
 }
 
 /**
+ * Whether an icon value is a hex "unified" string (e.g. "1f680", "1f9d1-200d-1f680") rather than
+ * a literal emoji character. Every emoji renderer uses this one rule.
+ */
+export function isUnifiedHex(iconValue: string): boolean {
+  return UNIFIED_HEX_PATTERN.test(iconValue);
+}
+
+/**
  * Convert an icon value to a lowercase emoji-mart "unified" string. Hex values are lowercased;
  * a literal emoji character (e.g. "🚀") is converted to its code points.
  */
 export function emojiToUnified(iconValue: string): string {
   if (!iconValue) return "";
-  if (UNIFIED_HEX_PATTERN.test(iconValue)) return iconValue.toLowerCase();
+  if (isUnifiedHex(iconValue)) return iconValue.toLowerCase();
   return Array.from(iconValue)
     .map((character) => character.codePointAt(0)!.toString(16))
     .join("-");
@@ -49,11 +56,7 @@ function removeVariationSelectors(unified: string): string {
     .join("-");
 }
 
-/**
- * Index Fluent emoji SVG URLs by lowercase file name (without `.svg`). Each file is also indexed under its
- * name without `fe0f`, because icon values saved by older emoji-mart versions may add or omit
- * `fe0f`. An exact file name always wins over a `fe0f`-free alias.
- */
+/** Index Fluent emoji SVG URLs by lowercase file name (without `.svg`). */
 export function buildFluentEmojiSvgIndex(
   svgUrlsByModulePath: Record<string, string>
 ): Map<string, string> {
@@ -62,16 +65,13 @@ export function buildFluentEmojiSvgIndex(
     const fileName = modulePath.slice(modulePath.lastIndexOf("/") + 1).replace(/\.svg$/i, "");
     svgUrlsByUnified.set(fileName.toLowerCase(), svgUrl);
   }
-  for (const [unified, svgUrl] of [...svgUrlsByUnified]) {
-    const unifiedWithoutVariationSelectors = removeVariationSelectors(unified);
-    if (!svgUrlsByUnified.has(unifiedWithoutVariationSelectors)) {
-      svgUrlsByUnified.set(unifiedWithoutVariationSelectors, svgUrl);
-    }
-  }
   return svgUrlsByUnified;
 }
 
-/** Find the Fluent emoji SVG URL for an icon value, ignoring case and `fe0f` differences. */
+/**
+ * Find the Fluent emoji SVG URL for an icon value, ignoring case. File names have no `fe0f`, but
+ * emoji-mart values can include it (`2764-fe0f`), so a miss retries without `fe0f`.
+ */
 export function findFluentEmojiSvgUrl(
   iconValue: string,
   svgUrlsByUnified: Map<string, string>

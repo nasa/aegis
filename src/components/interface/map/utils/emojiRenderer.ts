@@ -12,10 +12,11 @@
  * composites 1:1 with the map's pixel-ratio-scaled canvas.
  *
  * Emojis with a Fluent emoji SVG (see `getFluentEmojiSvg`) draw the SVG with the same
- * shadow instead of the system font glyph.
+ * shadow in place of the system font glyph once the SVG loads.
  */
 
-import { getFluentEmojiSvg } from "utils/emojis";
+import { getFluentEmojiSvg, isUnifiedHex } from "utils/emojis";
+import { decodeEmoji } from "utils/formatting";
 
 const canvasCache = new Map<string, HTMLCanvasElement>();
 const fluentEmojiSvgLoadListeners = new Set<() => void>();
@@ -42,8 +43,10 @@ export function renderEmojiToCanvas(emoji: string, size = 32): HTMLCanvasElement
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, size, size);
 
-  // The Fluent emoji SVG loads asynchronously into this same canvas (blank until then), so OL
-  // styles holding the canvas show the SVG on the next map render.
+  // The system font glyph is drawn first so the marker is never blank (visible and clickable).
+  // The Fluent emoji SVG then loads asynchronously and replaces it in this same canvas, so OL
+  // styles holding the canvas show the SVG on the next map render. A failed load keeps the glyph.
+  drawEmojiText(ctx, emoji, size);
   const fluentEmojiSvg = getFluentEmojiSvg(emoji);
   if (fluentEmojiSvg) {
     const svgImage = new Image();
@@ -51,13 +54,8 @@ export function renderEmojiToCanvas(emoji: string, size = 32): HTMLCanvasElement
       drawFluentEmojiSvg(ctx, svgImage, size);
       notifyFluentEmojiSvgLoadListeners();
     };
-    svgImage.onerror = () => {
-      drawEmojiText(ctx, emoji, size);
-      notifyFluentEmojiSvgLoadListeners();
-    };
+    svgImage.onerror = () => notifyFluentEmojiSvgLoadListeners();
     svgImage.src = fluentEmojiSvg.src;
-  } else {
-    drawEmojiText(ctx, emoji, size);
   }
 
   canvasCache.set(key, canvas);
@@ -116,8 +114,8 @@ function drawEmojiText(ctx: CanvasRenderingContext2D, emoji: string, size: numbe
   ctx.textBaseline = "alphabetic";
   ctx.font = `${size * 0.75}px sans-serif`;
 
-  // Convert hex code to emoji character if needed
-  const char = emojiFromHex(emoji);
+  // Convert hex code to emoji character if needed; a literal character passes through.
+  const char = isUnifiedHex(emoji) ? decodeEmoji(emoji) : emoji;
 
   // Center on the glyph's actual ink box, not the font's em box. `textBaseline`
   // values align to font metrics (em middle / alphabetic baseline) that leave
@@ -142,26 +140,6 @@ function drawEmojiText(ctx: CanvasRenderingContext2D, emoji: string, size: numbe
   ctx.fillText(char, drawX, drawY);
   clearEmojiShadow(ctx);
   ctx.fillText(char, drawX, drawY);
-}
-
-/**
- * Convert a hex emoji code (e.g. "1f4cd") to the actual character.
- * If the input is already a character or multi-codepoint, pass through.
- */
-function emojiFromHex(input: string): string {
-  // If it looks like a hex code (all hex digits, 4-5 chars), convert
-  if (/^[0-9a-fA-F]{4,5}$/.test(input)) {
-    return String.fromCodePoint(parseInt(input, 16));
-  }
-  // Multi-codepoint sequences separated by dashes (e.g. "1f468-200d-1f680")
-  if (/^[0-9a-fA-F]+(-[0-9a-fA-F]+)+$/.test(input)) {
-    return input
-      .split("-")
-      .map((cp) => String.fromCodePoint(parseInt(cp, 16)))
-      .join("");
-  }
-  // Already a literal character
-  return input;
 }
 
 /**

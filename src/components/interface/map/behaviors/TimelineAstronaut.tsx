@@ -57,7 +57,8 @@ function showMeasurementMarker(element: HTMLDivElement): void {
     measurementImage.draggable = false;
     measurementImage.style.display = "block";
     measurementImage.onerror = () => {
-      if (element.dataset.timelineMarker !== "measurement") return;
+      // A later marker switch replaces this image, so an error from it no longer applies.
+      if (measurementImage.parentNode !== element) return;
       element.textContent = MEASUREMENT_MARKER_TEXT;
       element.style.fontSize = `${MEASUREMENT_MARKER_FONT_SIZE_PX}px`;
     };

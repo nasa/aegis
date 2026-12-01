@@ -1,4 +1,4 @@
-import { emojiIcon, exactText, isVisible } from "./browserAssertions";
+import { canvasHasPaint, emojiIcon, exactText, isVisible } from "./browserAssertions";
 import type { BrowserPage as Page } from "vitest/browser";
 import type VectorLayer from "ol/layer/Vector";
 import type Icon from "ol/style/Icon";
@@ -41,7 +41,11 @@ async function stationMarker(uuid: string) {
     const style = Array.isArray(styles) ? styles[0] : styles;
     if (!style) return null;
     const canvas = (style.getImage() as Icon)?.getImage(1) as HTMLCanvasElement;
-    return { emoji: feature.get("emoji"), image: canvas?.toDataURL() };
+    return {
+      emoji: feature.get("emoji"),
+      image: canvas?.toDataURL(),
+      painted: canvasHasPaint(canvas),
+    };
   })();
 }
 
@@ -113,6 +117,7 @@ test.describe("Shared station metadata and usage", () => {
       )
       .toBeVisible();
     await expect.poll(async () => (await stationMarker(mission.ids.stationB))?.emoji).toBe("1f536");
+    await expect.poll(async () => (await stationMarker(mission.ids.stationB))?.painted).toBe(true);
     const pageMarker = await stationMarker(mission.ids.stationB);
     expect(pageMarker?.image).toMatch(/^data:image\/png;base64,/);
 
