@@ -177,6 +177,33 @@ describe("EmojiRenderer with Fluent emoji SVGs", () => {
     expect(image.getBoundingClientRect().width).toBe(20);
   });
 
+  it("centers the SVG in the space the system font glyph takes", () => {
+    harness.render(
+      <div style={{ fontSize: "20px" }}>
+        <div style={{ display: "flex", width: "40px" }}>
+          <span data-testid="systemGlyph">🧑‍🚀</span>
+        </div>
+        <div style={{ display: "flex", width: "40px" }}>
+          <EmojiRenderer iconValue={SVG_UNIFIED} />
+        </div>
+      </div>
+    );
+    const systemGlyphBounds = harness.container
+      .querySelector('[data-testid="systemGlyph"]')!
+      .getBoundingClientRect();
+    const image = harness.container.querySelector("img")!;
+    const glyphBoxBounds = image.parentElement!.getBoundingClientRect();
+    const imageBounds = image.getBoundingClientRect();
+
+    expect(glyphBoxBounds.width).toBeCloseTo(systemGlyphBounds.width, 1);
+    expect(glyphBoxBounds.left).toBeCloseTo(systemGlyphBounds.left, 1);
+    expect(imageBounds.left + imageBounds.width / 2).toBeCloseTo(
+      glyphBoxBounds.left + glyphBoxBounds.width / 2,
+      1
+    );
+    expect(image.parentElement!.textContent).toBe("");
+  });
+
   it("wraps the SVG in textClassName like system font text", () => {
     harness.render(<EmojiRenderer iconValue={SVG_UNIFIED} textClassName="glyphWrapper" />);
     const wrapper = harness.container.querySelector("span.glyphWrapper");

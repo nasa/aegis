@@ -50,3 +50,15 @@
   user-select: none;
   outline: none;
 }
+
+/* A Fluent emoji SVG fills the space its system font glyph would take: the glyph is drawn invisibly
+   (from `data-glyph`, kept out of the accessible name) and the 1em SVG is centered over it. */
+.fluentEmojiGlyphBox {
+  position: relative;
+  display: inline-block;
+}
+
+.fluentEmojiGlyphBox::before {
+  content: attr(data-glyph) / "";
+  visibility: hidden;
+}

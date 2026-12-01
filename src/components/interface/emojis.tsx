@@ -4,12 +4,14 @@ import { Picker } from "emoji-mart";
 import emojiPickerData from "@emoji-mart/data";
 import { getCustomEmoji, getFluentEmojiSvg, isUnifiedHex } from "utils/emojis";
 import { decodeEmoji } from "utils/formatting";
+import globalElementStyles from "./_global-elements.module.css";
 
 /**
  * Component to render both standard Unicode emojis and custom emoji images
  *
- * Unicode emojis with a Fluent emoji SVG render as that SVG at the size of a system font glyph
- * (1em); the rest, and any SVG that fails to load, render as text with the system emoji font.
+ * Unicode emojis with a Fluent emoji SVG render as that SVG (1em), centered in the space the system
+ * font glyph takes; the rest, and any SVG that fails to load, render as text with the system emoji
+ * font.
  *
  * Image-backed (custom) icons are sized by `customSizeEm` unless `imageClassName` is
  * supplied, in which case the class takes over all sizing/spacing.
@@ -45,15 +47,23 @@ export const EmojiRenderer: FunctionComponent<{
   // `textClassName` rather than the image icon sizing.
   const fluentEmojiSvg = getFluentEmojiSvg(iconValue);
   if (fluentEmojiSvg && fluentEmojiSvg.src !== failedSvgSrc) {
+    // The glyph box reserves the glyph's width and baseline, so the SVG sits where the glyph did.
     const fluentEmojiImage = (
-      <img
-        src={fluentEmojiSvg.src}
-        alt={fluentEmojiSvg.alt}
-        // 1em matches the glyph; the offset lowers it to where a glyph sits on the text baseline.
-        style={{ width: "1em", height: "1em", verticalAlign: "-0.15em" }}
-        draggable={false}
-        onError={() => setFailedSvgSrc(fluentEmojiSvg.src)}
-      />
+      <span className={globalElementStyles.fluentEmojiGlyphBox} data-glyph={fluentEmojiSvg.alt}>
+        <img
+          src={fluentEmojiSvg.src}
+          alt={fluentEmojiSvg.alt}
+          style={{
+            position: "absolute",
+            inset: 0,
+            margin: "auto",
+            width: "1em",
+            height: "1em",
+          }}
+          draggable={false}
+          onError={() => setFailedSvgSrc(fluentEmojiSvg.src)}
+        />
+      </span>
     );
     return textClassName ? (
       <span className={textClassName}>{fluentEmojiImage}</span>
