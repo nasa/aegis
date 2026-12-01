@@ -8,32 +8,8 @@ workflow:
 stages:
   - stageless
 
-default:
-  # Keep this tag in sync with the @playwright/test version in package.json.
-  image: mcr.microsoft.com/playwright:v1.64.1-jammy
-  timeout: 10 minutes
-
-prepare-playwright:
-  stage: stageless
-  tags: ["openshift"]
-  cache:
-    key:
-      prefix: playwright-npm
-      files:
-        - package-lock.json
-    paths:
-      - .npm/
-  script:
-    # Install on Ubuntu so every native dependency matches the browser image.
-    - npm ci --cache .npm --prefer-offline
-    - tar -cf node_modules.tar node_modules
-  artifacts:
-    paths:
-      - node_modules.tar
-    expire_in: 1 day
-
 test-playwright:
-  extends: .database-test
+  extends: [.database-test, .browser-image]
   parallel:
     matrix:
       - SHARD_INDEX: 1
@@ -47,7 +23,8 @@ test-playwright:
     # including migrations. Aegis console warnings/errors remain enabled below.
     AEGIS_TEST_DISABLE_REMOTE_LOGGING: "true"
   needs:
-    - prepare-playwright
+    - pipeline: $PLAYWRIGHT_PARENT_PIPELINE_ID
+      job: install-browser-dependencies
     - pipeline: $PLAYWRIGHT_PARENT_PIPELINE_ID
       job: docker:build:apiv1
     - pipeline: $PLAYWRIGHT_PARENT_PIPELINE_ID

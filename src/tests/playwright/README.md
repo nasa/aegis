@@ -72,11 +72,11 @@ does not become a dependency of container image builds or production deployment.
 ## CI preparation and build caching
 
 `docker:build:apiv1` exports the API, migration tools, and schemas from the actual
-deployment image. After `test-playwright:start`, `prepare-playwright` installs the
-locked dependencies once in the same Ubuntu image used by the four shards,
-alongside the deployment image builds. Each shard downloads those dependencies
-and the API build, restores its own database, and runs the prepared migrations;
-it does not compile the API or generate schemas.
+deployment image. In parallel, the parent job `install-browser-dependencies`
+installs the locked dependencies in the Ubuntu image used by both browser suites.
+The parent Vitest browser jobs and all four child Playwright shards download
+the same dependency archive. Each Playwright shard also downloads the API build,
+restores its own database, and runs the prepared migrations.
 
 Both export and shard jobs reject an API build whose embedded full commit
 SHA differs from `CI_COMMIT_SHA`. Vite uses that same SHA for client version
