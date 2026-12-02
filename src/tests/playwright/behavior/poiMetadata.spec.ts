@@ -84,6 +84,6 @@ test("saved POI Unicode text and icon reach a live peer and survive server-backe
     await client.getByLabel("info_panel", { exact: true }).click();
     await expect(planningField(client, "POI Description")).toHaveText(description);
     await expect.poll(() => poiMarker(client, mission.ids.poiA)).toEqual(marker);
-    await expect(client.getByLabel("poiList-item").getByText(glyph, { exact: true })).toBeVisible();
+    await expect(emojiIcon(client.getByLabel("poiList-item"), glyph)).toBeVisible();
   }
 });
