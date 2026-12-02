@@ -20,6 +20,8 @@ import { decodeEmoji } from "utils/formatting";
 
 const canvasCache = new Map<string, HTMLCanvasElement>();
 const fluentEmojiSvgLoadListeners = new Set<() => void>();
+/** One load per SVG URL, shared by every marker size; resolves `null` on failure. */
+const fluentEmojiSvgImageLoads = new Map<string, Promise<HTMLImageElement | null>>();
 
 /**
  * Render an emoji string (hex code or literal) to a square canvas.
@@ -49,22 +51,39 @@ export function renderEmojiToCanvas(emoji: string, size = 32): HTMLCanvasElement
   drawEmojiText(ctx, emoji, size);
   const fluentEmojiSvg = getFluentEmojiSvg(emoji);
   if (fluentEmojiSvg) {
-    const svgImage = new Image();
-    svgImage.onload = () => {
-      drawFluentEmojiSvg(ctx, svgImage, size);
+    loadFluentEmojiSvgImage(fluentEmojiSvg.src).then((svgImage) => {
+      if (svgImage) drawFluentEmojiSvg(ctx, svgImage, size);
       notifyFluentEmojiSvgLoadListeners();
-    };
-    svgImage.onerror = () => notifyFluentEmojiSvgLoadListeners();
-    svgImage.src = fluentEmojiSvg.src;
+    });
   }
 
   canvasCache.set(key, canvas);
   return canvas;
 }
 
+/** Load a Fluent emoji SVG once; a failed load is forgotten so a later marker retries it. */
+function loadFluentEmojiSvgImage(src: string): Promise<HTMLImageElement | null> {
+  let load = fluentEmojiSvgImageLoads.get(src);
+  if (!load) {
+    load = new Promise((resolve) => {
+      const svgImage = new Image();
+      svgImage.onload = () => resolve(svgImage);
+      svgImage.onerror = () => {
+        fluentEmojiSvgImageLoads.delete(src);
+        resolve(null);
+      };
+      svgImage.src = src;
+    });
+    fluentEmojiSvgImageLoads.set(src, load);
+  }
+  return load;
+}
+
 /**
- * Register a callback for when a Fluent emoji SVG finishes loading into a canvas returned by
- * `renderEmojiToCanvas`, so the map can re-render. Returns the unsubscribe function.
+ * Register a callback for when a Fluent emoji SVG finishes loading (or fails to load) into a
+ * canvas returned by `renderEmojiToCanvas`, so the map can re-render. The listener set is
+ * module-wide and never cleared, so callers must call the returned unsubscribe function when
+ * they are done (as `MapProvider` does on unmount).
  */
 export function subscribeToFluentEmojiSvgLoads(listener: () => void): () => void {
   fluentEmojiSvgLoadListeners.add(listener);

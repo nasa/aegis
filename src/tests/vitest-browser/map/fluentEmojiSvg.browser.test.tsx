@@ -227,7 +227,7 @@ describe("EmojiRenderer with Fluent emoji SVGs", () => {
   });
 
   it("renders nothing for a hex value that is not a valid code point", () => {
-    harness.render(<EmojiRenderer iconValue="ffffffff" />);
+    harness.render(<EmojiRenderer iconValue="110000" />);
     expect(harness.container.innerHTML).toBe("");
   });
 

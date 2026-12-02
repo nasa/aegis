@@ -40,6 +40,9 @@ describe("isUnifiedHex", () => {
     expect(isUnifiedHex("")).toBe(false);
     expect(isUnifiedHex("1f680-")).toBe(false);
     expect(isUnifiedHex("station")).toBe(false);
+    expect(isUnifiedHex("add")).toBe(false);
+    expect(isUnifiedHex("1")).toBe(false);
+    expect(isUnifiedHex("1f600-1")).toBe(false);
   });
 });
 

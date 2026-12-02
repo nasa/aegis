@@ -59,6 +59,13 @@
 }
 
 .fluentEmojiGlyphBox::before {
-  content: attr(data-glyph) / "";
+  content: attr(data-glyph);
   visibility: hidden;
+}
+
+/* Firefox before 128 and Safari before 17.4 lack the alt-text form and keep the plain one above. */
+@supports (content: "" / "") {
+  .fluentEmojiGlyphBox::before {
+    content: attr(data-glyph) / "";
+  }
 }

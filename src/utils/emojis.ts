@@ -1,7 +1,8 @@
 import { fluentEmojiSvgBaseUrl, fluentEmojiSvgCodePoints } from "virtual:fluent-emoji-svgs";
 import { decodeEmoji } from "utils/formatting";
 
-const UNIFIED_HEX_PATTERN = /^[0-9a-f]+(-[0-9a-f]+)*$/i;
+/** emoji-mart code points are 4-6 hex digits (`00a9`, `1f600`), joined by `-` in sequences. */
+const UNIFIED_HEX_PATTERN = /^[0-9a-f]{4,6}(-[0-9a-f]{4,6})*$/i;
 const VARIATION_SELECTOR_16 = "fe0f";
 
 /** Image-backed emoji shared by the picker previews and map markers. */
