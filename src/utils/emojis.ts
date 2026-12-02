@@ -1,16 +1,5 @@
+import { fluentEmojiSvgBaseUrl, fluentEmojiSvgCodePoints } from "virtual:fluent-emoji-svgs";
 import { decodeEmoji } from "utils/formatting";
-
-/**
- * Microsoft Fluent emoji SVGs (Color style): one generated SVG per emoji, named by its lowercase
- * hex code points joined by `-`, with every `fe0f` removed. Vite lists the folder at build time, so an emoji without a file is known
- * without a request and renders with the system emoji font instead. `no-inline` keeps every SVG
- * a separate cacheable file instead of a data URL in the bundle.
- */
-const fluentEmojiSvgUrlsByModulePath = import.meta.glob<string>("../assets/emoji/*.svg", {
-  query: "?no-inline",
-  import: "default",
-  eager: true,
-});
 
 const UNIFIED_HEX_PATTERN = /^[0-9a-f]+(-[0-9a-f]+)*$/i;
 const VARIATION_SELECTOR_16 = "fe0f";
@@ -56,20 +45,20 @@ function removeVariationSelectors(unified: string): string {
     .join("-");
 }
 
-/** Index Fluent emoji SVG URLs by lowercase file name (without `.svg`). */
-export function buildFluentEmojiSvgIndex(
-  svgUrlsByModulePath: Record<string, string>
-): Map<string, string> {
+/**
+ * Index Fluent emoji SVG URLs by code points. `codePoints` is the space-separated list from
+ * `virtual:fluent-emoji-svgs` (lowercase hex, joined by `-`, without `fe0f`).
+ */
+export function buildFluentEmojiSvgIndex(baseUrl: string, codePoints: string): Map<string, string> {
   const svgUrlsByUnified = new Map<string, string>();
-  for (const [modulePath, svgUrl] of Object.entries(svgUrlsByModulePath)) {
-    const fileName = modulePath.slice(modulePath.lastIndexOf("/") + 1).replace(/\.svg$/i, "");
-    svgUrlsByUnified.set(fileName.toLowerCase(), svgUrl);
+  for (const unified of codePoints.split(" ")) {
+    if (unified) svgUrlsByUnified.set(unified.toLowerCase(), `${baseUrl}${unified}.svg`);
   }
   return svgUrlsByUnified;
 }
 
 /**
- * Find the Fluent emoji SVG URL for an icon value, ignoring case. File names have no `fe0f`, but
+ * Find the Fluent emoji SVG URL for an icon value, ignoring case. Index keys have no `fe0f`, but
  * emoji-mart values can include it (`2764-fe0f`), so a miss retries without `fe0f`.
  */
 export function findFluentEmojiSvgUrl(
@@ -81,7 +70,15 @@ export function findFluentEmojiSvgUrl(
   return svgUrlsByUnified.get(unified) ?? svgUrlsByUnified.get(removeVariationSelectors(unified));
 }
 
-const fluentEmojiSvgIndex = buildFluentEmojiSvgIndex(fluentEmojiSvgUrlsByModulePath);
+/**
+ * Microsoft Fluent emoji SVGs (Color style), generated from `@iconify-json/fluent-emoji` by the
+ * `aegis-fluent-emoji` Vite plugin. The index ships in the bundle, so an emoji without an SVG is
+ * known without a request and renders with the system emoji font instead.
+ */
+const fluentEmojiSvgIndex = buildFluentEmojiSvgIndex(
+  fluentEmojiSvgBaseUrl,
+  fluentEmojiSvgCodePoints
+);
 
 /**
  * The Fluent emoji SVG for a Unicode emoji icon value, or `undefined` when no SVG exists for it (the

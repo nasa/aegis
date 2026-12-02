@@ -1,8 +1,8 @@
 /**
  * Browser-mode tests for Fluent emoji SVGs in `EmojiRenderer` and `renderEmojiToCanvas`.
  *
- * `getFluentEmojiSvg` is mocked so these tests do not depend on which SVGs are in the emoji
- * emoji folder. An existing public SVG stands in for a Fluent emoji SVG, and a missing URL exercises
+ * `getFluentEmojiSvg` is mocked so these tests do not depend on which emojis the Fluent set
+ * includes. An existing public SVG stands in for a Fluent emoji SVG, and a missing URL exercises
  * the system font fallback.
  */
 

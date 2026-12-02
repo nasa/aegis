@@ -404,7 +404,7 @@ a cache key omits a varying input:
   entries. Style and font size are captured at builder-creation time.
 - `emojiRenderer.ts`: unbounded canvas cache keyed `emoji-size`. A failed lander SVG load caches a
   **blank** canvas permanently (sticky failure until cache clears). Emojis with a Fluent emoji SVG
-  (`getFluentEmojiSvg`, generated SVGs in `src/assets/emoji/`) return a canvas with the system font glyph
+  (`getFluentEmojiSvg`, served by the `aegis-fluent-emoji` Vite plugin) return a canvas with the system font glyph
   already drawn, so the marker is never blank; the SVG replaces it (with the same drop shadow) once it loads,
   and a failed load keeps the glyph. Either way `subscribeToFluentEmojiSvgLoads` listeners fire, and `MapProvider` subscribes
   each map to call `map.render()`. Style caches can keep the canvas because it is filled in place.

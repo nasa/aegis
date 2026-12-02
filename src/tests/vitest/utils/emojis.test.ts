@@ -55,40 +55,39 @@ describe("emojiToUnified", () => {
 });
 
 describe("findFluentEmojiSvgUrl", () => {
-  // Generated file names never contain fe0f.
-  const svgIndex = buildFluentEmojiSvgIndex({
-    "../assets/emoji/1f602.svg": "/assets/1f602-hash.svg",
-    "../assets/emoji/2764.svg": "/assets/2764-hash.svg",
-    "../assets/emoji/2764-200d-1f525.svg": "/assets/heart-on-fire-hash.svg",
-    "../assets/emoji/1f9d1-200d-1f680.svg": "/assets/astronaut-hash.svg",
-    "../assets/emoji/1F534.svg": "/assets/1f534-hash.svg",
-  });
+  // Generated code points never contain fe0f.
+  const svgIndex = buildFluentEmojiSvgIndex(
+    "/fluent/",
+    "1f602 2764 2764-200d-1f525 1f9d1-200d-1f680 1F534"
+  );
 
-  it("indexes one entry per file", () => {
+  it("indexes one entry per code point", () => {
     expect(svgIndex.size).toBe(5);
   });
 
   it("matches exact unified values", () => {
-    expect(findFluentEmojiSvgUrl("1f602", svgIndex)).toBe("/assets/1f602-hash.svg");
-    expect(findFluentEmojiSvgUrl("2764", svgIndex)).toBe("/assets/2764-hash.svg");
+    expect(findFluentEmojiSvgUrl("1f602", svgIndex)).toBe("/fluent/1f602.svg");
+    expect(findFluentEmojiSvgUrl("2764", svgIndex)).toBe("/fluent/2764.svg");
   });
 
   it("finds one file for a ZWJ sequence instead of its parts", () => {
-    expect(findFluentEmojiSvgUrl("1f9d1-200d-1f680", svgIndex)).toBe("/assets/astronaut-hash.svg");
-    expect(findFluentEmojiSvgUrl("🧑‍🚀", svgIndex)).toBe("/assets/astronaut-hash.svg");
+    expect(findFluentEmojiSvgUrl("1f9d1-200d-1f680", svgIndex)).toBe(
+      "/fluent/1f9d1-200d-1f680.svg"
+    );
+    expect(findFluentEmojiSvgUrl("🧑‍🚀", svgIndex)).toBe("/fluent/1f9d1-200d-1f680.svg");
   });
 
   it("ignores case in both stored values and file names", () => {
-    expect(findFluentEmojiSvgUrl("1F602", svgIndex)).toBe("/assets/1f602-hash.svg");
-    expect(findFluentEmojiSvgUrl("1f534", svgIndex)).toBe("/assets/1f534-hash.svg");
+    expect(findFluentEmojiSvgUrl("1F602", svgIndex)).toBe("/fluent/1f602.svg");
+    expect(findFluentEmojiSvgUrl("1f534", svgIndex)).toBe("/fluent/1F534.svg");
   });
 
   it("matches values saved with fe0f against the fe0f-free file names", () => {
-    expect(findFluentEmojiSvgUrl("2764-fe0f", svgIndex)).toBe("/assets/2764-hash.svg");
+    expect(findFluentEmojiSvgUrl("2764-fe0f", svgIndex)).toBe("/fluent/2764.svg");
     expect(findFluentEmojiSvgUrl("2764-fe0f-200d-1f525", svgIndex)).toBe(
-      "/assets/heart-on-fire-hash.svg"
+      "/fluent/2764-200d-1f525.svg"
     );
-    expect(findFluentEmojiSvgUrl("❤️", svgIndex)).toBe("/assets/2764-hash.svg");
+    expect(findFluentEmojiSvgUrl("❤️", svgIndex)).toBe("/fluent/2764.svg");
   });
 
   it("returns undefined so callers fall back to the system font when no file exists", () => {
