@@ -90,8 +90,12 @@ export function createMarkerLabelStyle(
   // visual proportion as the line thickens (short dashes on a thick line read
   // as a muddy solid colour). Base ratio: 4px dash at 1.5px width.
   const dashLen = Math.round(connectorWidth * 6);
-  // Cache static label images by name+type+font (base style, no connector)
-  const baseLabelCache = new Map<string, HTMLCanvasElement>();
+  // One text-box canvas per label feature, redrawn only when its inputs change.
+  // A running REX relabels crew positions every second, so caching by text
+  // would keep a canvas per tick; holding only each feature's current canvas
+  // bounds memory to the labels that exist, and the WeakMap releases a
+  // feature's canvas once the feature is removed.
+  const labelCanvases = new WeakMap<Feature, MarkerLabelCanvasEntry>();
 
   return (feature: Feature, resolution: number): Style | Style[] | undefined => {
     const name = feature.get("name") as string;
@@ -122,9 +126,9 @@ export function createMarkerLabelStyle(
 
     // Build base label canvas (text box only)
     const baseCacheKey = `${name}-${labelType}-${fontPx}-${fontWeight}-${dpr}`;
-    let baseLabelImg = baseLabelCache.get(baseCacheKey);
-    if (!baseLabelImg) {
-      baseLabelImg = renderBaseLabelCanvas(
+    let cached = labelCanvases.get(feature);
+    if (cached?.key !== baseCacheKey) {
+      const canvas = renderBaseLabelCanvas(
         name,
         boxColors.text,
         boxColors.bg,
@@ -132,9 +136,11 @@ export function createMarkerLabelStyle(
         fontPx,
         dpr
       );
-      if (!baseLabelImg) return undefined;
-      baseLabelCache.set(baseCacheKey, baseLabelImg);
+      if (!canvas) return undefined;
+      cached = { key: baseCacheKey, canvas };
+      labelCanvases.set(feature, cached);
     }
+    const baseLabelImg = cached.canvas;
 
     const zIndex = labelType === "lander" ? 200 : labelType === "station" ? 150 : 100;
 
