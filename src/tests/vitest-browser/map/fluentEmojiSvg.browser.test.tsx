@@ -38,16 +38,12 @@ vi.mock("utils/emojis", async (importOriginal) => {
   };
 });
 
-function countNonTransparentPixels(canvas: HTMLCanvasElement, inset = 0): number {
+function countNonTransparentPixels(canvas: HTMLCanvasElement): number {
   const ctx = canvas.getContext("2d")!;
-  const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
   let count = 0;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const outsideInset = x < inset || x >= width - inset || y < inset || y >= height - inset;
-      if (inset > 0 && !outsideInset) continue;
-      if (data[(y * width + x) * 4 + 3] > 0) count++;
-    }
+  for (let alpha = 3; alpha < data.length; alpha += 4) {
+    if (data[alpha] > 0) count++;
   }
   return count;
 }
@@ -74,19 +70,42 @@ describe("renderEmojiToCanvas with Fluent emoji SVGs", () => {
     await svgLoaded;
     expect(countNonTransparentPixels(canvas)).toBeGreaterThan(20);
     expect(canvas.toDataURL()).not.toBe(glyphPixels);
-    // The SVG fills the center 75%; only the shadow paints the outer 12.5% margin.
-    const marginDevicePx = Math.floor(canvas.width * 0.1);
-    expect(countNonTransparentPixels(canvas, marginDevicePx)).toBeGreaterThan(0);
+    // Compare with the same artwork at the same scale. Blur extent varies by browser.
+    const artwork = new Image();
+    artwork.src = "/images/station.svg";
+    await artwork.decode();
+    const unshadowed = canvas.cloneNode() as HTMLCanvasElement;
+    const inset = canvas.width / 8;
+    unshadowed.getContext("2d")!.drawImage(artwork, inset, inset, 6 * inset, 6 * inset);
+    expect(countNonTransparentPixels(canvas)).toBeGreaterThan(
+      countNonTransparentPixels(unshadowed)
+    );
     expect(renderEmojiToCanvas(SVG_UNIFIED, size)).toBe(canvas);
   });
 
-  it("keeps the system font glyph when the SVG fails to load", async () => {
+  it("keeps the glyph on failure and repaints the same canvas when a later marker retries", async () => {
     const svgFailed = nextFluentEmojiSvgLoad();
     const canvas = renderEmojiToCanvas(MISSING_SVG_UNIFIED, 32);
     const glyphPixels = canvas.toDataURL();
     await svgFailed;
     expect(countNonTransparentPixels(canvas)).toBeGreaterThan(20);
     expect(canvas.toDataURL()).toBe(glyphPixels);
+
+    const recoveredImage = new Image();
+    const imageConstructor = vi.spyOn(window, "Image").mockImplementation(function () {
+      return recoveredImage;
+    });
+    try {
+      const retried = nextFluentEmojiSvgLoad();
+      expect(renderEmojiToCanvas(MISSING_SVG_UNIFIED, 32)).toBe(canvas);
+      expect(renderEmojiToCanvas(MISSING_SVG_UNIFIED, 32)).toBe(canvas);
+      expect(imageConstructor).toHaveBeenCalledTimes(1);
+      recoveredImage.src = "/images/station.svg";
+      await retried;
+      expect(canvas.toDataURL()).not.toBe(glyphPixels);
+    } finally {
+      imageConstructor.mockRestore();
+    }
   });
 
   it("stops notifying a listener after it unsubscribes", async () => {

@@ -19,6 +19,7 @@ import { getFluentEmojiSvg, isUnifiedHex } from "utils/emojis";
 import { decodeEmoji } from "utils/formatting";
 
 const canvasCache = new Map<string, HTMLCanvasElement>();
+const failedSvgCanvases = new WeakSet<HTMLCanvasElement>();
 const fluentEmojiSvgLoadListeners = new Set<() => void>();
 /** One load per SVG URL, shared by every marker size; resolves `null` on failure. */
 const fluentEmojiSvgImageLoads = new Map<string, Promise<HTMLImageElement | null>>();
@@ -35,29 +36,27 @@ export function renderEmojiToCanvas(emoji: string, size = 32): HTMLCanvasElement
   const dpr = window.devicePixelRatio || 1;
   const key = `${emoji}-${size}-${dpr}`;
   const cached = canvasCache.get(key);
-  if (cached) return cached;
+  if (cached && !failedSvgCanvases.delete(cached)) return cached;
 
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(size * dpr);
-  canvas.height = Math.round(size * dpr);
-
+  // Reuse the canvas on retry so existing OpenLayers styles receive the recovered image.
+  const canvas = cached ?? document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, size, size);
-
-  // The system font glyph is drawn first so the marker is never blank (visible and clickable).
-  // The Fluent emoji SVG then loads asynchronously and replaces it in this same canvas, so OL
-  // styles holding the canvas show the SVG on the next map render. A failed load keeps the glyph.
-  drawEmojiText(ctx, emoji, size);
+  if (!cached) {
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    ctx.scale(dpr, dpr);
+    drawEmojiText(ctx, emoji, size);
+    canvasCache.set(key, canvas);
+  }
   const fluentEmojiSvg = getFluentEmojiSvg(emoji);
   if (fluentEmojiSvg) {
     loadFluentEmojiSvgImage(fluentEmojiSvg.src).then((svgImage) => {
       if (svgImage) drawFluentEmojiSvg(ctx, svgImage, size);
+      else failedSvgCanvases.add(canvas);
       notifyFluentEmojiSvgLoadListeners();
     });
   }
 
-  canvasCache.set(key, canvas);
   return canvas;
 }
 
