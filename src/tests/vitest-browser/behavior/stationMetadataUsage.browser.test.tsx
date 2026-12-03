@@ -25,24 +25,30 @@ async function selectStation(page: Page, name: string): Promise<void> {
   await expect.element(selectedName).toMatchTextContent(exactText(name));
 }
 
-async function stationMarker(uuid: string) {
-  return (() => {
-    const map = window.__aegisMaps?.find(
-      (entry) => entry.mode === "editor" && entry.map.getTargetElement()?.isConnected
-    )?.map;
-    if (!map) return null;
-    const layer = map
-      .getLayers()
-      .getArray()
-      .find((item) => item.getZIndex() === 14) as VectorLayer;
-    const feature = layer?.getSource()?.getFeatureById(uuid);
-    if (!feature || !layer.getVisible()) return null;
-    const styles = layer.getStyleFunction()?.(feature, map.getView().getResolution());
-    const style = Array.isArray(styles) ? styles[0] : styles;
-    if (!style) return null;
-    const canvas = (style.getImage() as Icon)?.getImage(1) as HTMLCanvasElement;
-    return { emoji: feature.get("emoji"), image: canvas?.toDataURL() };
-  })();
+function stationMarker(uuid: string) {
+  const map = window.__aegisMaps?.find(
+    (entry) => entry.mode === "editor" && entry.map.getTargetElement()?.isConnected
+  )?.map;
+  if (!map) return null;
+  const layer = map
+    .getLayers()
+    .getArray()
+    .find((item) => item.getZIndex() === 14) as VectorLayer;
+  const feature = layer?.getSource()?.getFeatureById(uuid);
+  if (!feature || !layer.getVisible()) return null;
+  const styles = layer.getStyleFunction()?.(feature, map.getView().getResolution());
+  const style = Array.isArray(styles) ? styles[0] : styles;
+  if (!style) return null;
+  const canvas = (style.getImage() as Icon)?.getImage(1) as HTMLCanvasElement;
+  return { emoji: feature.get("emoji"), canvas };
+}
+
+function centerPixel(canvas: HTMLCanvasElement) {
+  return Array.from(
+    canvas
+      .getContext("2d")!
+      .getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data
+  );
 }
 
 const test = base.extend({ scenario: "execution" as BehavioralScenario });
@@ -102,17 +108,26 @@ test.describe("Shared station metadata and usage", () => {
     await expect
       .poll(async () => (await mission.read()).stations[mission.ids.stationB].icon)
       .toMatch(/^1f536$/i);
-    await expect
-      .element(
-        page
-          .getByLabelText("stationList-item", { exact: true })
-          .filter({ hasText: "Bravo station" })
-          .getByText(glyph, { exact: true })
-      )
-      .toBeVisible();
-    await expect.poll(async () => (await stationMarker(mission.ids.stationB))?.emoji).toBe("1f536");
-    const pageMarker = await stationMarker(mission.ids.stationB);
-    expect(pageMarker?.image).toMatch(/^data:image\/png;base64,/);
+    const stationRow = page
+      .getByLabelText("stationList-item", { exact: true })
+      .filter({ hasText: "Bravo station" });
+    const listIcon = stationRow.getByRole("img", { name: glyph, exact: true });
+    await expect.element(listIcon).toBeVisible();
+    const diamond = listIcon.element() as HTMLImageElement;
+    await diamond.decode();
+    const marker = () => stationMarker(mission.ids.stationB);
+    await expect.poll(() => marker()?.emoji).toBe("1f536");
+
+    // Both the fallback glyph and the SVG paint immediately visible pixels. Wait for the
+    // diamond's opaque center to match the list artwork before recording the map snapshot.
+    const canvas = marker()!.canvas;
+    const reference = canvas.cloneNode() as HTMLCanvasElement;
+    const inset = reference.width / 8;
+    reference.getContext("2d")!.drawImage(diamond, inset, inset, 6 * inset, 6 * inset);
+    const expectedCenter = centerPixel(reference);
+    expect(expectedCenter[3]).toBe(255);
+    await expect.poll(() => centerPixel(marker()!.canvas)).toEqual(expectedCenter);
+    const markerImage = marker()!.canvas.toDataURL();
 
     await selectPlanningPoi(page, "Bravo linked outcrop");
     await page.getByLabelText("info_panel", { exact: true }).click();
@@ -184,6 +199,6 @@ test.describe("Shared station metadata and usage", () => {
       .element(poiTotal(page, "Stations using this POI:"))
       .toMatchTextContent(exactText("1"));
 
-    await expect.poll(() => stationMarker(mission.ids.stationB)).toEqual(pageMarker);
+    await expect.poll(() => marker()?.canvas.toDataURL()).toBe(markerImage);
   });
 });

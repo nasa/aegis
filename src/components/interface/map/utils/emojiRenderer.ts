@@ -10,9 +10,19 @@
  * HiDPI displays and Windows display-scaling > 100%; drawing happens in logical
  * (CSS) px via `ctx.scale`, and callers size the OL `Icon` in logical px so it
  * composites 1:1 with the map's pixel-ratio-scaled canvas.
+ *
+ * Emojis with a Fluent emoji SVG (see `getFluentEmojiSvg`) draw the SVG with the same
+ * shadow in place of the system font glyph once the SVG loads.
  */
 
+import { getFluentEmojiSvg, isUnifiedHex } from "utils/emojis";
+import { decodeEmoji } from "utils/formatting";
+
 const canvasCache = new Map<string, HTMLCanvasElement>();
+const failedSvgCanvases = new WeakSet<HTMLCanvasElement>();
+const fluentEmojiSvgLoadListeners = new Set<() => void>();
+/** One load per SVG URL, shared by every marker size; resolves `null` on failure. */
+const fluentEmojiSvgImageLoads = new Map<string, Promise<HTMLImageElement | null>>();
 
 /**
  * Render an emoji string (hex code or literal) to a square canvas.
@@ -26,21 +36,104 @@ export function renderEmojiToCanvas(emoji: string, size = 32): HTMLCanvasElement
   const dpr = window.devicePixelRatio || 1;
   const key = `${emoji}-${size}-${dpr}`;
   const cached = canvasCache.get(key);
-  if (cached) return cached;
+  if (cached && !failedSvgCanvases.delete(cached)) return cached;
 
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(size * dpr);
-  canvas.height = Math.round(size * dpr);
-
+  // Reuse the canvas on retry so existing OpenLayers styles receive the recovered image.
+  const canvas = cached ?? document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
-  ctx.scale(dpr, dpr);
+  if (!cached) {
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    ctx.scale(dpr, dpr);
+    drawEmojiText(ctx, emoji, size);
+    canvasCache.set(key, canvas);
+  }
+  const fluentEmojiSvg = getFluentEmojiSvg(emoji);
+  if (fluentEmojiSvg) {
+    loadFluentEmojiSvgImage(fluentEmojiSvg.src).then((svgImage) => {
+      if (svgImage) drawFluentEmojiSvg(ctx, svgImage, size);
+      else failedSvgCanvases.add(canvas);
+      notifyFluentEmojiSvgLoadListeners();
+    });
+  }
+
+  return canvas;
+}
+
+/** Load a Fluent emoji SVG once; a failed load is forgotten so a later marker retries it. */
+function loadFluentEmojiSvgImage(src: string): Promise<HTMLImageElement | null> {
+  let load = fluentEmojiSvgImageLoads.get(src);
+  if (!load) {
+    load = new Promise((resolve) => {
+      const svgImage = new Image();
+      svgImage.onload = () => resolve(svgImage);
+      svgImage.onerror = () => {
+        fluentEmojiSvgImageLoads.delete(src);
+        resolve(null);
+      };
+      svgImage.src = src;
+    });
+    fluentEmojiSvgImageLoads.set(src, load);
+  }
+  return load;
+}
+
+/**
+ * Register a callback for when a Fluent emoji SVG finishes loading (or fails to load) into a
+ * canvas returned by `renderEmojiToCanvas`, so the map can re-render. The listener set is
+ * module-wide and never cleared, so callers must call the returned unsubscribe function when
+ * they are done (as `MapProvider` does on unmount).
+ */
+export function subscribeToFluentEmojiSvgLoads(listener: () => void): () => void {
+  fluentEmojiSvgLoadListeners.add(listener);
+  return () => {
+    fluentEmojiSvgLoadListeners.delete(listener);
+  };
+}
+
+function notifyFluentEmojiSvgLoadListeners(): void {
+  for (const listener of fluentEmojiSvgLoadListeners) listener();
+}
+
+/** Soft black shadow color and blur shared by the system font and Fluent emoji SVG drawing. */
+function applyEmojiShadow(ctx: CanvasRenderingContext2D, size: number): void {
+  ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+  ctx.shadowBlur = Math.max(2, size * 0.12);
+}
+
+function clearEmojiShadow(ctx: CanvasRenderingContext2D): void {
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+}
+
+/**
+ * Draw a Fluent emoji SVG centered at the same size as the text glyph, with the same soft
+ * shadow passes as `drawEmojiText`.
+ */
+function drawFluentEmojiSvg(
+  ctx: CanvasRenderingContext2D,
+  svgImage: HTMLImageElement,
+  size: number
+): void {
+  const svgSize = size * 0.75;
+  const offset = (size - svgSize) / 2;
+  ctx.clearRect(0, 0, size, size);
+  applyEmojiShadow(ctx, size);
+  ctx.drawImage(svgImage, offset, offset, svgSize, svgSize);
+  ctx.drawImage(svgImage, offset, offset, svgSize, svgSize);
+  clearEmojiShadow(ctx);
+  ctx.drawImage(svgImage, offset, offset, svgSize, svgSize);
+}
+
+/** Draw the emoji as text with the system emoji font. */
+function drawEmojiText(ctx: CanvasRenderingContext2D, emoji: string, size: number): void {
   ctx.clearRect(0, 0, size, size);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.font = `${size * 0.75}px sans-serif`;
 
-  // Convert hex code to emoji character if needed
-  const char = emojiFromHex(emoji);
+  // Convert hex code to emoji character if needed; a literal character passes through.
+  const char = isUnifiedHex(emoji) ? decodeEmoji(emoji) : emoji;
 
   // Center on the glyph's actual ink box, not the font's em box. `textBaseline`
   // values align to font metrics (em middle / alphabetic baseline) that leave
@@ -60,36 +153,11 @@ export function renderEmojiToCanvas(emoji: string, size = 32): HTMLCanvasElement
   // Soft black shadow behind the emoji character.
   // Draw twice so the soft shadow builds up enough contrast on light terrain,
   // then a final pass with the shadow disabled keeps the glyph itself crisp.
-  ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
-  ctx.shadowBlur = Math.max(2, size * 0.12);
+  applyEmojiShadow(ctx, size);
   ctx.fillText(char, drawX, drawY);
   ctx.fillText(char, drawX, drawY);
-  ctx.shadowColor = "transparent";
-  ctx.shadowBlur = 0;
+  clearEmojiShadow(ctx);
   ctx.fillText(char, drawX, drawY);
-
-  canvasCache.set(key, canvas);
-  return canvas;
-}
-
-/**
- * Convert a hex emoji code (e.g. "1f4cd") to the actual character.
- * If the input is already a character or multi-codepoint, pass through.
- */
-function emojiFromHex(input: string): string {
-  // If it looks like a hex code (all hex digits, 4-5 chars), convert
-  if (/^[0-9a-fA-F]{4,5}$/.test(input)) {
-    return String.fromCodePoint(parseInt(input, 16));
-  }
-  // Multi-codepoint sequences separated by dashes (e.g. "1f468-200d-1f680")
-  if (/^[0-9a-fA-F]+(-[0-9a-fA-F]+)+$/.test(input)) {
-    return input
-      .split("-")
-      .map((cp) => String.fromCodePoint(parseInt(cp, 16)))
-      .join("");
-  }
-  // Already a literal character
-  return input;
 }
 
 /**

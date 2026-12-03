@@ -19,6 +19,7 @@ import { mapPointerCommands } from "./behavior/mapPointerCommands";
 
 const workspaceRoot = path.resolve(__dirname, "../../..");
 const parityFiles = [
+  "src/tests/vitest-browser/map/fluentEmojiSvg.browser.test.tsx",
   "src/tests/vitest-browser/behavior/smoke.browser.test.tsx",
   "src/tests/vitest-browser/behavior/actions.browser.test.tsx",
   "src/tests/vitest-browser/behavior/accessibilityCoverage.browser.test.tsx",

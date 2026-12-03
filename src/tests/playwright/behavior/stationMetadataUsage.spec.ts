@@ -3,7 +3,12 @@ import type VectorLayer from "ol/layer/Vector";
 import type Icon from "ol/style/Icon";
 import { test, expect } from "../fixtures/behavioralTest";
 import { installMapObserver } from "../fixtures/mapAssertions";
-import { enablePlanningEditMode, planningField, savePlanningField } from "./planningHelpers";
+import {
+  emojiIcon,
+  enablePlanningEditMode,
+  planningField,
+  savePlanningField,
+} from "./planningHelpers";
 
 async function selectStation(page: Page, name: string): Promise<void> {
   await page.getByLabel("station Section", { exact: true }).click();
@@ -34,7 +39,10 @@ async function stationMarker(page: Page, uuid: string) {
     const style = Array.isArray(styles) ? styles[0] : styles;
     if (!style) return null;
     const canvas = (style.getImage() as Icon)?.getImage(1) as HTMLCanvasElement;
-    return { emoji: feature.get("emoji"), image: canvas?.toDataURL() };
+    // The marker canvas shows the system font glyph until its Fluent emoji SVG loads and replaces it.
+    const pixels = canvas?.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+    const painted = !!pixels?.some((value, index) => index % 4 === 3 && value > 0);
+    return { emoji: feature.get("emoji"), image: canvas?.toDataURL(), painted };
   }, uuid);
 }
 
@@ -71,14 +79,17 @@ test.describe("Shared station metadata and usage", () => {
       .poll(async () => (await mission.read()).stations[mission.ids.stationB].icon)
       .toMatch(/^1f536$/i);
     await expect(
-      page
-        .getByLabel("stationList-item", { exact: true })
-        .filter({ hasText: "Bravo station" })
-        .getByText(glyph, { exact: true })
+      emojiIcon(
+        page.getByLabel("stationList-item", { exact: true }).filter({ hasText: "Bravo station" }),
+        glyph
+      )
     ).toBeVisible();
     await expect
       .poll(async () => (await stationMarker(page, mission.ids.stationB))?.emoji)
       .toBe("1f536");
+    await expect
+      .poll(async () => (await stationMarker(page, mission.ids.stationB))?.painted)
+      .toBe(true);
     const pageMarker = await stationMarker(page, mission.ids.stationB);
     expect(pageMarker?.image).toMatch(/^data:image\/png;base64,/);
 

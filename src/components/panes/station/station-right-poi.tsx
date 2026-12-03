@@ -10,6 +10,7 @@ import { applyUpdateStationByField } from "operations/apply/apply-station";
 import stationStyles from "./station.module.css";
 import { SubpanelHeading } from "components/interface/_global-elements";
 import { Checkbox, TextArea } from "components/interface/form/globalFields";
+import { EmojiRenderer } from "components/interface/emojis";
 import { setMapItemHoverType, setMapItemHoverUuid } from "store/hover";
 import { faCircle, faMessage } from "@fortawesome/free-solid-svg-icons";
 import { setSectionSelected } from "store/interface";
@@ -63,7 +64,7 @@ const Poi_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
                             }}
                           >
                             <div className={poiStyles.itemIcon}>
-                              {String.fromCodePoint(parseInt(poi.icon, 16))}
+                              <EmojiRenderer iconValue={poi.icon} />
                             </div>
                             <div className={`${poiStyles.name}`}>
                               <div>{poi.name}</div>
@@ -129,7 +130,7 @@ const Poi_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
                               <div className={stationStyles.poiCheckboxLabel}>
                                 {poi.icon && (
                                   <div className={stationStyles.poiIcon}>
-                                    {String.fromCodePoint(parseInt(poi.icon, 16))}
+                                    <EmojiRenderer iconValue={poi.icon} />
                                   </div>
                                 )}
                                 <div className={stationStyles.poiLabel}>{poi.name}</div>
