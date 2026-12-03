@@ -4,6 +4,7 @@ import type Icon from "ol/style/Icon";
 import { test, expect } from "../fixtures/behavioralTest";
 import { installMapObserver } from "../fixtures/mapAssertions";
 import {
+  emojiIcon,
   enablePlanningEditMode,
   planningField,
   savePlanningField,
@@ -26,7 +27,10 @@ async function poiMarker(page: Page, uuid: string) {
     const style = Array.isArray(styles) ? styles[0] : styles;
     if (!style) return null;
     const canvas = (style.getImage() as Icon)?.getImage(1) as HTMLCanvasElement;
-    return { emoji: feature.get("emoji"), image: canvas?.toDataURL() };
+    // The marker canvas shows the system font glyph until its Fluent emoji SVG loads and replaces it.
+    const pixels = canvas?.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+    const painted = !!pixels?.some((value, index) => index % 4 === 3 && value > 0);
+    return { emoji: feature.get("emoji"), image: canvas?.toDataURL(), painted };
   }, uuid);
 }
 
@@ -52,15 +56,15 @@ test("saved POI Unicode text and icon reach a live peer and survive server-backe
   const glyph = String.fromCodePoint(parseInt(icon, 16));
   const dropdown = page.locator('[class*="iconDropdownContainer"]');
   await dropdown.click();
-  await dropdown
-    .locator('[class*="iconDropdownModalList"]')
-    .getByText(glyph, { exact: true })
-    .click();
+  await emojiIcon(dropdown.locator('[class*="iconDropdownModalList"]'), glyph).click();
   await expect.poll(async () => (await mission.read()).pois[mission.ids.poiA].icon).toBe(icon);
   for (const client of [page, peer]) {
-    await expect(client.getByLabel("poiList-item").getByText(glyph, { exact: true })).toBeVisible();
-    await expect(client.locator('[class*="iconDropdownContainer"]')).toHaveText(glyph);
+    await expect(emojiIcon(client.getByLabel("poiList-item"), glyph)).toBeVisible();
+    await expect(
+      emojiIcon(client.locator('[class*="iconDropdownContainer"]'), glyph)
+    ).toBeVisible();
     await expect.poll(async () => (await poiMarker(client, mission.ids.poiA))?.emoji).toBe(icon);
+    await expect.poll(async () => (await poiMarker(client, mission.ids.poiA))?.painted).toBe(true);
   }
   const marker = await poiMarker(page, mission.ids.poiA);
   expect(marker.image).toMatch(/^data:image\/png;base64,/);
@@ -80,6 +84,6 @@ test("saved POI Unicode text and icon reach a live peer and survive server-backe
     await client.getByLabel("info_panel", { exact: true }).click();
     await expect(planningField(client, "POI Description")).toHaveText(description);
     await expect.poll(() => poiMarker(client, mission.ids.poiA)).toEqual(marker);
-    await expect(client.getByLabel("poiList-item").getByText(glyph, { exact: true })).toBeVisible();
+    await expect(emojiIcon(client.getByLabel("poiList-item"), glyph)).toBeVisible();
   }
 });

@@ -1,13 +1,19 @@
 import type { FunctionComponent } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Picker } from "emoji-mart";
 import emojiPickerData from "@emoji-mart/data";
-import { getCustomEmoji } from "utils/emojis";
+import { getCustomEmoji, getFluentEmojiSvg, isUnifiedHex } from "utils/emojis";
+import { decodeEmoji } from "utils/formatting";
+import globalElementStyles from "./_global-elements.module.css";
 
 /**
  * Component to render both standard Unicode emojis and custom emoji images
  *
- * Image-backed icons are sized by `customSizeEm` unless `imageClassName` is
+ * Unicode emojis with a Fluent emoji SVG render as that SVG (1em), centered in the space the system
+ * font glyph takes; the rest, and any SVG that fails to load, render as text with the system emoji
+ * font.
+ *
+ * Image-backed (custom) icons are sized by `customSizeEm` unless `imageClassName` is
  * supplied, in which case the class takes over all sizing/spacing.
  */
 export const EmojiRenderer: FunctionComponent<{
@@ -15,9 +21,10 @@ export const EmojiRenderer: FunctionComponent<{
   customSizeEm?: number;
   /** Class applied to image-backed icons; replaces the inline em sizing. */
   imageClassName?: string;
-  /** Optional wrapper class for Unicode emoji text. */
+  /** Optional wrapper class for a Unicode emoji, as text or as its Fluent emoji SVG. */
   textClassName?: string;
 }> = ({ iconValue, customSizeEm = 1.1, imageClassName, textClassName }) => {
+  const [failedSvgSrc, setFailedSvgSrc] = useState<string>();
   if (!iconValue) return null;
 
   const imageStyle = imageClassName
@@ -36,16 +43,38 @@ export const EmojiRenderer: FunctionComponent<{
     );
   }
 
-  // Handle standard Unicode emojis
-  let emoji;
-  try {
-    emoji = iconValue
-      .split("-")
-      .map((codePoint) => String.fromCodePoint(parseInt(codePoint, 16)))
-      .join("");
-  } catch (e) {
-    return null;
+  // A Fluent emoji SVG stands in for the system font glyph, so it takes the glyph's size and
+  // `textClassName` rather than the image icon sizing.
+  const fluentEmojiSvg = getFluentEmojiSvg(iconValue);
+  if (fluentEmojiSvg && fluentEmojiSvg.src !== failedSvgSrc) {
+    // The glyph box reserves the glyph's width and baseline, so the SVG sits where the glyph did.
+    const fluentEmojiImage = (
+      <span className={globalElementStyles.fluentEmojiGlyphBox} data-glyph={fluentEmojiSvg.alt}>
+        <img
+          src={fluentEmojiSvg.src}
+          alt={fluentEmojiSvg.alt}
+          style={{
+            position: "absolute",
+            inset: 0,
+            margin: "auto",
+            width: "1em",
+            height: "1em",
+          }}
+          draggable={false}
+          onError={() => setFailedSvgSrc(fluentEmojiSvg.src)}
+        />
+      </span>
+    );
+    return textClassName ? (
+      <span className={textClassName}>{fluentEmojiImage}</span>
+    ) : (
+      fluentEmojiImage
+    );
   }
+
+  // Handle standard Unicode emojis; a literal emoji character passes through like on the map.
+  const emoji = isUnifiedHex(iconValue) ? decodeEmoji(iconValue) : iconValue;
+  if (!emoji) return null;
 
   return textClassName ? <span className={textClassName}>{emoji}</span> : <>{emoji}</>;
 };

@@ -11,11 +11,19 @@
  * (Uses Playwright/Chromium headless via @vitest/browser)
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import type * as EmojisModule from "utils/emojis";
 import {
   renderEmojiToCanvas,
   renderLanderIconToCanvas,
 } from "components/interface/map/utils/emojiRenderer";
+
+// These tests cover the system font path, so no Fluent emoji SVG is used regardless of which
+// SVGs are in the emoji folder (SVG drawing is covered in its own test file).
+vi.mock("utils/emojis", async (importOriginal) => ({
+  ...(await importOriginal<typeof EmojisModule>()),
+  getFluentEmojiSvg: (): undefined => undefined,
+}));
 
 // ---------------------------------------------------------------------------
 // Helpers

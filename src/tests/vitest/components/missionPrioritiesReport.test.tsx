@@ -4,6 +4,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
 import ReportsPage from "components/panes/reports/reports-page";
 import gridStyles from "components/panes/reports/shared/report-grid.module.css";
+import priorityStyles from "components/panes/reports/mission-priorities/mission-priorities.module.css";
 import { sliceReducers } from "store/index";
 import { reportSetActiveTab, reportSetCellSelection, reportSetRexStatusFilter } from "store/report";
 import { setMissionPerms } from "store/user";
@@ -228,9 +229,12 @@ describe("MissionPrioritiesPage UI transitions", () => {
 
     expect(container.textContent).toContain("In EVA Alpha");
     expect(container.textContent).toContain("Collect regolith");
-    expect(container.textContent).toContain(
-      "Inherited from POI 🔴Rim POI (priority changed from GEO-0004.1 to SIMD-0002.1)"
+    // The POI icon renders as a Fluent emoji SVG, so it is in the image alt text, not textContent.
+    const lineageNote = container.querySelector(`.${priorityStyles.lineageNote}`);
+    expect(lineageNote?.textContent).toBe(
+      "Inherited from POI Rim POI (priority changed from GEO-0004.1 to SIMD-0002.1)"
     );
+    expect(lineageNote?.querySelector("img")?.getAttribute("alt")).toBe("🔴");
 
     // Switch to disabled-only priority row
     const p2Row = grid.querySelector(

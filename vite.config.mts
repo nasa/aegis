@@ -8,6 +8,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import packageJSON from "./package.json" with { type: "json" };
 import wasm from "vite-plugin-wasm";
+import { fluentEmojiPlugin } from "./scripts/fluent-emoji/vitePlugin.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,7 +34,7 @@ export const config: UserConfig = {
   root: "./src",
   envDir: "../",
   cacheDir: "../node_modules/.vite",
-  plugins: [react(), svgr(), wasm()],
+  plugins: [react(), svgr(), wasm(), fluentEmojiPlugin()],
   resolve: {
     /** alias paths so that the import statements are shorter and start from the src folder */
     alias: aliases,

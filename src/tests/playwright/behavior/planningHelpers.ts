@@ -124,3 +124,13 @@ export async function confirmPlanningDelete(page: Page, label: string): Promise<
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByLabel(label, { exact: true }).click();
 }
+
+/**
+ * An emoji icon inside `container`: text with the system font, or an `<img>` whose alt is the
+ * emoji character when a Fluent emoji SVG exists for it.
+ */
+export function emojiIcon(container: Locator, glyph: string): Locator {
+  return container
+    .getByText(glyph, { exact: true })
+    .or(container.getByRole("img", { name: glyph, exact: true }));
+}

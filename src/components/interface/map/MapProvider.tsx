@@ -23,6 +23,7 @@ import { get as getProjection } from "ol/proj";
 import proj4 from "proj4";
 
 import { buildLegacyResolutions } from "./utils/parsers/leafletShim";
+import { subscribeToFluentEmojiSvgLoads } from "./utils/emojiRenderer";
 import { useMissionDocSelector } from "utils/useDocSelector";
 import { deepEqual } from "utils/useAppSelector";
 import { getPlanetRadius } from "utils/planets";
@@ -247,7 +248,10 @@ export function MapProvider({
 
     const ro = new ResizeObserver(() => map.updateSize());
     ro.observe(el);
+    // Emoji marker canvases fill in when their Fluent emoji SVG loads; repaint to show it.
+    const unsubscribeFromFluentEmojiSvgLoads = subscribeToFluentEmojiSvgLoads(() => map.render());
     return () => {
+      unsubscribeFromFluentEmojiSvgLoads();
       ro.disconnect();
       map.setTarget(undefined);
       map.dispose();

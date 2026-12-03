@@ -35,6 +35,7 @@ import { stationSlice } from "store/station";
 import { traverseSlice } from "store/traverse";
 import { measureSlice } from "store/measure";
 import { createReactHarness, type ReactHarness } from "./helpers/reactBrowserHarness";
+import { shownEmoji } from "../behavior/browserAssertions";
 
 vi.mock("components/interface/map/hooks/useCoordConverters", () => ({
   useCoordConverters: () => ({
@@ -333,9 +334,9 @@ describe("TimelineAstronaut", () => {
 
     const overlay = findAstronautOverlay()!;
     const el = overlay.getElement() as HTMLElement;
-    expect(el.textContent).toBe("❌");
+    expect(shownEmoji(el)).toBe("❌");
     expect(el.dataset.timelineMarker).toBe("measurement");
-    expect(el.querySelector("img")).toBeNull();
+    expect(el.querySelector(`img[src="${EV_ICON_SRC}"]`)).toBeNull();
 
     const pos = overlay.getPosition();
     expect(pos).not.toBeUndefined();
@@ -383,6 +384,61 @@ describe("TimelineAstronaut", () => {
 
     expect(el.dataset.timelineMarker).toBe("astronaut");
     expect(el.querySelector("img")?.getAttribute("src")).toBe(EV_ICON_SRC);
+  });
+
+  it("ignores a load error from a measurement image that a later switch replaced", () => {
+    const traverse = makeTraverse(TRAVERSE_UUID);
+    const eva = makeEva(EVA_UUID, [{ uuid: TRAVERSE_UUID, type: "traverse" }]);
+    mockMissionDoc.traverses = { [TRAVERSE_UUID]: traverse } as unknown as Mission["traverses"];
+    mockMissionDoc.evas = { [EVA_UUID]: eva } as unknown as Mission["evas"];
+
+    store = makeStore({
+      eva: { ...evaSlice.getInitialState(), selectedEvaUuid: EVA_UUID },
+      measure: {
+        ...measureSlice.getInitialState(),
+        measurements: [makeMeasurement(MEASUREMENT_UUID)],
+      },
+      hover: {
+        ...hoverSlice.getInitialState(),
+        measurementUuid: MEASUREMENT_UUID,
+        measurementPercentDistance: 0.25,
+      },
+    } as PartialPreloadedState);
+
+    renderTimelineAstronaut("editor");
+    const el = findAstronautOverlay()!.getElement() as HTMLElement;
+    const firstMeasurementImage = el.querySelector("img")!;
+    expect(firstMeasurementImage.alt).toBe("❌");
+
+    flushSync(() => {
+      store.dispatch(hoverSlice.actions.clearMapItemHover());
+      store.dispatch(
+        hoverSlice.actions.setSequenceHover({
+          sequenceUuid: TRAVERSE_UUID,
+          mapItemType: "traverse",
+          sequenceItemPercentElapsed: 0.5,
+        })
+      );
+    });
+    expect(el.dataset.timelineMarker).toBe("astronaut");
+    flushSync(() => {
+      store.dispatch(hoverSlice.actions.clearMapItemHover());
+      store.dispatch(
+        hoverSlice.actions.setMeasurementHover({
+          measurementUuid: MEASUREMENT_UUID,
+          measurementPercentDistance: 0.25,
+        })
+      );
+    });
+    const secondMeasurementImage = el.querySelector("img")!;
+    expect(secondMeasurementImage).not.toBe(firstMeasurementImage);
+
+    firstMeasurementImage.dispatchEvent(new Event("error"));
+    expect(el.querySelector("img")).toBe(secondMeasurementImage);
+
+    secondMeasurementImage.dispatchEvent(new Event("error"));
+    expect(el.querySelector("img")).toBeNull();
+    expect(el.textContent).toBe("❌");
   });
 
   it("removes the overlay from the map on unmount", () => {
