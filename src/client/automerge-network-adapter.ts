@@ -29,6 +29,9 @@ const FORCE_READY_MS = 1000;
 
 type ConnectionStatusHandler = (status: ConnectionStatus) => void;
 
+/** Three random base-36 characters, the same form as the random part of the repo peer id. */
+const randomPeerIdSuffix = () => Math.random().toString(36).slice(2, 5);
+
 export interface VersionGatedNetworkAdapterOptions {
   /** Automerge WebSocket endpoint, without a query string. */
   url: string;
@@ -68,6 +71,17 @@ export class VersionGatedNetworkAdapter
   readonly #inner: BrowserWebSocketClientAdapter;
   readonly #serverEpochUuid: string;
   readonly #onConnectionStatusChange?: ConnectionStatusHandler;
+  /**
+   * The peer id the server sees for the current connection: the repo peer id plus a second random
+   * suffix, new for every connection attempt. The server keeps sync state per peer id and, because
+   * it never announces documents, does not restart sync for a peer id it has seen before. Reusing
+   * the repo peer id after a dropped connection therefore resumed the server's old sync state; if a
+   * server sync message had been lost in the closing socket, that state recorded the lost changes as
+   * sent, and both sides exchanged sync messages indefinitely without converging.
+   */
+  #connectionPeerId?: PeerId;
+  /** Every connection peer id used by this page, so that none is reused. */
+  readonly #usedConnectionPeerIds = new Set<PeerId>();
 
   /** Guards inner.disconnect() and inner.send(), which assert on peerId/socket. */
   #innerConnectStarted = false;
@@ -126,7 +140,8 @@ export class VersionGatedNetworkAdapter
     });
     this.#inner.on("message", (payload) => {
       if (!this.#active) return;
-      this.emit("message", payload);
+      // The repo only knows its own peer id, not the per-connection one.
+      this.emit("message", { ...payload, targetId: this.peerId } as Message);
     });
   }
 
@@ -164,7 +179,7 @@ export class VersionGatedNetworkAdapter
 
   send(message: Message): void {
     if (this.#blocked || !this.#active || !this.#peerConnected) return;
-    this.#inner.send(message);
+    this.#inner.send({ ...message, senderId: this.#connectionPeerId } as Message);
   }
 
   disconnect(): void {
@@ -189,8 +204,16 @@ export class VersionGatedNetworkAdapter
   #connectInner(): void {
     if (this.#blocked || !this.#active || this.#peerConnected) return;
     if (!this.peerId || !this.#serverEpochUuid) return;
+    let connectionPeerId: PeerId;
+    do {
+      connectionPeerId = `${this.peerId}-${randomPeerIdSuffix()}` as PeerId;
+    } while (this.#usedConnectionPeerIds.has(connectionPeerId));
+    this.#usedConnectionPeerIds.add(connectionPeerId);
+    this.#connectionPeerId = connectionPeerId;
+    // The inner adapter asserts that a reconnect uses the peer id it already holds.
+    this.#inner.peerId = connectionPeerId;
     this.#innerConnectStarted = true;
-    this.#inner.connect(this.peerId, this.peerMetadata);
+    this.#inner.connect(connectionPeerId, this.peerMetadata);
   }
 
   #startPolling(): void {
