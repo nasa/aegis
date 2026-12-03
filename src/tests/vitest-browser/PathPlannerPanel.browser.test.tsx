@@ -265,6 +265,7 @@ describe("PathPlanner panel", () => {
     );
     const { uuid } = plan();
     await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, GOAL] }));
+    await page.getByText("Finished", { exact: true }).click();
     await vi.waitFor(() => expect(textOf("path-plan-status")).toBe("Ready"));
     expect(harness.container.querySelector('[data-testid="path-planner-newton-down"]')).toBeNull();
 
@@ -276,11 +277,28 @@ describe("PathPlanner panel", () => {
     await expect.element(edit).toHaveAttribute("aria-disabled", "true");
     await expect.element(page.getByLabelText("Slope limit (degrees)")).toBeDisabled();
     (edit.element() as HTMLElement).click();
-    expect(store.getState().map.mapDirective).toBeNull();
+    expect(store.getState().map.mapDirective?.mapAction).toBe("saveEditPolyline");
     expect(textOf("path-plan-length")).not.toBe("—");
   });
 
+  it("a new plan opens editing its points, with the slope limit locked until Finished", async () => {
+    expect(store.getState().map.mapDirective).toEqual({
+      uuid: plan().uuid,
+      mapItemType: "pathPlan",
+      mapAction: "editPolyline",
+    });
+    const field = page.getByLabelText("Slope limit (degrees)");
+    await expect.element(field).toBeDisabled();
+    await page.getByText("Finished", { exact: true }).click();
+    await vi.waitFor(() =>
+      expect(store.getState().map.mapDirective?.mapAction).toBe("saveEditPolyline")
+    );
+    await expect.element(field).toBeEnabled();
+    await expect.element(page.getByLabelText("Edit Points on Map")).toBeInTheDocument();
+  });
+
   it("an emptied slope limit field goes back to the default", async () => {
+    await page.getByText("Finished", { exact: true }).click();
     const field = page.getByLabelText("Slope limit (degrees)");
     await userEvent.clear(field);
     await userEvent.type(field, "15{Enter}");

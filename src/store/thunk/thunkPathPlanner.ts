@@ -352,6 +352,10 @@ export const thunkAddPathPlan = appCreateAsyncThunk<void>(
       })
     );
     dispatch(setSelectedPathPlanUuid(uuid));
+    // New plans open in Edit Points on Map, as the panel's Edit button would.
+    if (!isNewtonDown(getState())) {
+      dispatch(updateMapDirective({ uuid, mapItemType: "pathPlan", mapAction: "editPolyline" }));
+    }
     // Plan the starting points without waiting for an edit.
     requestPathPlan(dispatch, uuid);
   }

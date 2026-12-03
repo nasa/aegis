@@ -25,7 +25,7 @@ import { poiSlice } from "store/poi";
 import { stationSlice } from "store/station";
 import { evaSlice } from "store/eva";
 import { traverseSlice } from "store/traverse";
-import { stopPathPlanner } from "store/thunk/thunkPathPlanner";
+import { stopPathPlanner, thunkAddPathPlan } from "store/thunk/thunkPathPlanner";
 import type * as UseDocSelectorModule from "utils/useDocSelector";
 import { createReactHarness, type ReactHarness } from "./helpers/reactBrowserHarness";
 
@@ -81,7 +81,7 @@ const PLAN: PathPlan = {
 
 type PartialPreloadedState = Parameters<typeof configureStore>[0]["preloadedState"];
 
-function makeStore() {
+function makeStore(plans: PathPlan[] = [PLAN]) {
   return configureStore({
     reducer: {
       pathPlanner: pathPlannerSlice.reducer,
@@ -97,10 +97,12 @@ function makeStore() {
     preloadedState: {
       pathPlanner: {
         ...pathPlannerSlice.getInitialState(),
-        plans: [PLAN],
-        selectedPlanUuid: PLAN.uuid,
+        plans,
+        selectedPlanUuid: plans[0]?.uuid ?? null,
       },
       interface: { ...interfaceSlice.getInitialState(), bottomSectionSelectedLabel: "pathPlanner" },
+      // New plans start at the same points as PLAN.
+      map: { ...mapSlice.getInitialState(), measureInitialCoords: PLAN.points },
     } as PartialPreloadedState,
   });
 }
@@ -129,6 +131,21 @@ function pointer(type: string, x: number, y: number, buttons: number) {
   target.dispatchEvent(new PointerEvent(type, init));
 }
 
+function renderMap(plans?: PathPlan[]) {
+  store = makeStore(plans);
+  harness.render(
+    <Provider store={store}>
+      <FeatureSourcesProvider>
+        <MapContext.Provider value={{ map, mode: "editor" }}>
+          <PathPlannerLines />
+          <InteractionManager />
+        </MapContext.Provider>
+      </FeatureSourcesProvider>
+    </Provider>
+  );
+  map.renderSync();
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   harness = createReactHarness();
@@ -141,18 +158,6 @@ beforeEach(() => {
     controls: [],
     view: new View({ projection: "EPSG:3857", center: [0, 0], resolution: 1 }),
   });
-  store = makeStore();
-  harness.render(
-    <Provider store={store}>
-      <FeatureSourcesProvider>
-        <MapContext.Provider value={{ map, mode: "editor" }}>
-          <PathPlannerLines />
-          <InteractionManager />
-        </MapContext.Provider>
-      </FeatureSourcesProvider>
-    </Provider>
-  );
-  map.renderSync();
 });
 
 afterEach(() => {
@@ -164,7 +169,33 @@ afterEach(() => {
 });
 
 describe("Newton Path Planner point editing", () => {
+  it("a new plan starts in Edit Points on Map, so its goal drags at once", async () => {
+    renderMap([]);
+    await store.dispatch(thunkAddPathPlan());
+    const [plan] = store.getState().pathPlanner.plans;
+    expect(store.getState().map.mapDirective).toEqual({
+      uuid: plan.uuid,
+      mapItemType: "pathPlan",
+      mapAction: "editPolyline",
+    });
+    await vi.waitFor(() => expect(map.getTargetElement().style.cursor).toBe("crosshair"));
+    map.renderSync();
+
+    // The goal pin sits at pixel (300, 150).
+    pointer("pointermove", 300, 150, 0);
+    pointer("pointerdown", 300, 150, 1);
+    for (let step = 1; step <= 5; step++) pointer("pointermove", 300, 150 - step * 10, 1);
+    pointer("pointerup", 300, 100, 0);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const { points } = store.getState().pathPlanner.plans[0];
+    expect(points[0]).toEqual(PLAN.points[0]);
+    expect(points[1].lat).toBeCloseTo(0.05, 6);
+    expect(store.getState().map.mapDirective?.mapAction).toBe("editPolyline");
+  });
+
   it("dragging the goal pin moves the plan's goal and requests a path once, on release", async () => {
+    renderMap();
     flushSync(() => {
       store.dispatch(
         updateMapDirective({ uuid: PLAN.uuid, mapItemType: "pathPlan", mapAction: "editPolyline" })
@@ -198,6 +229,7 @@ describe("Newton Path Planner point editing", () => {
   });
 
   it("dragging the middle of the line adds a midpoint, as in Measure", async () => {
+    renderMap();
     flushSync(() => {
       store.dispatch(
         updateMapDirective({ uuid: PLAN.uuid, mapItemType: "pathPlan", mapAction: "editPolyline" })

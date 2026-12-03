@@ -93,10 +93,14 @@ export function PathPlannerLines(): null {
   useEffect(() => {
     const mapper = (plan: PathPlan): FeatureDescriptor | null => {
       const editing = plan.uuid === editingUuid;
+      // While editing, Modify owns the geometry; setting it would detach the drag. A plan
+      // that starts in edit mode still needs its line when its feature is first created.
+      const ownedByModify = editing && !!pathPlannerSource.getFeatureById(plan.uuid)?.getGeometry();
       return {
         id: plan.uuid,
-        // While editing, Modify owns the geometry; setting it would detach the drag.
-        geometry: editing ? null : new LineString(plan.points.map((point) => toMapCoord(point))),
+        geometry: ownedByModify
+          ? null
+          : new LineString(plan.points.map((point) => toMapCoord(point))),
         // Stable values only: a prop change fires feature.changed() and detaches a drag.
         // Blocked points are withheld while editing; the style ignores the stale value then.
         properties: {
