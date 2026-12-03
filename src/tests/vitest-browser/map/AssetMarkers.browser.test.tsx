@@ -363,24 +363,33 @@ describe("asset map behaviors", () => {
     ]);
   });
 
-  it("shows only the selected hidden asset and hides it again after deselection", () => {
-    const asset = placed({ visible: false, uncertaintyMeters: 20 });
-    const other = placed();
-    const folder = generateBlankFolder({ type: "asset", visible: false, items: [asset.uuid] });
-    mockMissionDoc.assets = { [asset.uuid]: asset, [other.uuid]: other };
+  it("keeps markers, radii, and labels hidden when hidden assets are selected", () => {
+    const hidden = placed({ visible: false, uncertaintyMeters: 20 });
+    const inFolder = placed({ uncertaintyMeters: 20 });
+    const visible = placed({ uncertaintyMeters: 20 });
+    const folder = generateBlankFolder({ type: "asset", visible: false, items: [inFolder.uuid] });
+    mockMissionDoc.assets = {
+      [hidden.uuid]: hidden,
+      [inFolder.uuid]: inFolder,
+      [visible.uuid]: visible,
+    };
     mockMissionDoc.folders = { [folder.uuid]: folder };
     render();
-    flushSync(() => setters!.setSubmenuAssets({ show: false, showLabels: false }));
-    expect(assetSource!.getFeatures()).toHaveLength(0);
-    flushSync(() => store.dispatch(setSelectedAssetUuid(asset.uuid)));
-    expect(assetSource!.getFeatures().map((f) => f.getId())).toEqual([asset.uuid]);
-    expect(radiusCircles()).toHaveLength(1);
-    expect(assetLabels()).toHaveLength(0);
-    flushSync(() => store.dispatch(setSelectedAssetUuid(null)));
+
+    const selectAsset = (uuid: string) =>
+      flushSync(() => store.dispatch(setSelectedAssetUuid(uuid)));
+    for (const asset of [hidden, inFolder]) {
+      selectAsset(asset.uuid);
+      expect(assetSource!.getFeatures().map((f) => f.getId())).toEqual([visible.uuid]);
+      expect(radiusCircles().map((f) => f.get("assetUuid"))).toEqual([visible.uuid]);
+      expect(assetLabels().map((f) => f.getId())).toEqual([`asset-${visible.uuid}`]);
+    }
+
+    flushSync(() => setters!.setSubmenuAssets({ show: false, showLabels: true }));
+    selectAsset(visible.uuid);
     expect(assetSource!.getFeatures()).toHaveLength(0);
     expect(radiusCircles()).toHaveLength(0);
-    expect(asset.visible).toBe(false);
-    expect(folder.visible).toBe(false);
+    expect(assetLabels()).toHaveLength(0);
   });
 
   it("previews a newly placed draft with markers and labels hidden, then removes it on cancel", () => {

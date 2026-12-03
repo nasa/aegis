@@ -146,6 +146,7 @@ describe("map visibility", () => {
 
   test("filters unplaced and hidden assets and draws null icons as ❔", () => {
     const shown = placed({ icon: null });
+    const hidden = placed({ visible: false });
     const unplaced = generateBlankAsset({ name: "Box" });
     const inHiddenFolder = placed();
     const folder = generateBlankFolder({
@@ -154,33 +155,13 @@ describe("map visibility", () => {
       items: [inHiddenFolder.uuid],
     });
     const result = getVisibleMapAssets({
-      assets: [shown, unplaced, inHiddenFolder],
+      assets: [shown, hidden, unplaced, inHiddenFolder],
       folders: [folder],
       inEdit: null,
       showAssets: true,
     });
     expect(result.map((a) => a.uuid)).toEqual([shown.uuid]);
     expect(result[0].icon).toBe("2754");
-  });
-
-  test("selection reveals only its placed asset, then deselection restores visibility", () => {
-    const selected = placed({ visible: false });
-    const other = placed();
-    const unplaced = generateBlankAsset();
-    const folder = generateBlankFolder({ type: "asset", visible: false, items: [selected.uuid] });
-    const options: Parameters<typeof getVisibleMapAssets>[0] = {
-      assets: [selected, other, unplaced],
-      folders: [folder],
-      inEdit: null,
-      showAssets: false,
-    };
-    expect(
-      getVisibleMapAssets({ ...options, selectedAssetUuid: selected.uuid }).map((a) => a.uuid)
-    ).toEqual([selected.uuid]);
-    expect(getVisibleMapAssets({ ...options, selectedAssetUuid: unplaced.uuid })).toEqual([]);
-    expect(getVisibleMapAssets(options)).toEqual([]);
-    expect(selected.visible).toBe(false);
-    expect(folder.visible).toBe(false);
   });
 
   test("a new placed draft is previewed while other assets remain hidden", () => {
