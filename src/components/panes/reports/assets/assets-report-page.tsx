@@ -379,7 +379,7 @@ const AssetsReportPage: FunctionComponent = () => {
         <div>
           <div className={styles.title}>Assets Report</div>
           <div className={styles.summary} data-testid="assets-report-summary">
-            Map preset: {presetName} · {groups.placed.length} placed
+            Map preset: {presetName}
           </div>
         </div>
         <div className={styles.exportControls}>
