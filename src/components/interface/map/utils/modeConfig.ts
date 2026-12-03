@@ -480,8 +480,8 @@ const REPORT_CONFIG: ModeConfig = {
     labelFontSize: 16,
   },
   scaleBar: {
-    fontScale: 1.5,
-    barHeight: 6,
+    fontScale: 1,
+    barHeight: 5,
     showTickLabels: true,
   },
   dataLayer: {

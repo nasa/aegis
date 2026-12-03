@@ -1,6 +1,5 @@
 /*
- * Assets report: summary header, static map image, placed-asset table, and the
- * minor not-placed list.
+ * Assets report: summary header, then the static map image beside the asset table.
  */
 
 .page {
@@ -40,13 +39,30 @@
   color: var(--error);
 }
 
+.content {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
 .mapSection {
-  margin-bottom: 12px;
+  flex: 0 1 560px;
+  min-width: 320px;
 }
 
 .mapImageContainer {
   position: relative;
-  max-width: 1200px;
+}
+
+.tableSection {
+  flex: 1 1 480px;
+  min-width: 0;
+}
+
+.tableControls {
+  margin-bottom: 4px;
 }
 
 .mapImage {
@@ -78,12 +94,6 @@
   text-align: center;
 }
 
-.sectionTitle {
-  margin: 0 0 4px 0;
-  font-size: 1.05em;
-  font-weight: 600;
-}
-
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -111,7 +121,6 @@
   font-weight: 500;
 }
 
-.hiddenNote,
 .secondaryText {
   color: var(--grey4);
   font-size: 0.9em;
@@ -125,18 +134,4 @@
 
 .emptyText {
   color: var(--grey4);
-}
-
-.notPlaced {
-  margin-top: 16px;
-  color: var(--grey4);
-  font-size: 0.9em;
-}
-
-.notPlacedTitle {
-  font-weight: 600;
-}
-
-.notPlacedNames {
-  overflow-wrap: anywhere;
 }
