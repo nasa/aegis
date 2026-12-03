@@ -6,6 +6,7 @@ import { LastEditedNumeric } from "components/interface/_global-elements";
 import assetStyles from "./map-menu-assets.module.css";
 import posStyles from "./map-menu-pos.module.css";
 import { PositionWalkback } from "./map-menu-pos-walkback";
+import { useSyncFieldTextWithEditValues } from "./map-menu-assets-editor";
 import {
   Button,
   InLineEditInput,
@@ -156,33 +157,9 @@ export const PositionEditor: FunctionComponent<PositionEditorProps> = ({
       : null;
 
   // Show values set outside the fields, such as a map placement or the current PET.
-  const [syncedValues, setSyncedValues] = useState({
-    formattedLocation,
-    uncertaintyMeters: values.uncertaintyMeters,
-    petSeconds: values.petSeconds,
-  });
-  const locationChanged = syncedValues.formattedLocation !== formattedLocation;
-  const radiusChanged = syncedValues.uncertaintyMeters !== values.uncertaintyMeters;
-  const petChanged = syncedValues.petSeconds !== values.petSeconds;
-  if (locationChanged || radiusChanged || petChanged) {
-    setSyncedValues({
-      formattedLocation,
-      uncertaintyMeters: values.uncertaintyMeters,
-      petSeconds: values.petSeconds,
-    });
-    setFieldText((previous) => {
-      let next = previous;
-      if (locationChanged) next = { ...next, coordinates: formattedLocation };
-      if (radiusChanged && Number(next.radius) !== values.uncertaintyMeters) {
-        next = { ...next, radius: String(values.uncertaintyMeters) };
-      }
-      if (petChanged && parsePetSeconds(next.pet) !== values.petSeconds) {
-        next = { ...next, pet: formattedPet };
-      }
-      return next;
-    });
-    if (locationChanged) setSubmitError(null);
-  }
+  useSyncFieldTextWithEditValues(setFieldText, { formattedLocation, formattedPet, values }, () =>
+    setSubmitError(null)
+  );
 
   const radiusError =
     composeValidators(...RADIUS_VALIDATORS)(radiusText, {}) ||

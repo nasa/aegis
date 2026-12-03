@@ -32,13 +32,20 @@ const STMEdit: FunctionComponent<{
   const [userSelectedLevel1Uuid, setSelectedLevel1Uuid] = useState<string>(null);
   const [userSelectedLevel2Uuid, setSelectedLevel2Uuid] = useState<string>(null);
 
-  //default to the first level1, and the first level2 under the selected level1, until the user picks one
-  const selectedLevel1Uuid =
-    allLevel1s?.length > 0 ? (userSelectedLevel1Uuid ?? allLevel1s[0].uuid) : null;
-  const selectedLevel2Uuid =
-    userSelectedLevel2Uuid ??
-    allLevel2s.find((level2) => level2.level1Uuid === selectedLevel1Uuid)?.uuid ??
-    null;
+  //default to the first level1, and the first level2 under the selected level1, until the user
+  //picks one. A user selection that was deleted, or a level2 that is not under the selected
+  //level1, falls back to the default so new children are never added under a deleted parent.
+  const selectedLevel1Uuid = allLevel1s?.some((level1) => level1.uuid === userSelectedLevel1Uuid)
+    ? userSelectedLevel1Uuid
+    : (allLevel1s?.[0]?.uuid ?? null);
+  const level2sUnderSelectedLevel1 = allLevel2s.filter(
+    (level2) => level2.level1Uuid === selectedLevel1Uuid
+  );
+  const selectedLevel2Uuid = level2sUnderSelectedLevel1.some(
+    (level2) => level2.uuid === userSelectedLevel2Uuid
+  )
+    ? userSelectedLevel2Uuid
+    : (level2sUnderSelectedLevel1[0]?.uuid ?? null);
 
   return (
     <>

@@ -31,7 +31,9 @@ export interface FollowModeSettings {
 
 export interface FollowModeSetters {
   setFollowMode: Dispatch<SetStateAction<boolean>>;
-  setFollowModeOptions: Dispatch<SetStateAction<MapFollowOptions>>;
+  // Takes a full options object. An updater function is not accepted because the stored
+  // state holds only user-set entries, not the derived options consumers read.
+  setFollowModeOptions: (followModeOptions: MapFollowOptions) => void;
 }
 
 const FollowModeContext = createContext<FollowModeSettings | null>(null);
