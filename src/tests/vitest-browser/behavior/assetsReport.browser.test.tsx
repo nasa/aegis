@@ -30,14 +30,14 @@ async function selectPreset(page: Page, name: string): Promise<void> {
     .toMatchTextContent(exactText(name));
 }
 
-function placedRowTexts(page: Page): string[] {
+function rowTexts(page: Page): string[] {
   return page
-    .getByTestId("assets-report-placed-row")
+    .getByTestId("assets-report-row")
     .elements()
     .map((row) => row.textContent ?? "");
 }
 
-function placedRowNames(page: Page): string[] {
+function rowNames(page: Page): string[] {
   return page
     .getByTestId("assets-report-asset-name")
     .elements()
@@ -54,11 +54,15 @@ function useReportsActionSystem(doc: Mission): void {
   doc.actionDefinitions = { verbs: {}, nouns: {}, adjectives: {} };
 }
 
+function showNotPlacedCheckbox(page: Page) {
+  return page.getByText("Show assets not placed", { exact: true });
+}
+
 function exportButton(page: Page) {
   return page.getByLabelText("Export assets report PDF", { exact: true });
 }
 
-test("assets report groups assets, maps only placed assets with labels and grid, and refreshes after asset and preset changes", async ({
+test("assets report lists placed assets, maps only them with labels and grid, and refreshes after asset and preset changes", async ({
   page,
   mission,
 }) => {
@@ -93,25 +97,38 @@ test("assets report groups assets, maps only placed assets with labels and grid,
 
   await expect
     .element(page.getByTestId("assets-report-summary"))
-    .toMatchTextContent(
-      exactText(`Map preset: ${MISSION_NAMES.presetA} · 2 placed · 1 not placed`)
-    );
-  // Placed assets are name-sorted; the hidden one is listed and marked.
-  await expect.poll(() => placedRowNames(page)).toEqual(["Beacon", "Core sampler"]);
-  const [beaconRow, samplerRow] = placedRowTexts(page);
+    .toMatchTextContent(exactText(`Map preset: ${MISSION_NAMES.presetA} · 2 placed`));
+  // Placed assets are name-sorted; the hidden one is listed and marked. Unplaced ones are not.
+  await expect.poll(() => rowNames(page)).toEqual(["Beacon", "Core sampler"]);
+  const [beaconRow, samplerRow] = rowTexts(page);
   expect(beaconRow).toContain("Beacon");
   expect(beaconRow).toContain("Hidden on map");
   expect(samplerRow).toContain("Core sampler");
   expect(samplerRow).toContain("0.001200, 0.001800");
   expect(samplerRow).toContain("12.3 m");
   expect(samplerRow).toContain("5 m");
-  expect(samplerRow).toContain(`${MISSION_NAMES.evaA} / ${MISSION_NAMES.rexA}`);
-  expect(samplerRow).toContain("+01:02:05");
-  expect(samplerRow).toContain("2026-10-24 12:00:00");
+  // PET and its EVA / REX share one cell; the last-edited time is not shown.
+  const samplerCells = page.getByTestId("assets-report-row").elements()[1].querySelectorAll("td");
+  expect(samplerCells).toHaveLength(6);
+  expect(samplerCells[4].textContent).toBe(
+    `+01:02:05${MISSION_NAMES.evaA} / ${MISSION_NAMES.rexA}`
+  );
+  expect(samplerRow).not.toContain("2026-10-24");
   expect(samplerRow).toContain("Left at the ridge");
-  await expect
-    .element(page.getByTestId("assets-report-not-placed"))
-    .toMatchTextContent(exactText("Not Placed (1)Spare bag"));
+  expect(page.getByText("Spare bag").query()).toBeNull();
+  expect(
+    page
+      .getByText(/not placed/i)
+      .elements()
+      .map((element) => element.textContent)
+  ).toEqual(["Show assets not placed"]);
+
+  // Checking the box adds the unplaced assets to the table, after the placed ones.
+  await showNotPlacedCheckbox(page).click();
+  await expect.poll(() => rowNames(page)).toEqual(["Beacon", "Core sampler", "Spare bag"]);
+  expect(rowTexts(page)[2]).toContain("Not placed");
+  await showNotPlacedCheckbox(page).click();
+  await expect.poll(() => rowNames(page)).toEqual(["Beacon", "Core sampler"]);
 
   // The static image is a JPEG capture of a map that holds only assets, their labels and the grid.
   await expect.element(page.getByTestId("assets-report-map-image")).toBeVisible();
@@ -139,6 +156,10 @@ test("assets report groups assets, maps only placed assets with labels and grid,
   }
   expect(reportFeatures.some((feature) => feature.geometryType === "LineString")).toBe(true);
   expect(reportFeatures.some((feature) => feature.id === spareBag)).toBe(false);
+  // The lander always draws, at the mission's lander location.
+  const lander = reportFeatures.find((feature) => feature.id === "lander");
+  expect(lander?.geometryType).toBe("Point");
+  expect(lander?.visible).toBe(true);
 
   // A change while the report is open produces a new capture.
   const firstImage = mapImageSource(page);
@@ -158,11 +179,8 @@ test("assets report groups assets, maps only placed assets with labels and grid,
   await openAssetsReport(page);
   await expect
     .element(page.getByTestId("assets-report-summary"))
-    .toMatchTextContent(
-      exactText(`Map preset: ${MISSION_NAMES.presetB} · 3 placed · 0 not placed`)
-    );
-  await expect.poll(() => placedRowNames(page)).toEqual(["Beacon", "Core drill", "Spare bag"]);
-  await expect.element(page.getByTestId("assets-report-not-placed")).not.toBeInTheDocument();
+    .toMatchTextContent(exactText(`Map preset: ${MISSION_NAMES.presetB} · 3 placed`));
+  await expect.poll(() => rowNames(page)).toEqual(["Beacon", "Core drill", "Spare bag"]);
   await expect.element(page.getByTestId("assets-report-map-image")).toBeVisible();
   await expect
     .poll(() =>
@@ -174,7 +192,7 @@ test("assets report groups assets, maps only placed assets with labels and grid,
     .toEqual(["Beacon", "Core drill", "Spare bag"]);
 });
 
-test("assets report exports a PDF with the map, placed assets and not placed assets", async ({
+test("assets report PDF has the map on page 1 and the table rows shown in the report", async ({
   page,
   mission,
 }) => {
@@ -202,16 +220,33 @@ test("assets report exports a PDF with the map, placed assets and not placed ass
   expect(pdfText.startsWith("%PDF-")).toBe(true);
   expect(pdfText).toContain("(Assets Report)");
   expect(pdfText).toContain(`(Map preset: ${MISSION_NAMES.presetA})`);
-  expect(pdfText).toContain("(Placed Assets \\(1\\))");
+  expect(pdfText).not.toMatch(/\(\d+ placed\)/);
+  // The local generation time is in the lower right of both pages, with no label or UTC suffix.
+  expect(pdfText.match(/\(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\)/g)).toHaveLength(2);
+  expect(pdfText).not.toContain("Generated");
+  expect(pdfText).not.toContain("UTC");
+  expect(pdfText).toContain("(Assets \\(1\\))");
+  expect(pdfText).toContain("(PET \\(EVA / REX\\))");
+  expect(pdfText).not.toContain("(Last Edited");
   expect(pdfText).toContain("(Core sampler)");
   expect(pdfText).toContain("(+01:02:05)");
-  expect(pdfText).toContain("(Not Placed \\(1\\))");
-  expect(pdfText).toContain("(Spare bag)");
+  expect(pdfText).not.toContain("(Spare bag)");
+  expect(pdfText).not.toMatch(/not placed/i);
   // The captured map is embedded as a JPEG image.
   expect(pdfText).toContain("/Filter /DCTDecode");
+
+  // With unplaced assets shown, the PDF table includes them too.
+  await showNotPlacedCheckbox(page).click();
+  await expect.poll(() => rowNames(page)).toEqual(["Core sampler", "Spare bag"]);
+  const withNotPlaced = await (
+    await mission.captureDownload(() => exportButton(page).click())
+  ).text();
+  expect(withNotPlaced).toContain("(Assets \\(2\\))");
+  expect(withNotPlaced).toContain("(Spare bag)");
+  expect(withNotPlaced).toContain("(Not placed)");
 });
 
-test("assets report without placed assets has no map and still exports the not placed list", async ({
+test("assets report without placed assets has no map and shows unplaced assets only when asked", async ({
   page,
   mission,
 }) => {
@@ -233,6 +268,9 @@ test("assets report without placed assets has no map and still exports the not p
   const download = await mission.captureDownload(() => exportButton(page).click());
   const pdfText = await download.text();
   expect(pdfText).toContain("(No assets have been placed, so there is no map.)");
-  expect(pdfText).toContain("(Spare bag)");
+  expect(pdfText).not.toContain("(Spare bag)");
   expect(pdfText).not.toContain("/Filter /DCTDecode");
+
+  await showNotPlacedCheckbox(page).click();
+  await expect.poll(() => rowNames(page)).toEqual(["Spare bag"]);
 });

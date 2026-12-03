@@ -83,6 +83,8 @@ interface AssetReportRow {
   name: string;
   /** Emoji code point string; the default icon when the asset has none. */
   icon: string;
+  /** Whether the asset has a location. */
+  placed: boolean;
   /** Location in the mission's grid, or lat/lng when it has none. Empty when not placed. */
   gridLocation: string;
   /** "lat, lng"; empty when not placed. */
@@ -99,8 +101,6 @@ interface AssetReportRow {
   notes: string;
   /** Which visibility flag hides the asset on the mission maps, if any. */
   hiddenReason: AssetHiddenReason;
-  /** UTC "yyyy-mm-dd hh:mm:ss" of the last edit (creation when never edited). */
-  lastEditedUtc: string;
 }
 
 /** Assets report rows, split by whether each asset has a location. Each group is name-sorted. */

@@ -37,18 +37,18 @@ one concern (one layer, one interaction, one overlay) and reconciles it against 
 | `AegisMapEditor.tsx`    | `"editor"`    | Full feature set. Self-wraps `FeatureSourcesProvider`. Only editor has POI/measurement/interaction/highlight/timeline behaviors and zoom controls.                                                                                                                                         |
 | `AegisMapDashboard.tsx` | `"dashboard"` | Adds `FollowModeProvider` + `FollowMode` behavior. No editing behaviors.                                                                                                                                                                                                                   |
 | `AegisMapMinimap.tsx`   | `"minimap"`   | Stripped down. Adds `BigMapBoundsBox` + `AutoFitBounds`. Non-interactive. Has no eyeball menu, but mirrors the dashboard menu's scale-bar, traverse-arrow, and Assets toggles via `DashboardBoundsProvider` (see §2). Assets never draw here (`MODE_CONFIGS.minimap.asset.show` is false). |
-| `AegisMapReport.tsx`    | `"report"`    | Offscreen map the Assets report captures as a JPEG (see below). Self-wraps `FeatureSourcesProvider` and `FixedMapMenuProvider`. Mounts only `TileLayers`, `Grid`, `AssetUncertainty`, `AssetMarkers`, `MarkerLabels`. Non-interactive.                                                     |
+| `AegisMapReport.tsx`    | `"report"`    | Offscreen map the Assets report captures as a JPEG (see below). Self-wraps `FeatureSourcesProvider` and `FixedMapMenuProvider`. Mounts only `TileLayers`, `Grid`, `AssetUncertainty`, `AssetMarkers`, `LanderMarker`, `MarkerLabels`. Non-interactive.                                     |
 
 `MapMode` is defined in `src/typings/map/ol.d.ts` (`"editor" | "dashboard" | "minimap" | "report"`).
 
 **Report map capture (`AegisMapReport`).** Portaled to `document.body` in a fixed 1600×1000 CSS px
 container outside the viewport, so the image does not depend on the pane size. It fits the view
-to every placed asset (buffered by each uncertainty radius) and never zooms closer than
+to every placed asset (buffered by each uncertainty radius) and the lander, and never zooms closer than
 0.1 ground m/px, measured with `getGroundMetersPerPixel` so it holds in every projection. After
 each `rendercomplete` that is not followed by a `loadstart` for 600 ms, it calls `renderSync()` and
 composites every `.ol-layer canvas` (opacity + CSS transform, OL's export-map method) inside
 `postcompose`, because WebGL (COG) canvases are only readable in the task that drew them. The
-capture's own `rendercomplete` is ignored. A scale bar is drawn onto the image. A 20 s fallback
+capture's own `rendercomplete` is ignored. A scale bar is drawn onto the image to look like the on-screen `ScaleBar` (outlined white tick labels over white/dark segments, no background, page font, `MODE_CONFIGS.report.scaleBar` = the editor's values). A 20 s fallback
 captures with `complete: false` if a load never finishes. A tile served without CORS headers taints
 the canvas; `toDataURL` then throws and the report shows an error instead of an image. Any
 re-render (asset edit, preset switch) produces a new capture; the caller's `refreshKey` forces a
