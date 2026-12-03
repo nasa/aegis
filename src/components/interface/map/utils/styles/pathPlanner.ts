@@ -45,7 +45,7 @@ function pinStyle(color: string, label: "S" | "G", blocked: boolean): Style {
   return style;
 }
 
-/** A small marker on midpoint `index` (1-based vertex index); red when blocked. */
+/** Midpoint `index` (1-based vertex index), numbered as in the panel; red when blocked. */
 function midpointStyle(color: string, index: number, blocked: boolean): Style {
   const key = `${color}|m${index}|${blocked}`;
   let style = pinCache.get(key);
@@ -56,9 +56,14 @@ function midpointStyle(color: string, index: number, blocked: boolean): Style {
         return coords && index < coords.length - 1 ? new Point(coords[index]) : undefined;
       },
       image: new CircleStyle({
-        radius: 5,
+        radius: 7,
         fill: new Fill({ color: blocked ? BLOCKED_COLOR : color }),
         stroke: new Stroke({ color: "#ffffff", width: 2 }),
+      }),
+      text: new Text({
+        text: String(index),
+        font: "bold 9px sans-serif",
+        fill: new Fill({ color: "#000000" }),
       }),
       zIndex: 9,
     });
@@ -68,7 +73,7 @@ function midpointStyle(color: string, index: number, blocked: boolean): Style {
 }
 
 /**
- * Start and goal pins, and a marker on each midpoint. `vertexCount` is the line's vertex
+ * Start and goal pins, and a numbered marker on each midpoint. `vertexCount` is the line's vertex
  * count; `blockedKey` is the comma-joined blocked point indices, e.g. "0,2".
  */
 export function pathPlanPinStyles(color: string, vertexCount: number, blockedKey: string): Style[] {

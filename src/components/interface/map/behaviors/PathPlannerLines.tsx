@@ -2,7 +2,7 @@
  * PathPlannerLines — behavior component for Newton Path Planner plans (editor only).
  *
  * Draws the selected plan's straight line through its start, midpoints and goal in the
- * Measure style, with S/G pins and midpoint markers (id = plan uuid; the feature
+ * Measure style, with S/G pins and numbered midpoint markers (id = plan uuid; the feature
  * `editPolyline` modifies) and, once Newton answers, its A*
  * path (id `newton-${uuid}`). The last path found stays, greyed out, while newer points are
  * planned, until a new path replaces it. Clicking either
