@@ -7,8 +7,8 @@
  * and every consumer must guard against undefined. With emptyDoc the return type
  * narrows to `TSel`, giving consumers a guaranteed initial value.
  *
- * Callers can pass inline emptyDoc object literals: the selection is re-gated by
- * isEqual, so a new emptyDoc reference does not produce a new value or a render loop.
+ * Callers can pass inline emptyDoc object literals: getSnapshot caches the selection
+ * per (doc, selector) pair, so a new emptyDoc reference does not cause a render loop.
  */
 import * as React from "react";
 import { act } from "react";

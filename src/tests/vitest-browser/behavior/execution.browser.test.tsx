@@ -79,8 +79,9 @@ async function observePetTickWindow(): Promise<void> {
 
 /** Reads the label of the timeline's green PET marker, or null when it is not drawn. */
 function timelinePetMarkerLabel(): string | null {
-  const petLine = paper.project
-    ?.getItems({ name: "lineMarker" })
+  // Search every paper project because other canvases, such as the measure tool, also call paper.setup.
+  const petLine = paper.projects
+    .flatMap((project) => project.getItems({ name: "lineMarker" }))
     .find((item) => item.strokeColor?.toCSS(true) === "#52f075");
   const label = petLine?.parent.children.find((item) => item instanceof paper.PointText);
   return (label as paper.PointText | undefined)?.content ?? null;

@@ -85,8 +85,7 @@ function getStore<TDoc extends SupportedDocTypes>(handle: DocHandle<TDoc>): Hand
  *    the Automerge handle is still resolving. emptyDoc is used as a fallback
  *    so consumers get a guaranteed initial value and don't need to null-guard.
  *    An inline emptyDoc literal changes getSnapshot's identity on every render, but
- *    the selection is re-gated by isEqual, so equal selections keep their previous
- *    reference and useSyncExternalStore does not loop.
+ *    it is safe because getSnapshot caches the selection per (doc, selector) pair.
  *
  * 2. WITHOUT emptyDoc → return type is `TSel | undefined`.
  *    Consumer must handle the undefined case while the handle is unresolved.
