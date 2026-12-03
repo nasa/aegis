@@ -83,7 +83,7 @@ const buildMockMission = (overrides: { evas?: Eva[]; rexes?: Rex[]; name?: strin
 const asPlannedEva = generateBlankEVA({
   name: "Vitest As-Planned EVA",
 });
-// REX EVA copy — shares refUuid with the as-planned EVA but, like real REX EVAs, has no name.
+/** REX EVA copy — shares refUuid with the as-planned EVA but, like real REX EVAs, has no name. */
 const rexEva = generateBlankEVA({
   name: "",
   refUuid: asPlannedEva.refUuid,

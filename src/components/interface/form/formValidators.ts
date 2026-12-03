@@ -195,7 +195,7 @@ export const validators = {
   mustBeISOString,
 };
 
-// UseFieldConfig<any>.validate?: FieldValidator<any>
+/** UseFieldConfig<any>.validate?: FieldValidator<any> */
 export const composeValidators = (...validators: FieldValidator<unknown>[]) => {
   return (
     // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types, @typescript-eslint/no-explicit-any

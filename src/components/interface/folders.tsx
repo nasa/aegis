@@ -77,7 +77,7 @@ export const deleteFolder = (folderUuid: string): void => {
   }
 };
 
-// Generic draggable item component
+/** Generic draggable item component */
 const DraggableItem = ({
   itemUuid,
   children,
@@ -119,7 +119,7 @@ const DraggableItem = ({
   );
 };
 
-// Add FolderMenu component before FolderComponent
+/** Add FolderMenu component before FolderComponent */
 const FolderMenu: FunctionComponent<{
   folder: Folder;
   folderInterface: FolderInterface;
@@ -233,7 +233,7 @@ const FolderMenu: FunctionComponent<{
   );
 };
 
-// Generic folder component
+/** Generic folder component */
 const FolderComponent = ({
   folder,
   folderInterface,
@@ -369,7 +369,7 @@ const FolderComponent = ({
   );
 };
 
-// Root droppable area component
+/** Root droppable area component */
 const RootDroppableArea: FunctionComponent<{ children: ReactNode; canEdit: boolean }> = ({
   children,
   canEdit,
@@ -399,7 +399,7 @@ const RootDroppableArea: FunctionComponent<{ children: ReactNode; canEdit: boole
   );
 };
 
-// Main Folders component
+/** Main Folders component */
 export const FolderOrganizer = ({
   itemUuids,
   renderItem,

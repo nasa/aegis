@@ -43,7 +43,7 @@ export const thunkCancelMarkerMapDirective = appCreateAsyncThunk<void>(
   }
 );
 
-// The delayed start of the most recent thunkUpdateMapDirective call, if it has not fired yet.
+/** The delayed start of the most recent thunkUpdateMapDirective call, if it has not fired yet. */
 let pendingDirectiveTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Drop a directive that thunkUpdateMapDirective has scheduled but not yet applied. */

@@ -56,7 +56,7 @@ vi.mock("components/interface/map/hooks/useCoordConverters", () => ({
   }),
 }));
 
-// Mutable mission-doc fixture
+/** Mutable mission-doc fixture */
 const mockMissionDoc: Partial<Mission> & {
   circleDefinitions: CircleDefinitions | null;
   landerLocation: AEGISPoint | null;

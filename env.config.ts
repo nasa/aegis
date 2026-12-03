@@ -127,15 +127,17 @@ export const config: DotenvConfig<typeof environments> = {
     },
   },
 
-  // Ultimately need to alter this based on what server we're on (prod/int/dev). Currently this override
-  // happens in the pipeline deploy script. `INSERT_SUBDOMAIN` that gets replaced
-  // with the appropriate subdomain during deploy.
+  /**
+   * Ultimately need to alter this based on what server we're on (prod/int/dev). Currently this override
+   * happens in the pipeline deploy script. `INSERT_SUBDOMAIN` that gets replaced
+   * with the appropriate subdomain during deploy.
+   */
   OAUTH2_PROXY_REDIRECT_URL: {
     local: "https://aegis-local.fit.nasa.gov/api/v1/auth/nasalp/adfs/oidc/login",
     default: "https://INSERT_SUBDOMAIN.fit.nasa.gov/api/v1/auth/nasalp/adfs/oidc/login",
   },
   REDIS_CACHE_DIR: { local: "./.local/redis", default: "/d1/aegis/redis" },
-  // Mock up the user when running in non-docker local dev or else JWT errors will occur
+  /** Mock up the user when running in non-docker local dev or else JWT errors will occur */
   MOCK_USER: {
     local: "true",
     test: "true",
@@ -219,56 +221,68 @@ export const config: DotenvConfig<typeof environments> = {
   // routed through the server) logs should be sent to the logging server.
   LOG_ENABLE_APP_LOGGING: { local: "false", test: "false", default: "true" },
 
-  // Unique ID for each app, for logging server search/filtering. This should
-  // be as short as possible. It gets put in the syslog "tag" field alongside
-  // other data, and the max length for tags is 32 characters, so keeping this
-  // short lowers the risk of exceeding the tags max length.
-  //
-  // DO NOT include a double dash, e.g. --. This would break the filters in
-  // Logstash.
-  //
-  // Also used by the @emss/logger package
+  /**
+   * Unique ID for each app, for logging server search/filtering. This should
+   * be as short as possible. It gets put in the syslog "tag" field alongside
+   * other data, and the max length for tags is 32 characters, so keeping this
+   * short lowers the risk of exceeding the tags max length.
+   *
+   * DO NOT include a double dash, e.g. --. This would break the filters in
+   * Logstash.
+   *
+   * Also used by the @emss/logger package
+   */
   LOG_DATA_APP_ID: { default: "aegis" },
 
-  // Identifier for the server, e.g. `prod`, `carbon`, `local-dev`, etc.
-  // Used by Rsyslog to mark container log messages, as well as by @emss/logger
+  /**
+   * Identifier for the server, e.g. `prod`, `carbon`, `local-dev`, etc.
+   * Used by Rsyslog to mark container log messages, as well as by @emss/logger
+   */
   LOG_DATA_SERVER_NAME: {
     local: "local-dev",
 
-    // gets altered at deploy-time depending on what server is being deployed
+    /** gets altered at deploy-time depending on what server is being deployed */
     default: "INSERT_LOG_DATA_SERVER_NAME",
   },
 
-  // Used by @emss/logger package to determine destination for application logs
-  // LOG_SERVER_HTTP_ENDPOINT is for _application logs_, e.g. when in the app
-  // we do something like `clientLogger.info(...)`. It _IS_ possible to log
-  // from local dev to logging servers in FIT, because application logs go
-  // through the FIT proxy.
+  /**
+   * Used by @emss/logger package to determine destination for application logs
+   * LOG_SERVER_HTTP_ENDPOINT is for _application logs_, e.g. when in the app
+   * we do something like `clientLogger.info(...)`. It _IS_ possible to log
+   * from local dev to logging servers in FIT, because application logs go
+   * through the FIT proxy.
+   */
   LOG_SERVER_HTTP_ENDPOINT: {
-    // When logging in local dev, you have some options:
-    //
-    // 1. Log to the prod log server:
-    //    local: "https://emss-logging.fit.nasa.gov/applog",
-    // 2. Log to a dev server with emss/logs deployed:
-    //    local: "https://carbon-emss-dev.fit.nasa.gov/applog"
-    // 3. Log to a locally-running log server running on port 9443:
-    //    local: "https://localhost:9443/applog"
-    //    (this may be problematic if we disallow insecure certs in emss/packages,
-    //    "logger" package, as you'll need to setup a trusted cert)
+    /**
+     * When logging in local dev, you have some options:
+     *
+     * 1. Log to the prod log server:
+     *    local: "https://emss-logging.fit.nasa.gov/applog",
+     * 2. Log to a dev server with emss/logs deployed:
+     *    local: "https://carbon-emss-dev.fit.nasa.gov/applog"
+     * 3. Log to a locally-running log server running on port 9443:
+     *    local: "https://localhost:9443/applog"
+     *    (this may be problematic if we disallow insecure certs in emss/packages,
+     *    "logger" package, as you'll need to setup a trusted cert)
+     */
     local: "https://emss-logging.fit.nasa.gov/applog",
 
-    // Send this app's logs to a location in FIT. Typically this will be to the
-    // emss-logging server, but could also be to dev servers running emss/logs
-    // app. Examples:
-    //
-    // - "https://emss-logging.fit.nasa.gov/applog" (typical value, emss-logging server)
-    // - "https://carbon-emss-dev.fit.nasa.gov/applog" (logging to carbon-emss-dev if emss/logs is running there)
+    /**
+     * Send this app's logs to a location in FIT. Typically this will be to the
+     * emss-logging server, but could also be to dev servers running emss/logs
+     * app. Examples:
+     *
+     * - "https://emss-logging.fit.nasa.gov/applog" (typical value, emss-logging server)
+     * - "https://carbon-emss-dev.fit.nasa.gov/applog" (logging to carbon-emss-dev if emss/logs is running there)
+     */
     default: "https://emss-logging.fit.nasa.gov/applog",
   },
 
-  // This is where each container's logging.options.syslog-address points to.
-  // It will pretty much always be a location on the host, which will then
-  // forward the logs on to a remote location.
+  /**
+   * This is where each container's logging.options.syslog-address points to.
+   * It will pretty much always be a location on the host, which will then
+   * forward the logs on to a remote location.
+   */
   LOG_INTERNAL_ENDPOINT: {
     // In local dev on Windows, generally we want to keep the same value as FIT
     // because the UDP address won't care if the log messages fail to reach
@@ -278,7 +292,7 @@ export const config: DotenvConfig<typeof environments> = {
     // server, running on port 9602.
     // local: "tcp://host.docker.internal:9602",
 
-    // For FIT, send to host machine's Rsyslog
+    /** For FIT, send to host machine's Rsyslog */
     default: "udp://127.0.0.1:514",
   },
   /**

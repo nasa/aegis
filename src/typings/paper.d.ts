@@ -120,7 +120,7 @@ interface EVASequenceItemForTimeline extends EvaSequenceItem {
   icon?: string;
 }
 
-//Does not reflect the store values. Contains subdivided segments for drawing more accurate graph lines
+/** Does not reflect the store values. Contains subdivided segments for drawing more accurate graph lines */
 interface Path_PaperJS {
   subdividedPath: AEGISPoint[];
   subdividedDistMeters: number[];

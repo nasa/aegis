@@ -13,7 +13,7 @@ import { useMissionDocSelector } from "utils/useDocSelector";
 import { thunkCreateFolder } from "store/thunk/thunkFolder";
 import { thunkEditAsset, thunkAddAsset, thunkCancelAssetEdit } from "store/thunk/thunkAsset";
 
-// Content of the "Assets" tab in the floating Rex Menu widget on the map.
+/** Content of the "Assets" tab in the floating Rex Menu widget on the map. */
 export const MapAssetsMenu: FunctionComponent = () => {
   const dispatch = useAppDispatch();
   const canEdit = useAppSelector((s) => !!s.user.missionPerms?.permissions.edit, refEqual);

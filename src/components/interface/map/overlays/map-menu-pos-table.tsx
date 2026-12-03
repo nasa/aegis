@@ -54,8 +54,10 @@ function getPosTypeNames(rex: Rex, entry: PosEntry): string[] {
     .map((type) => type.name);
 }
 
-// Each pos type's latest entry is pinned above the collapsible list of older positions.
-// Both groups are newest-first by PET.
+/**
+ * Each pos type's latest entry is pinned above the collapsible list of older positions.
+ * Both groups are newest-first by PET.
+ */
 export const PositionTable: FunctionComponent<Props> = ({
   rex,
   hasEditPermission,

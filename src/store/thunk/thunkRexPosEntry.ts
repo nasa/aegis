@@ -29,7 +29,7 @@ import {
 import { cancelPendingMapDirective, thunkUpdateMapDirective } from "./thunkMap";
 import { thunkFetchPointElevation } from "./thunkTerrainProfile";
 
-// Elevation fetches still in flight, keyed by pos entry uuid. Save waits for them to settle.
+/** Elevation fetches still in flight, keyed by pos entry uuid. Save waits for them to settle. */
 const pendingElevationFetches = new Map<string, Promise<void>>();
 
 /** Use the most recently created entry's source, else "Task", else the first source. */

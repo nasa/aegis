@@ -31,7 +31,7 @@ function keyPrefixRange(keyPrefix: StorageKey): [Buffer[], Buffer[]] {
 }
 
 export class PostgresStorageAdapter implements StorageAdapterInterface {
-  // Synchronous notification only: listeners must not await a repo flush inside save().
+  /** Synchronous notification only: listeners must not await a repo flush inside save(). */
   onDocumentSaved?: (documentId: DocumentId) => void;
   private pool: pg.Pool;
   private tableName: string;

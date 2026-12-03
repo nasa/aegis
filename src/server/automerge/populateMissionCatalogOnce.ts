@@ -3,7 +3,7 @@ import { getUnindexedMissionListings, createMissionSummary } from "./missionCata
 import { releaseMissionDocument } from "./releaseMissionDocument";
 import { serverLogger } from "utils/logging/serverLogger";
 
-// TEMPORARY: remove this function and its startup call in the next MR after catalog rollout.
+/** TEMPORARY: remove this function and its startup call in the next MR after catalog rollout. */
 export async function populateMissionCatalogOnce(repo: Repo, missionIds?: number[]): Promise<void> {
   const pending = (await getUnindexedMissionListings()).filter(
     (listing) => !missionIds || missionIds.includes(listing.missionId)

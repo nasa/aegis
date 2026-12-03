@@ -32,7 +32,7 @@ import {
 } from "operations/apply/apply-asset";
 import { getAccurateNow } from "utils/formatting";
 
-// Elevation fetches still in flight, keyed by asset uuid. Save waits for them to settle.
+/** Elevation fetches still in flight, keyed by asset uuid. Save waits for them to settle. */
 const pendingElevationFetches = new Map<string, Promise<void>>();
 
 /** The most recently created asset (`createdAt`, uuid tie-breaker), or null. */

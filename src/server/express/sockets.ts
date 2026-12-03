@@ -186,7 +186,7 @@ export const setupSocketIO = (): void => {
   );
 };
 
-// build the heartbeat message sent every 10 seconds to clients
+/** build the heartbeat message sent every 10 seconds to clients */
 const getStatusFromServer = (missionId: number): StatusFromServer => {
   let editorCounts = 0;
   let viewerCounts = 0;

@@ -5,7 +5,7 @@ import { globalValues } from "server/express/global";
 import { RasterSamplingWorkerPoolSupersededError } from "server/raster/rasterSamplingWorkerPool";
 import { serverLogger } from "utils/logging/serverLogger";
 
-// Only pending work is held in memory. Completed profiles live in the database.
+/** Only pending work is held in memory. Completed profiles live in the database. */
 const pendingEntityWork = new Map<number, Map<string, Promise<unknown>>>();
 const latestInputSignatures = new Map<number, Map<string, string>>();
 async function withEntityWorkLock<T>(

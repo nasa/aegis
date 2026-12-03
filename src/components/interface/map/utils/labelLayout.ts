@@ -54,8 +54,10 @@ function rectsOverlap(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-// Grid resolution for union-coverage sampling. 16x8 = 128 samples per label
-// gives stable opacity to ~1% with negligible cost vs full inclusion-exclusion.
+/**
+ * Grid resolution for union-coverage sampling. 16x8 = 128 samples per label
+ * gives stable opacity to ~1% with negligible cost vs full inclusion-exclusion.
+ */
 const COVERAGE_GRID_W = 16;
 const COVERAGE_GRID_H = 8;
 

@@ -21,8 +21,10 @@ const config = {
   port: process.env.DB_PORT ? Number(process.env.DB_PORT) : 5432,
 };
 
-// Connect with retry. GitLab Kubernetes executor doesn't wait for service
-// containers to be ready, only for them to be running.
+/**
+ * Connect with retry. GitLab Kubernetes executor doesn't wait for service
+ * containers to be ready, only for them to be running.
+ */
 const connectWithRetry = async (cfg, deadline) => {
   for (;;) {
     const c = new Client(cfg);
@@ -31,9 +33,7 @@ const connectWithRetry = async (cfg, deadline) => {
       return c;
     } catch (err) {
       if (Date.now() > deadline) throw err;
-      console.log(
-        `postgres not ready (${err.code ?? err.message}); retrying...`,
-      );
+      console.log(`postgres not ready (${err.code ?? err.message}); retrying...`);
       await c.end().catch(() => {});
       await new Promise((r) => setTimeout(r, 2000));
     }

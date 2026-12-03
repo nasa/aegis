@@ -35,15 +35,17 @@ export const config: UserConfig = {
   cacheDir: "../node_modules/.vite",
   plugins: [react(), svgr(), wasm()],
   resolve: {
-    //alias paths so that the import statements are shorter and start from the src folder
+    /** alias paths so that the import statements are shorter and start from the src folder */
     alias: aliases,
   },
-  // Server configurations for running vite as a server (only happens in local dev). On docker/production, nginx serves the front end
+  /** Server configurations for running vite as a server (only happens in local dev). On docker/production, nginx serves the front end */
   server: {
-    // None of these proxies are hit when running under docker:dev because nginx intercepts them
-    // Targets must NOT have a trailing slash: http-proxy-middleware appends the request URL to
-    // target, so a trailing-slash target produces a double-slash path that
-    // won't match the server's strict URL check for the automerge upgrade.
+    /**
+     * None of these proxies are hit when running under docker:dev because nginx intercepts them
+     * Targets must NOT have a trailing slash: http-proxy-middleware appends the request URL to
+     * target, so a trailing-slash target produces a double-slash path that
+     * won't match the server's strict URL check for the automerge upgrade.
+     */
     proxy: {
       "/api/v1": {
         target: "http://localhost:4001",
@@ -66,7 +68,7 @@ export const config: UserConfig = {
       },
     },
     watch: {
-      // During development, ignore these folders for hot reloading
+      /** During development, ignore these folders for hot reloading */
       ignored: ["**/node_modules/**", "**/.local/**", "**/public/**", "**/static/**"],
     },
     host: "0.0.0.0", // all hosts
@@ -80,7 +82,7 @@ export const config: UserConfig = {
     chunkSizeWarningLimit: 1500,
     rolldownOptions: {
       output: {
-        // Creates separate bundles for each group so there isn't one huge bundle.js file
+        /** Creates separate bundles for each group so there isn't one huge bundle.js file */
         manualChunks(id) {
           const chunkGroups: Record<string, string[]> = {
             react: [
@@ -120,15 +122,17 @@ export const config: UserConfig = {
       external: ["path", "os", "crypto"],
     },
   },
-  // build time variables
+  /** build time variables */
   define: {
     __APP_VERSION__: JSON.stringify(packageJSON.version),
-    // In the pipeline, GIT_COMMIT will be populated when the ci job passes it in MAP_ENV_VARS_TO_BUILD_ARGS
-    //   to give it to kaniko docker to use during build. However when running this locally
-    //   with NO docker container, we need to set a default value of "localDev"
+    /**
+     * In the pipeline, GIT_COMMIT will be populated when the ci job passes it in MAP_ENV_VARS_TO_BUILD_ARGS
+     *   to give it to kaniko docker to use during build. However when running this locally
+     *   with NO docker container, we need to set a default value of "localDev"
+     */
     __GIT_COMMIT__: JSON.stringify(process.env.GIT_COMMIT || "localDev"),
   },
 };
 
-// https://vitejs.dev/config/
+/** https://vitejs.dev/config/ */
 export default defineConfig(config);

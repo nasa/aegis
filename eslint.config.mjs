@@ -38,8 +38,10 @@ const LOGGER_METHOD_NAMES = new Set([
   "apiRoute",
 ]);
 
-// logId -> first location it was seen at. Module-level so it persists across every file
-// linted by one ESLint process, which is what makes the uniqueness check project-wide.
+/**
+ * logId -> first location it was seen at. Module-level so it persists across every file
+ * linted by one ESLint process, which is what makes the uniqueness check project-wide.
+ */
 const registeredLogIdLocations = new Map();
 
 /**
@@ -430,8 +432,10 @@ export default [
                 "stage* helpers must receive a Mission as a parameter — they cannot call missionDocHandle.change() or read the live doc directly. See src/operations/README.md.",
             },
             {
-              // Allow only read-only profile-fetching thunks.
-              // Mutation thunks would break the single-.change() atomicity guarantee.
+              /**
+               * Allow only read-only profile-fetching thunks.
+               * Mutation thunks would break the single-.change() atomicity guarantee.
+               */
               group: ["store/thunk/**", "**/store/thunk/**"],
               allowImportNames: ["thunkFetchPointElevation", "thunkFetchTerrainProfile"],
               message:

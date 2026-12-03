@@ -59,7 +59,7 @@ export interface MaestroVisitorDebugEntry {
   connectedAt: number;
 }
 
-// sent by maestro client when joining and stored in server's globalValues
+/** sent by maestro client when joining and stored in server's globalValues */
 export interface MaestroVisitor {
   socketId: string; // identifier for managing the list on server global
   name: string; // name of the maestro server

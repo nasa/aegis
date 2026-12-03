@@ -18,7 +18,7 @@ import {
 const PRIORITY_LABEL_REGEX = /^(?:pri\.?|priority|mission priority)$/i;
 const PRIORITY_PREFIX_REGEX = /^(?:pri\.?|priority|mission priority)\s*:?\s+/i;
 
-// Short SIMD identifiers omit trailing zeros, so SIMD-10 sorts as SIMD-1000.
+/** Short SIMD identifiers omit trailing zeros, so SIMD-10 sorts as SIMD-1000. */
 const padSimdTrace = (trace: string): string =>
   trace.replace(
     /^(SIMD-)(\d{1,3})(?=\.|$)/i,

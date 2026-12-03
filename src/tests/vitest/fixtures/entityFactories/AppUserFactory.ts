@@ -7,7 +7,7 @@ import { convertAppUsersTypeStoreToDb, generateBlankAppUser } from "store/storeU
 
 export default class AppUserFactory extends Factory<App_User_db> {
   model = App_User_db;
-  // use Partial in order to skip the "id" field
+  /** use Partial in order to skip the "id" field */
   definition(): Partial<EntityData<App_User_db>> {
     const storeUser = generateBlankAppUser({
       username: "Vitest testAppUser",

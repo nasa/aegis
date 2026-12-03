@@ -21,8 +21,10 @@ import { initialState as evaInitialState } from "store/eva";
 const confirmSpy = vi.spyOn(window, "confirm").mockImplementation(() => true);
 const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => true);
 
-// Terrain profile fetching always pretends to fail so traverse path generation
-// short-circuits in tests (we don't have a real elevation service).
+/**
+ * Terrain profile fetching always pretends to fail so traverse path generation
+ * short-circuits in tests (we don't have a real elevation service).
+ */
 const mockThunkFetchTerrainProfile = vi.fn().mockReturnValue({
   meta: { requestStatus: "rejected" },
 });
@@ -30,8 +32,10 @@ vi.mock("store/thunk/thunkTerrainProfile", () => ({
   thunkFetchTerrainProfile: () => mockThunkFetchTerrainProfile,
 }));
 
-// Spy on traverse update thunks. We don't care about the path math in these
-// EVA tests, only that the right traverse-uuid get updated as expected.
+/**
+ * Spy on traverse update thunks. We don't care about the path math in these
+ * EVA tests, only that the right traverse-uuid get updated as expected.
+ */
 const mockThunkDocUpdateTraverse = vi.fn();
 const mockThunkDocUpdateTraversesAroundStation = vi.fn();
 vi.mock("store/thunk/thunkTraverse", async () => {

@@ -47,8 +47,10 @@ export const thunkSelectEVASequenceItem = appCreateAsyncThunk<{
   }
 });
 
-// Dispatch actions to reset each slice to its initial state
-// This does not reset ALL slices (ex: user and connection)
+/**
+ * Dispatch actions to reset each slice to its initial state
+ * This does not reset ALL slices (ex: user and connection)
+ */
 export const thunkObliterateMissionSpecificData = appCreateAsyncThunk<void>(
   "cross/obliterateMissionSpecificData",
   async (__, { dispatch }) => {

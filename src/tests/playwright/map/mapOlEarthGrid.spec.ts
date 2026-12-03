@@ -14,9 +14,11 @@ import { minimizeRexMenu, toggleEditMode, waitForPageReady } from "../helpers";
 
 const JSC = { lat: 29.5593, lng: -95.09 };
 
-// Full-style readouts at 10 m, each followed by its scheme tag: Earth ACC (zone, band, 100 km
-// square, 25 km area, then the two condensed axes, e.g. "15RTNDC X51 W77") and canonical MGRS
-// (e.g. "15R TN 9751 7177").
+/**
+ * Full-style readouts at 10 m, each followed by its scheme tag: Earth ACC (zone, band, 100 km
+ * square, 25 km area, then the two condensed axes, e.g. "15RTNDC X51 W77") and canonical MGRS
+ * (e.g. "15R TN 9751 7177").
+ */
 const ACC_READOUT = /^15R[A-Z]{4} [0-9A-Z-]{3} [0-9A-Z-]{3}$/;
 const MGRS_READOUT = /^15R [A-Z]{2} \d{4} \d{4}$/;
 const LAT_LNG_READOUT = /^(-?\d+\.\d{6}), (-?\d+\.\d{6})$/;
@@ -67,7 +69,7 @@ async function deleteMission(request: APIRequestContext, missionId: number): Pro
   expect(response.ok()).toBe(true);
 }
 
-// Teardown runs in its own timeout slot, so the mission is deleted even after a test timeout.
+/** Teardown runs in its own timeout slot, so the mission is deleted even after a test timeout. */
 const test = base.extend<{ missionId: number }>({
   missionId: async ({ page }, provide) => {
     const missionId = await createEarthMission(page.request);

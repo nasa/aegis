@@ -26,7 +26,7 @@ let testMission: Mission;
 let duplicatedMissionId: number;
 let sourceData: MissionSourceData;
 
-// Helper function to omit properties we expect to be different
+/** Helper function to omit properties we expect to be different */
 //eslint-disable-next-line @typescript-eslint/no-explicit-any
 const omitChangingProps = <T extends Record<string, any>>(
   obj: T,
@@ -41,7 +41,7 @@ const omitChangingProps = <T extends Record<string, any>>(
   return result;
 };
 
-// Entity collections, compared in their own tests below
+/** Entity collections, compared in their own tests below */
 const MISSION_ID_COLLECTIONS = [
   "pois",
   "actions",
@@ -57,7 +57,7 @@ const MISSION_ID_COLLECTIONS = [
   "stmRules",
 ];
 
-// What properties to exclude in comparisons for each entity type
+/** What properties to exclude in comparisons for each entity type */
 const CHANGING_PROPS = {
   mission: [
     "id",

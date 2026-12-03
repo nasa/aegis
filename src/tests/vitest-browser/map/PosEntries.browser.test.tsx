@@ -55,7 +55,7 @@ vi.mock("components/interface/map/hooks/useCoordConverters", () => ({
   }),
 }));
 
-// Mutable mock Automerge doc — tests populate rexes/evas/stations here before rendering.
+/** Mutable mock Automerge doc — tests populate rexes/evas/stations here before rendering. */
 const mockMissionDoc: Partial<Mission> = {};
 
 vi.mock("utils/useDocSelector", () => ({
@@ -64,8 +64,10 @@ vi.mock("utils/useDocSelector", () => ({
   useDocSelector: (): undefined => undefined,
 }));
 
-// Stub the cross-slice EVA-sequence selection thunk: we only need to verify
-// the click handler fires, not exercise the (heavy) selection chain.
+/**
+ * Stub the cross-slice EVA-sequence selection thunk: we only need to verify
+ * the click handler fires, not exercise the (heavy) selection chain.
+ */
 const thunkSelectEVASequenceItemMock = vi.fn((_args: unknown) => ({
   type: "mock/thunkSelectEVASequenceItem",
 }));

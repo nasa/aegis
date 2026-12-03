@@ -9,9 +9,9 @@ type CacheEntry = {
 };
 
 const MAX_OPEN_RASTERS = 8;
-// Map insertion order supplies a small least-recently-used cache without a separate linked list.
+/** Map insertion order supplies a small least-recently-used cache without a separate linked list. */
 const entries = new Map<string, CacheEntry>();
-// Concurrent requests for the same file share one open operation and file descriptor.
+/** Concurrent requests for the same file share one open operation and file descriptor. */
 const pending = new Map<string, Promise<CacheEntry>>();
 
 const closeTiff = async (tiff: OpenTiff): Promise<void> => {

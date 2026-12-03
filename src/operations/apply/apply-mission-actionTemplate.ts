@@ -43,7 +43,7 @@ export function applyDeleteActionTemplate(
   }
 }
 
-// Update a top-level field: applyUpdateActionTemplateByField(m, { actionTemplateUuid, fieldName: "templateName", value })
+/** Update a top-level field: applyUpdateActionTemplateByField(m, { actionTemplateUuid, fieldName: "templateName", value }) */
 export function applyUpdateActionTemplateByField<K extends keyof ActionTemplate>(
   m: Mission,
   params: {
@@ -53,7 +53,7 @@ export function applyUpdateActionTemplateByField<K extends keyof ActionTemplate>
   }
 ): void;
 
-// Update a nested map field: applyUpdateActionTemplateByField(m, { actionTemplateUuid, fieldName: "actions", mapKey, mapValue })
+/** Update a nested map field: applyUpdateActionTemplateByField(m, { actionTemplateUuid, fieldName: "actions", mapKey, mapValue }) */
 export function applyUpdateActionTemplateByField<
   K extends keyof ActionTemplate,
   MapKey extends keyof NonNullable<ActionTemplate[K]>,

@@ -26,7 +26,7 @@ import { setClientAppVersion } from "store/connection";
 
 const TEST_MISSION_ID = 34; // mission used for load testing
 
-// data passed in from the worker thread
+/** data passed in from the worker thread */
 const { serverURL, duration } = workerData as { serverURL: string; duration: number };
 
 if (!parentPort) {

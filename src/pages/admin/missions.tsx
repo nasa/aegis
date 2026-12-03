@@ -191,7 +191,7 @@ const CollapsibleMissionSection = ({
   );
 };
 
-//component to display the bulleted list of missions
+/** component to display the bulleted list of missions */
 const MissionList = ({
   missions,
   automergeDocListings,

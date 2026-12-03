@@ -10,7 +10,7 @@ interface Folder {
   updatedAt: number;
 }
 
-// Stored only in interface store
+/** Stored only in interface store */
 interface FolderInterface {
   uuid: string;
   isOpen: boolean;
@@ -18,7 +18,7 @@ interface FolderInterface {
   editingNameValue: string | null;
 }
 
-// Also the format stored in the cookie AEGIS_Folders_Interface
+/** Also the format stored in the cookie AEGIS_Folders_Interface */
 interface FoldersInterfaceState {
   [folderUuid: string]: FolderInterface;
 }

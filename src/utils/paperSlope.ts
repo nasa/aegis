@@ -7,7 +7,7 @@ export interface SlopeClass {
   color: string;
 }
 
-// Standard XI4 GIS ramp: reversed ColorBrewer RdYlBu with purple above 20 degrees.
+/** Standard XI4 GIS ramp: reversed ColorBrewer RdYlBu with purple above 20 degrees. */
 export const SLOPE_CLASSES: ReadonlyArray<SlopeClass> = [
   { minExclusive: -Infinity, maxInclusive: 2, label: "0–2°", color: "#313695" },
   { minExclusive: 2, maxInclusive: 4, label: ">2–4°", color: "#4575b4" },
@@ -22,8 +22,10 @@ export const SLOPE_CLASSES: ReadonlyArray<SlopeClass> = [
   { minExclusive: 20, maxInclusive: Infinity, label: ">20°", color: "#301f42" },
 ];
 
-// Accessible seven-class YlOrRd ramp. Shallow graph segments are pale yellow; hazards above 20° use
-// the same GIS purple as the standard ramp. The corresponding raster makes 0–2° transparent.
+/**
+ * Accessible seven-class YlOrRd ramp. Shallow graph segments are pale yellow; hazards above 20° use
+ * the same GIS purple as the standard ramp. The corresponding raster makes 0–2° transparent.
+ */
 export const COLORBLIND_SLOPE_CLASSES: ReadonlyArray<SlopeClass> = [
   { minExclusive: -Infinity, maxInclusive: 2, label: "0–2°", color: "#ffffcc" },
   { minExclusive: 2, maxInclusive: 4, label: ">2–4°", color: "#ffefa5" },

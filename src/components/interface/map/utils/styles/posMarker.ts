@@ -30,7 +30,7 @@ export interface PosMarkerIcon {
   color: string;
 }
 
-// Layout constants — mirror the former PosMarkerContent CSS module.
+/** Layout constants — mirror the former PosMarkerContent CSS module. */
 const STACK_OFFSET_PX = 2; // diagonal shift per stacked icon
 const BAR_HEIGHT_PX = 3;
 const BAR_GAP_PX = 1;

@@ -36,15 +36,17 @@ initializeBase64Wasm(automergeWasmBase64);
 // Main-thread stall diagnostics
 // ==========================================================================
 
-// Socket.IO and the Automerge websocket both drop every client after roughly 5–10 s without a
-// heartbeat, so any synchronous work of that length on the main thread disconnects everyone.
-// These diagnostics record what ran on the main thread just before such a stall.
+/**
+ * Socket.IO and the Automerge websocket both drop every client after roughly 5–10 s without a
+ * heartbeat, so any synchronous work of that length on the main thread disconnects everyone.
+ * These diagnostics record what ran on the main thread just before such a stall.
+ */
 const MAIN_THREAD_STALL_CHECK_INTERVAL_MS = 250;
 const MAIN_THREAD_STALL_WARNING_MS = 1_000;
 const SLOW_AUTOMERGE_OPERATION_NOTICE_MS = 250;
 const SLOW_AUTOMERGE_OPERATION_WARNING_MS = 1_000;
 const SLOW_GARBAGE_COLLECTION_WARNING_MS = 500;
-// Operations at least this long are kept so a stall log can list what preceded it.
+/** Operations at least this long are kept so a stall log can list what preceded it. */
 const RECENT_OPERATION_MINIMUM_MS = 50;
 const RECENT_OPERATION_WINDOW_MS = 30_000;
 const RECENT_OPERATION_MAXIMUM_ENTRIES = 200;
