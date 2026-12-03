@@ -35,6 +35,7 @@ import {
   NEWTON_COVERAGE_RECHECK_MS,
   newtonCoverageRetryMs,
   newtonCoverageKey,
+  thunkAddPathPlan,
   thunkCheckNewtonCoverage,
 } from "store/thunk/thunkPathPlanner";
 import { newtonCoverageTooltip } from "utils/pathPlanner";
@@ -291,6 +292,7 @@ const BottomGutter: FunctionComponent = () => {
   );
   const bottomPanelOpen = useAppSelector((state) => state.interface.bottomPanelIsOpen, refEqual);
   const pathPlanner = useNewtonCoverage();
+  const hasPlans = useAppSelector((state) => state.pathPlanner.plans.length > 0, refEqual);
   let timelineIconContainerStyle = styles.iconContainer;
   let measureIconContainerStyle = styles.iconContainer;
   let pathPlannerIconContainerStyle = styles.iconContainer;
@@ -351,6 +353,8 @@ const BottomGutter: FunctionComponent = () => {
             }
             if (!bottomPanelOpen) dispatch(setBottomPanelIsOpen(true));
             dispatch(setBottomSectionSelected("pathPlanner"));
+            // Open with a path planned, without needing +.
+            if (!hasPlans) dispatch(thunkAddPathPlan());
           }}
         >
           <FontAwesomeIcon icon={faDiamondTurnRight} size="lg" />

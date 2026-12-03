@@ -66,10 +66,9 @@ function makePlan(uuid: string, withPath: "current" | "stale" | "none" = "none")
     createdAt: "2026-11-02T00:00:00Z",
     color: "#ff8c42",
     points: [START, GOAL],
-    pointsTouched: withPath !== "none",
     params: {},
     request: {
-      status: withPath === "current" ? "ready" : "debouncing",
+      status: withPath === "current" ? "ready" : "editing",
       inputSignature: withPath === "current" ? signature : null,
       traverseId: withPath === "current" ? "t1" : null,
       result,

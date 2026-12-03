@@ -47,7 +47,17 @@ vi.mock("utils/useDocSelector", async (importOriginal) => {
   };
 });
 
-vi.mock("http-client/newton");
+const { postNewtonTraverses } = vi.hoisted(() => ({
+  postNewtonTraverses: vi.fn(async (_missionId: number, traverses: unknown[]) =>
+    traverses.map(() => ({ status: "error" as const, message: "Not configured", httpStatus: 400 }))
+  ),
+}));
+vi.mock("http-client/newton", () => ({ postNewtonTraverses }));
+const missionHandle = vi.hoisted(() => ({ doc: () => ({ id: 7, planet: "moon" }) }));
+vi.mock("client/automergeDocHandles", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getMissionDocHandle: () => missionHandle,
+}));
 
 const PLAN: PathPlan = {
   uuid: "plan-1",
@@ -58,7 +68,6 @@ const PLAN: PathPlan = {
     { lat: 0, lng: -0.1 },
     { lat: 0, lng: 0.1 },
   ],
-  pointsTouched: false,
   params: {},
   request: {
     status: "idle",
@@ -86,7 +95,11 @@ function makeStore() {
       traverse: traverseSlice.reducer,
     },
     preloadedState: {
-      pathPlanner: { plans: [PLAN], selectedPlanUuid: PLAN.uuid },
+      pathPlanner: {
+        ...pathPlannerSlice.getInitialState(),
+        plans: [PLAN],
+        selectedPlanUuid: PLAN.uuid,
+      },
       interface: { ...interfaceSlice.getInitialState(), bottomSectionSelectedLabel: "pathPlanner" },
     } as PartialPreloadedState,
   });
@@ -117,6 +130,7 @@ function pointer(type: string, x: number, y: number, buttons: number) {
 }
 
 beforeEach(() => {
+  vi.clearAllMocks();
   harness = createReactHarness();
   mapContainer = document.createElement("div");
   mapContainer.style.width = "400px";
@@ -150,7 +164,7 @@ afterEach(() => {
 });
 
 describe("Newton Path Planner point editing", () => {
-  it("dragging the goal pin moves the plan's goal", async () => {
+  it("dragging the goal pin moves the plan's goal and requests a path once, on release", async () => {
     flushSync(() => {
       store.dispatch(
         updateMapDirective({ uuid: PLAN.uuid, mapItemType: "pathPlan", mapAction: "editPolyline" })
@@ -161,17 +175,26 @@ describe("Newton Path Planner point editing", () => {
     // The goal pin sits at pixel (300, 150).
     pointer("pointermove", 300, 150, 0);
     pointer("pointerdown", 300, 150, 1);
-    for (let step = 1; step <= 5; step++) pointer("pointermove", 300, 150 - step * 10, 1);
+    for (let step = 1; step <= 5; step++) {
+      pointer("pointermove", 300, 150 - step * 10, 1);
+      // Past the 100 ms preview throttle, so each step updates the points.
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    }
+    expect(store.getState().pathPlanner.plans[0].points[1].lat).toBeCloseTo(0.05, 6);
+    expect(postNewtonTraverses).not.toHaveBeenCalled();
     pointer("pointerup", 300, 100, 0);
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     const plan = store.getState().pathPlanner.plans[0];
-    expect(plan.pointsTouched).toBe(true);
     expect(plan.points).toHaveLength(2);
     expect(plan.points[0]).toEqual(PLAN.points[0]);
     expect(plan.points[1].lng).toBeCloseTo(0.1, 6);
     expect(plan.points[1].lat).toBeCloseTo(0.05, 6);
     expect(store.getState().map.mapDirective?.mapAction).toBe("editPolyline");
+    expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
+    expect(postNewtonTraverses.mock.calls[0][1]).toEqual([
+      { waypoints: plan.points, params: PLAN.params },
+    ]);
   });
 
   it("dragging the middle of the line adds a midpoint, as in Measure", async () => {

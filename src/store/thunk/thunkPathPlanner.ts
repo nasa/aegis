@@ -39,8 +39,6 @@ import appCreateAsyncThunk from "./thunkUtil";
 import type { AppDispatch } from "utils/useAppDispatch";
 import type { RootState } from "store";
 
-/** Wait this long after the last point or parameter change before asking Newton. */
-export const NEWTON_TOOL_DEBOUNCE_MS = 750;
 /** Slope limit (degrees) for new plans; always sent, so Newton's own default never applies. */
 export const NEWTON_DEFAULT_SLOPE_LIMIT = 20;
 /** Points closer than this are not sent. */
@@ -53,7 +51,6 @@ const MAX_RESUBMITS = 3;
 const PLAN_COLORS = ["#ff8c42", "#4ecdc4", "#c77dff", "#f9c74f", "#43aa8b", "#f94144"];
 
 type PlanRuntime = {
-  debounce?: ReturnType<typeof setTimeout>;
   inFlight: boolean;
   /** Inputs changed while a request was in flight; request again when it settles. */
   dirty: boolean;
@@ -92,10 +89,7 @@ const entryOf = <T>(entries: NewtonEntryResponse<T>[]): NewtonEntryResponse<T> =
 /** Stops every request loop and timer; called on store reset. */
 export function stopPathPlanner(): void {
   generation++;
-  for (const runtime of runtimes.values()) {
-    clearTimeout(runtime.debounce);
-    runtime.wake?.();
-  }
+  for (const runtime of runtimes.values()) runtime.wake?.();
   runtimes.clear();
 }
 
@@ -116,18 +110,13 @@ function planSignature(
   return { signature: newtonInputSignature(planet, waypoints, plan.params), waypoints };
 }
 
-/** Restarts the plan's debounce; the request goes out once its inputs are still. */
-function schedulePathPlanRequest(dispatch: AppDispatch, uuid: string): void {
-  const runtime = runtimeFor(uuid);
-  clearTimeout(runtime.debounce);
-  // Stop polling for the old inputs now; the debounce sends the new request.
-  runtime.wake?.();
-  const scheduledGeneration = generation;
-  runtime.debounce = setTimeout(() => {
-    runtime.debounce = undefined;
-    if (scheduledGeneration !== generation) return;
-    dispatch(thunkRunPathPlanRequest({ uuid }));
-  }, NEWTON_TOOL_DEBOUNCE_MS);
+/** Stops waiting on the plan's old inputs, so its next run starts at once. */
+const wakePathPlan = (uuid: string) => runtimes.get(uuid)?.wake?.();
+
+/** Requests the plan's current inputs now. */
+function requestPathPlan(dispatch: AppDispatch, uuid: string): void {
+  wakePathPlan(uuid);
+  dispatch(thunkRunPathPlanRequest({ uuid }));
 }
 
 /**
@@ -159,8 +148,6 @@ export const thunkRunPathPlanRequest = appCreateAsyncThunk<{ uuid: string }>(
         const plan = findPlan(getState(), uuid);
         const mission = handle?.doc();
         if (!plan || !mission) return;
-        if (!plan.pointsTouched) return;
-        if (runtime.debounce) return; // a newer change is still settling
 
         if (isNewtonDown(getState())) {
           dispatch(
@@ -353,7 +340,6 @@ export const thunkAddPathPlan = appCreateAsyncThunk<void>(
         createdAt: getAccurateNow().toISOString(),
         color: PLAN_COLORS[count % PLAN_COLORS.length],
         points: [path[0], path[path.length - 1]],
-        pointsTouched: false,
         params: { slopeLimit: NEWTON_DEFAULT_SLOPE_LIMIT },
         request: {
           status: "idle",
@@ -366,6 +352,8 @@ export const thunkAddPathPlan = appCreateAsyncThunk<void>(
       })
     );
     dispatch(setSelectedPathPlanUuid(uuid));
+    // Plan the starting points without waiting for an edit.
+    requestPathPlan(dispatch, uuid);
   }
 );
 
@@ -373,18 +361,28 @@ const samePoints = (a: readonly AEGISPoint[], b: readonly AEGISPoint[]) =>
   a.length === b.length && a.every((point, i) => point.lat === b[i].lat && point.lng === b[i].lng);
 
 /**
- * Called on every drag tick and on `modifyend` with the whole line: start, midpoints, goal.
- * Only the debounce sends requests.
+ * Called with the whole line (start, midpoints, goal) on every drag tick as a `preview`, and
+ * on `modifyend`. Only `modifyend` sends a request, so a drag sends one request.
  */
 export const thunkUpdatePathPlanPoints = appCreateAsyncThunk<{
   uuid: string;
   path: AEGISPoint[];
-}>("pathPlanner/updatePoints", async ({ uuid, path }, { dispatch, getState }) => {
+  preview?: boolean;
+}>("pathPlanner/updatePoints", async ({ uuid, path, preview = false }, { dispatch, getState }) => {
   const plan = findPlan(getState(), uuid);
-  if (!plan || path.length < 2 || samePoints(plan.points, path)) return;
-  const points = path.map((point) => ({ lat: point.lat, lng: point.lng }));
-  dispatch(setPathPlanInputs({ uuid, points }));
-  schedulePathPlanRequest(dispatch, uuid);
+  if (!plan || path.length < 2) return;
+  const moved = !samePoints(plan.points, path);
+  if (moved) {
+    const points = path.map((point) => ({ lat: point.lat, lng: point.lng }));
+    dispatch(setPathPlanInputs({ uuid, points }));
+  }
+  if (preview) {
+    if (moved) wakePathPlan(uuid);
+    return;
+  }
+  // The last preview tick may already hold these points; request them unless they're planned.
+  if (moved || findPlan(getState(), uuid).request.status === "editing")
+    requestPathPlan(dispatch, uuid);
 });
 
 export const thunkUpdatePathPlanParams = appCreateAsyncThunk<{
@@ -399,35 +397,17 @@ export const thunkUpdatePathPlanParams = appCreateAsyncThunk<{
   )
     return;
   dispatch(setPathPlanInputs({ uuid, params }));
-  if (plan.pointsTouched) schedulePathPlanRequest(dispatch, uuid);
+  requestPathPlan(dispatch, uuid);
 });
 
-/**
- * Sends the plan's current points now instead of waiting out the debounce (the "Finished"
- * button). Does nothing if the points haven't been moved or no change is waiting.
- */
-export const thunkFlushPathPlan = appCreateAsyncThunk<{ uuid: string }>(
-  "pathPlanner/flush",
-  async ({ uuid }, { dispatch, getState }) => {
-    const plan = findPlan(getState(), uuid);
-    const runtime = runtimes.get(uuid);
-    if (!plan?.pointsTouched || !runtime?.debounce) return;
-    clearTimeout(runtime.debounce);
-    runtime.debounce = undefined;
-    await dispatch(thunkRunPathPlanRequest({ uuid }));
-  }
-);
-
-/** Retries a failed request now, without the debounce. */
+/** Retries a failed request now. */
 export const thunkRetryPathPlan = appCreateAsyncThunk<{ uuid: string }>(
   "pathPlanner/retry",
   async ({ uuid }, { dispatch, getState }) => {
     const plan = findPlan(getState(), uuid);
-    if (!plan?.pointsTouched) return;
+    if (!plan) return;
     dispatch(setPathPlanInputs({ uuid }));
-    const runtime = runtimeFor(uuid);
-    clearTimeout(runtime.debounce);
-    runtime.debounce = undefined;
+    wakePathPlan(uuid);
     await dispatch(thunkRunPathPlanRequest({ uuid }));
   }
 );
@@ -436,11 +416,7 @@ export const thunkRemovePathPlan = appCreateAsyncThunk<{ uuid: string }>(
   "pathPlanner/remove",
   async ({ uuid }, { dispatch, getState }) => {
     if (getState().map.mapDirective?.uuid === uuid) dispatch(updateMapDirective(null));
-    const runtime = runtimes.get(uuid);
-    if (runtime) {
-      clearTimeout(runtime.debounce);
-      runtime.wake?.();
-    }
+    wakePathPlan(uuid);
     runtimes.delete(uuid);
     dispatch(removePathPlan(uuid));
   }

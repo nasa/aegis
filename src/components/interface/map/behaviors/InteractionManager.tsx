@@ -421,7 +421,7 @@ export function InteractionManager(): null {
           } else if (mapDirective.mapItemType === "measurement") {
             dispatch(thunkUpdateMeasurementPath({ path, measurementUuid: mapDirective.uuid }));
           } else if (mapDirective.mapItemType === "pathPlan") {
-            dispatch(thunkUpdatePathPlanPoints({ path, uuid: mapDirective.uuid }));
+            dispatch(thunkUpdatePathPlanPoints({ path, uuid: mapDirective.uuid, preview: true }));
           }
         }, 100);
 

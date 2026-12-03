@@ -5,13 +5,13 @@
  */
 
 /**
- * - `idle`: nothing to request (the points haven't been moved yet, or are too close together).
- * - `debouncing`: waiting for the points to settle.
+ * - `idle`: nothing to request (the points are too close together).
+ * - `editing`: the points or params changed and haven't been requested yet.
  * - `pending`: submitting the current points, or polling Newton's job for them.
  * - `ready`: Newton's job for the current points has finished (succeeded or failed).
  * - `error`: the request itself failed.
  */
-type PathPlanRequestStatus = "idle" | "debouncing" | "pending" | "ready" | "error";
+type PathPlanRequestStatus = "idle" | "editing" | "pending" | "ready" | "error";
 
 type PathPlanError = {
   message: string;
@@ -47,8 +47,6 @@ interface PathPlan {
   color: string;
   /** Start, any midpoints, goal (at least two); all are sent to Newton as waypoints. */
   points: AEGISPoint[];
-  /** False until the user edits the points; the starting points are never sent to Newton. */
-  pointsTouched: boolean;
   params: NewtonTraverseParams;
   request: PathPlanRequest;
 }

@@ -7,11 +7,7 @@ import measureStyles from "../measure/measure.module.css";
 import { useAppDispatch } from "utils/useAppDispatch";
 import { refEqual, deepEqual, useAppSelector } from "utils/useAppSelector";
 import { setSelectedPathPlanUuid } from "store/pathPlanner";
-import {
-  thunkAddPathPlan,
-  thunkFlushPathPlan,
-  thunkRemovePathPlan,
-} from "store/thunk/thunkPathPlanner";
+import { thunkAddPathPlan, thunkRemovePathPlan } from "store/thunk/thunkPathPlanner";
 import { thunkUpdateMapDirective } from "store/thunk/thunkMap";
 
 const PathPlannerTabs: FunctionComponent = () => {
@@ -50,7 +46,7 @@ const PathPlannerTab: FunctionComponent<{ uuid: string; color: string }> = ({ uu
   const selectedPlanUuid = useAppSelector((state) => state.pathPlanner.selectedPlanUuid, refEqual);
   const mapDirective = useAppSelector((state) => state.map.mapDirective, refEqual);
 
-  // Leaving an edit by switching tabs counts as Finished: the new points are sent now.
+  // Leaving an edit by switching tabs counts as Finished.
   const finishEdit = (editedUuid: string) => {
     dispatch(
       thunkUpdateMapDirective({
@@ -59,7 +55,6 @@ const PathPlannerTab: FunctionComponent<{ uuid: string; color: string }> = ({ uu
         mapAction: "saveEditPolyline",
       })
     );
-    dispatch(thunkFlushPathPlan({ uuid: editedUuid }));
   };
 
   return (

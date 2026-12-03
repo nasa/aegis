@@ -5,15 +5,12 @@ import { newtonUnreachable, initialState as pathPlannerInitialState } from "stor
 import { initialState as mapInitialState } from "store/map";
 import {
   NEWTON_DEFAULT_SLOPE_LIMIT,
-  NEWTON_TOOL_DEBOUNCE_MS,
   newtonCoverageKey,
   newtonCoverageRetryMs,
   stopPathPlanner,
   thunkCheckNewtonCoverage,
   thunkAddPathPlan,
-  thunkFlushPathPlan,
   thunkRemovePathPlan,
-  thunkRetryPathPlan,
   thunkUpdatePathPlanParams,
   thunkUpdatePathPlanPoints,
 } from "store/thunk/thunkPathPlanner";
@@ -22,7 +19,7 @@ import { setMissionAutomergeDocHandle } from "client/automergeDocHandles";
 import { newtonInputSignature } from "utils/newtonInputs";
 
 const START = { lat: 1, lng: 2 };
-/** The starting goal from `measureInitialCoords`; never sent. */
+/** A starting goal far enough from START to plan. */
 const INITIAL_GOAL = { lat: 1, lng: 2.009 };
 const GOAL = { lat: 1, lng: 2.01 };
 const DEFAULT_PARAMS = { slopeLimit: 20 };
@@ -123,10 +120,13 @@ const COVERED: NewtonCoverage = {
   maps: [{ name: "ms3_slope", resolution: [1, 1] }],
 };
 
-/** `covered` starts with Newton's coverage answered, as when the tool is open. */
-function storeWithPoints(covered = false) {
+/**
+ * `covered` starts with Newton's coverage answered, as when the tool is open. New plans start
+ * at `[START, initialGoal]`; the default is too short to plan, so only edits send requests.
+ */
+function storeWithPoints(covered = false, initialGoal: AEGISPoint = START) {
   return createCustomTestStore({
-    map: { ...mapInitialState, measureInitialCoords: [START, INITIAL_GOAL] },
+    map: { ...mapInitialState, measureInitialCoords: [START, initialGoal] },
     pathPlanner: {
       ...pathPlannerInitialState,
       ...(covered ? { coverage: { key: "k", status: "ready", coverage: COVERED } } : {}),
@@ -137,7 +137,7 @@ function storeWithPoints(covered = false) {
 const onlyPlan = (store: ReturnType<typeof createCustomTestStore>) =>
   store.getState().pathPlanner.plans[0];
 
-/** Adds a plan and drags its goal to GOAL, as a user would before planning starts. */
+/** Adds a plan and drags its goal to GOAL. */
 async function addTouchedPlan(store: ReturnType<typeof createCustomTestStore>) {
   await store.dispatch(thunkAddPathPlan());
   const { uuid } = store.getState().pathPlanner.plans.at(-1);
@@ -156,40 +156,35 @@ afterEach(() => {
 });
 
 describe("Newton Path Planner thunks", () => {
-  test("a new plan sends nothing until S or G is moved", async () => {
+  test("a new plan plans its starting points at once, without an edit", async () => {
     fakeNewton();
-    const store = storeWithPoints();
+    const store = storeWithPoints(false, INITIAL_GOAL);
     await store.dispatch(thunkAddPathPlan());
 
     const plan = onlyPlan(store);
     expect(plan.points).toEqual([START, INITIAL_GOAL]);
-    expect(plan.pointsTouched).toBe(false);
     expect(plan.params).toEqual({ slopeLimit: 20 });
-    expect(plan.request.status).toBe("idle");
     expect(store.getState().pathPlanner.selectedPlanUuid).toBe(plan.uuid);
+    expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
 
-    await store.dispatch(
-      thunkUpdatePathPlanParams({ uuid: plan.uuid, params: { slopeLimit: 15 } })
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posted()).toEqual([
+      { waypoints: [START, INITIAL_GOAL], params: { slopeLimit: NEWTON_DEFAULT_SLOPE_LIMIT } },
+    ]);
+    expect(onlyPlan(store).request.status).toBe("ready");
+    expect(onlyPlan(store).request.pathResult.inputSignature).toBe(
+      signatureFor(START, INITIAL_GOAL)
     );
-    await store.dispatch(thunkRetryPathPlan({ uuid: plan.uuid }));
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(postNewtonTraverses).not.toHaveBeenCalled();
-    expect(onlyPlan(store).request.status).toBe("idle");
   });
 
-  test("moving a point submits once, after the debounce, then polls the job by id", async () => {
+  test("moving a point submits at once, then polls the job by id", async () => {
     fakeNewton();
     const store = storeWithPoints();
     await addTouchedPlan(store);
+    expect(onlyPlan(store).points).toEqual([START, GOAL]);
+    expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
 
-    const plan = onlyPlan(store);
-    expect(plan.pointsTouched).toBe(true);
-    expect(plan.points).toEqual([START, GOAL]);
-    expect(plan.request.status).toBe("debouncing");
-
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS - 1);
-    expect(postNewtonTraverses).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(0);
     expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
     expect(vi.mocked(postNewtonTraverses).mock.calls[0][1]).toEqual([
       { waypoints: [START, GOAL], params: { slopeLimit: NEWTON_DEFAULT_SLOPE_LIMIT } },
@@ -202,31 +197,51 @@ describe("Newton Path Planner thunks", () => {
     expect(request.pathResult.traverseId).toBe("t1");
   });
 
-  test("Finished sends the new points at once instead of waiting out the debounce", async () => {
-    fakeNewton();
-    const store = storeWithPoints();
-    const uuid = await addTouchedPlan(store);
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS / 4);
-    expect(postNewtonTraverses).not.toHaveBeenCalled();
-
-    await store.dispatch(thunkFlushPathPlan({ uuid }));
-    expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
-    expect(onlyPlan(store).request.status).toBe("ready");
-
-    // The cancelled debounce doesn't send a second time, and with nothing waiting a second
-    // Finished sends nothing.
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
-    await store.dispatch(thunkFlushPathPlan({ uuid }));
-    expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
-  });
-
-  test("Finished on untouched points sends nothing", async () => {
+  test("a drag sends nothing until it ends, then sends only the final points", async () => {
     fakeNewton();
     const store = storeWithPoints();
     await store.dispatch(thunkAddPathPlan());
-    await store.dispatch(thunkFlushPathPlan({ uuid: onlyPlan(store).uuid }));
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    const { uuid } = onlyPlan(store);
+
+    let goal = GOAL;
+    for (let step = 1; step <= 5; step++) {
+      goal = { lat: 1, lng: 2.01 + step * 0.001 };
+      await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, goal], preview: true }));
+      expect(onlyPlan(store).points).toEqual([START, goal]);
+      expect(onlyPlan(store).request.status).toBe("editing");
+    }
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(postNewtonTraverses).not.toHaveBeenCalled();
+
+    // modifyend repeats the last tick's points.
+    await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, goal] }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posted().map((entry) => entry.waypoints)).toEqual([[START, goal]]);
+    expect(onlyPlan(store).request.status).toBe("ready");
+
+    // A modifyend that changes nothing sends nothing more.
+    await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, goal] }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
+  });
+
+  test("a drag started while a request runs stops following that request", async () => {
+    const newton = fakeNewton({ status: "pending" });
+    const store = storeWithPoints();
+    const uuid = await addTouchedPlan(store);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onlyPlan(store).request.traverseId).toBe("t1");
+
+    const goal = { lat: 1, lng: 2.02 };
+    await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, goal], preview: true }));
+    newton.answer("succeeded");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(getNewtonTraverses).toHaveBeenCalledTimes(1);
+    expect(onlyPlan(store).request.status).toBe("editing");
+
+    await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, goal] }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onlyPlan(store).request).toMatchObject({ status: "ready", traverseId: "t2" });
   });
 
   test("sends the start, every midpoint and the goal, in order", async () => {
@@ -240,39 +255,22 @@ describe("Newton Path Planner thunks", () => {
     ];
     await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, ...mids, GOAL] }));
     expect(onlyPlan(store).points).toEqual([START, ...mids, GOAL]);
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(posted().map((entry) => entry.waypoints)).toEqual([[START, ...mids, GOAL]]);
     expect(onlyPlan(store).request.status).toBe("ready");
 
     // Deleting a midpoint plans again with the remaining points.
     await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, mids[1], GOAL] }));
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
     expect(posted()[1].waypoints).toEqual([START, mids[1], GOAL]);
-  });
-
-  test("dragging restarts the debounce and sends only the final points", async () => {
-    fakeNewton();
-    const store = storeWithPoints();
-    const uuid = await addTouchedPlan(store);
-
-    for (let step = 1; step <= 5; step++) {
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS / 2);
-      await store.dispatch(
-        thunkUpdatePathPlanPoints({ uuid, path: [START, { lat: 1, lng: 2.01 + step * 0.001 }] })
-      );
-    }
-    expect(postNewtonTraverses).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
-    expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
-    expect(posted()[0].waypoints[1].lng).toBeCloseTo(2.015, 9);
   });
 
   test("polls an unfinished job with the poll backoff until it finishes, without re-posting", async () => {
     const newton = fakeNewton({ status: "pending" });
     const store = storeWithPoints();
     await addTouchedPlan(store);
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
     expect(onlyPlan(store).request.status).toBe("pending");
     expect(onlyPlan(store).request.result.status).toBe("pending");
     expect(getNewtonTraverses).toHaveBeenCalledTimes(1);
@@ -297,7 +295,7 @@ describe("Newton Path Planner thunks", () => {
     ]);
     const store = storeWithPoints();
     await addTouchedPlan(store);
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
     expect(postNewtonTraverses).toHaveBeenCalledTimes(2);
     expect(onlyPlan(store).request.status).toBe("ready");
   });
@@ -321,14 +319,14 @@ describe("Newton Path Planner thunks", () => {
       const newton = fakeNewton({ status: "pending" });
       const store = storeWithPoints();
       const uuid = await addTouchedPlan(store);
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+      await vi.advanceTimersByTimeAsync(0);
       expect(onlyPlan(store).request.traverseId).toBe("t1");
 
       // t1 is still running when the user moves the goal; t2 answers at once.
       const goal = { lat: 1, lng: 2.02 };
-      await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, goal] }));
       newton.answer("succeeded");
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+      await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, goal] }));
+      await vi.advanceTimersByTimeAsync(0);
       expect(onlyPlan(store).request).toMatchObject({ status: "ready", traverseId: "t2" });
       expect(onlyPlan(store).request.pathResult.inputSignature).toBe(signatureFor(START, goal));
 
@@ -342,23 +340,26 @@ describe("Newton Path Planner thunks", () => {
       fakeNewton();
       const store = storeWithPoints();
       const uuid = await addTouchedPlan(store);
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+      await vi.advanceTimersByTimeAsync(0);
       const first = onlyPlan(store).request.pathResult;
 
       const release = holdNext(getNewtonTraverses);
       const second = { lat: 1, lng: 2.02 };
       await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, second] }));
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+      await vi.advanceTimersByTimeAsync(0);
       expect(onlyPlan(store).request.traverseId).toBe("t2");
 
-      // The user moves on before t2's answer arrives.
+      // The user starts dragging again before t2's answer arrives.
       const third = { lat: 1, lng: 2.03 };
-      await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, third] }));
+      await store.dispatch(
+        thunkUpdatePathPlanPoints({ uuid, path: [START, third], preview: true })
+      );
       release();
       await vi.advanceTimersByTimeAsync(0);
       expect(onlyPlan(store).request.pathResult).toEqual(first);
 
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+      await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, third] }));
+      await vi.advanceTimersByTimeAsync(0);
       expect(onlyPlan(store).request.pathResult.inputSignature).toBe(signatureFor(START, third));
     });
 
@@ -366,7 +367,7 @@ describe("Newton Path Planner thunks", () => {
       const newton = fakeNewton();
       const store = storeWithPoints();
       const uuid = await addTouchedPlan(store);
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+      await vi.advanceTimersByTimeAsync(0);
       const first = onlyPlan(store).request.pathResult;
 
       // The POST for the next inputs is held; meanwhile the user moves the goal again.
@@ -374,12 +375,12 @@ describe("Newton Path Planner thunks", () => {
       await store.dispatch(
         thunkUpdatePathPlanPoints({ uuid, path: [START, { lat: 1, lng: 2.02 }] })
       );
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+      await vi.advanceTimersByTimeAsync(0);
       const latest = { lat: 1, lng: 2.03 };
       await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, latest] }));
       newton.answer("pending");
       release();
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+      await vi.advanceTimersByTimeAsync(0);
 
       // The older job succeeded, but only the latest, still-pending job is followed.
       expect(posted().map((entry) => entry.waypoints[1])).toEqual([
@@ -399,15 +400,17 @@ describe("Newton Path Planner thunks", () => {
     });
   });
 
-  test("keeps the old result, marked stale, while new points are debouncing", async () => {
+  test("keeps the old result, marked stale, while the points are dragged", async () => {
     fakeNewton();
     const store = storeWithPoints();
     const uuid = await addTouchedPlan(store);
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
 
-    await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, { lat: 1, lng: 2.03 }] }));
+    await store.dispatch(
+      thunkUpdatePathPlanPoints({ uuid, path: [START, { lat: 1, lng: 2.03 }], preview: true })
+    );
     const plan = onlyPlan(store);
-    expect(plan.request.status).toBe("debouncing");
+    expect(plan.request.status).toBe("editing");
     expect(plan.request.traverseId).toBeNull();
     expect(plan.request.result.inputSignature).toBe(signatureFor(START, GOAL));
   });
@@ -416,7 +419,7 @@ describe("Newton Path Planner thunks", () => {
     const newton = fakeNewton();
     const store = storeWithPoints();
     const uuid = await addTouchedPlan(store);
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
     const first = onlyPlan(store).request.pathResult;
     expect(first.inputSignature).toBe(signatureFor(START, GOAL));
 
@@ -424,7 +427,7 @@ describe("Newton Path Planner thunks", () => {
     const blocked = { lat: 1, lng: 2.03 };
     newton.answer("pending");
     await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, blocked] }));
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
     expect(onlyPlan(store).request.status).toBe("pending");
     expect(onlyPlan(store).request.pathResult).toEqual(first);
     newton.answer("failed", { error: { code: "no_path", message: "x", details: [] } });
@@ -436,7 +439,7 @@ describe("Newton Path Planner thunks", () => {
     const reachable = { lat: 1, lng: 2.02 };
     newton.answer("succeeded");
     await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, reachable] }));
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
     expect(onlyPlan(store).request.pathResult.inputSignature).toBe(signatureFor(START, reachable));
   });
 
@@ -453,7 +456,7 @@ describe("Newton Path Planner thunks", () => {
     });
     const store = storeWithPoints();
     await addTouchedPlan(store);
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
 
     const { error } = onlyPlan(store).request;
     expect(error.message).toBe("Goal is on steep or blocked terrain");
@@ -468,7 +471,7 @@ describe("Newton Path Planner thunks", () => {
       vi.mocked(postNewtonTraverses).mockResolvedValue(unavailable);
       const store = storeWithPoints(true);
       const uuid = await addTouchedPlan(store);
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+      await vi.advanceTimersByTimeAsync(0);
       expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(1_999);
       expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
@@ -489,7 +492,7 @@ describe("Newton Path Planner thunks", () => {
       await store.dispatch(
         thunkUpdatePathPlanPoints({ uuid, path: [START, { lat: 1, lng: 2.02 }] })
       );
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+      await vi.advanceTimersByTimeAsync(0);
       expect(postNewtonTraverses).toHaveBeenCalledTimes(3);
       expect(onlyPlan(store).request.error.unreachable).toBe(true);
     });
@@ -504,7 +507,7 @@ describe("Newton Path Planner thunks", () => {
       );
       const store = storeWithPoints(true);
       await addTouchedPlan(store);
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS + 6_000);
+      await vi.advanceTimersByTimeAsync(6_000);
       expect(getNewtonTraverses).toHaveBeenCalledTimes(3);
       expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
       expect(store.getState().pathPlanner.coverage.status).toBe("error");
@@ -517,19 +520,18 @@ describe("Newton Path Planner thunks", () => {
       });
       const store = storeWithPoints(true);
       await addTouchedPlan(store);
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+      await vi.advanceTimersByTimeAsync(0);
       expect(onlyPlan(store).request.error.message).toBe("No route between start and goal");
       expect(store.getState().pathPlanner.coverage.status).toBe("ready");
     });
 
     test("a plan waiting to retry stops once another plan finds Newton down", async () => {
-      fakeNewton();
-      const store = storeWithPoints(true);
-      await addTouchedPlan(store);
-      await addTouchedPlan(store);
-      // The first plan's POST fails, so it waits 2 s; the second plan's POST also fails.
       vi.mocked(postNewtonTraverses).mockResolvedValue(unavailable);
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+      const store = storeWithPoints(true);
+      // Each plan's POST fails, so each waits 2 s to retry.
+      await addTouchedPlan(store);
+      await addTouchedPlan(store);
+      await vi.advanceTimersByTimeAsync(0);
       expect(postNewtonTraverses).toHaveBeenCalledTimes(2);
       store.dispatch(newtonUnreachable());
       await vi.advanceTimersByTimeAsync(10_000);
@@ -543,7 +545,7 @@ describe("Newton Path Planner thunks", () => {
       vi.mocked(postNewtonTraverses).mockResolvedValue(unavailable);
       const store = storeWithPoints(true);
       await addTouchedPlan(store);
-      await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS + 6_000);
+      await vi.advanceTimersByTimeAsync(6_000);
       expect(store.getState().pathPlanner.coverage.status).toBe("error");
       // A coverage check that still fails sends nothing.
       vi.mocked(getNewtonCoverage).mockResolvedValueOnce({ status: "error", message: "down" });
@@ -575,7 +577,7 @@ describe("Newton Path Planner thunks", () => {
     ]);
     const store = storeWithPoints();
     await addTouchedPlan(store);
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
     expect(onlyPlan(store).request.status).toBe("pending");
     await vi.advanceTimersByTimeAsync(2_000);
     expect(getNewtonTraverses).toHaveBeenCalledTimes(2);
@@ -589,7 +591,7 @@ describe("Newton Path Planner thunks", () => {
     ]);
     const store = storeWithPoints();
     await addTouchedPlan(store);
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS + 60_000);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
     expect(onlyPlan(store).request.error.message).toBe("slopeLimit must be greater than 0");
   });
@@ -598,15 +600,15 @@ describe("Newton Path Planner thunks", () => {
     fakeNewton();
     const store = storeWithPoints();
     const uuid = await addTouchedPlan(store);
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
 
     await store.dispatch(thunkUpdatePathPlanParams({ uuid, params: { slopeLimit: 15 } }));
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
     expect(postNewtonTraverses).toHaveBeenCalledTimes(2);
     expect(posted()[1].params).toEqual({ slopeLimit: 15 });
 
     await store.dispatch(thunkUpdatePathPlanParams({ uuid, params: { slopeLimit: 15 } }));
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
     expect(postNewtonTraverses).toHaveBeenCalledTimes(2);
   });
 
@@ -617,23 +619,28 @@ describe("Newton Path Planner thunks", () => {
     await store.dispatch(
       thunkUpdatePathPlanPoints({ uuid: onlyPlan(store).uuid, path: [START, START] })
     );
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
     expect(postNewtonTraverses).not.toHaveBeenCalled();
     expect(onlyPlan(store).request.status).toBe("idle");
   });
 
-  test("removing a plan or resetting the store stops its pending request", async () => {
-    fakeNewton();
+  test("removing a plan or resetting the store stops polling its job", async () => {
+    fakeNewton({ status: "pending" });
     const store = storeWithPoints();
-    await store.dispatch(thunkRemovePathPlan({ uuid: await addTouchedPlan(store) }));
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
-    expect(postNewtonTraverses).not.toHaveBeenCalled();
+    const uuid = await addTouchedPlan(store);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getNewtonTraverses).toHaveBeenCalledTimes(1);
+    await store.dispatch(thunkRemovePathPlan({ uuid }));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(getNewtonTraverses).toHaveBeenCalledTimes(1);
     expect(store.getState().pathPlanner.plans).toHaveLength(0);
 
     await addTouchedPlan(store);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getNewtonTraverses).toHaveBeenCalledTimes(2);
     await store.dispatch(thunkObliterateMissionSpecificData());
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
-    expect(postNewtonTraverses).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(getNewtonTraverses).toHaveBeenCalledTimes(2);
     expect(store.getState().pathPlanner.plans).toHaveLength(0);
   });
 
@@ -645,7 +652,7 @@ describe("Newton Path Planner thunks", () => {
     const [first, second] = store.getState().pathPlanner.plans;
     expect(first.color).not.toBe(second.color);
     expect(store.getState().pathPlanner.selectedPlanUuid).toBe(second.uuid);
-    await vi.advanceTimersByTimeAsync(NEWTON_TOOL_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(0);
     expect(postNewtonTraverses).toHaveBeenCalledTimes(2);
   });
 });

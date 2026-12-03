@@ -43,12 +43,9 @@ export const pathPlannerSlice = createSlice({
     ) => {
       const plan = findPlan(state, action.payload.uuid);
       if (!plan) return;
-      if (action.payload.points) {
-        plan.points = action.payload.points;
-        plan.pointsTouched = true;
-      }
+      if (action.payload.points) plan.points = action.payload.points;
       if (action.payload.params) plan.params = action.payload.params;
-      plan.request.status = plan.pointsTouched ? "debouncing" : "idle";
+      plan.request.status = "editing";
       plan.request.inputSignature = null;
       plan.request.traverseId = null;
       plan.request.error = null;

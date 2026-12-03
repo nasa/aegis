@@ -1,6 +1,6 @@
 /**
  * Browser-mode tests for the Newton Path Planner panel: start/midpoint/goal coordinates, the slope
- * limit field's default, the slope limit of the path shown, and Finished sending at once.
+ * limit field's default, the slope limit of the path shown, and edits sending at once.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,10 +17,8 @@ import {
 } from "store/pathPlanner";
 import { mapSlice, updateMapDirective } from "store/map";
 import {
-  NEWTON_TOOL_DEBOUNCE_MS,
   stopPathPlanner,
   thunkAddPathPlan,
-  thunkFlushPathPlan,
   thunkUpdatePathPlanPoints,
 } from "store/thunk/thunkPathPlanner";
 import { formatLgrsFromLatLon, LGRS_DISPLAY_PRECISION_METERS } from "utils/lgrs/display";
@@ -161,8 +159,10 @@ describe("PathPlanner panel", () => {
   });
 
   it("shows the points on the left and the path details beside them", async () => {
-    await store.dispatch(thunkUpdatePathPlanPoints({ uuid: plan().uuid, path: [START, GOAL] }));
-    await vi.waitFor(() => expect(plan().request.status).toBe("debouncing"));
+    await store.dispatch(
+      thunkUpdatePathPlanPoints({ uuid: plan().uuid, path: [START, GOAL], preview: true })
+    );
+    await vi.waitFor(() => expect(plan().request.status).toBe("editing"));
     const points = harness.container.querySelector('[data-testid="path-plan-points"]');
     const details = harness.container.querySelector('[data-testid="path-plan-details"]');
     expect(points.querySelector('[data-testid="path-plan-point-goal"]')).not.toBeNull();
@@ -193,29 +193,26 @@ describe("PathPlanner panel", () => {
     ]);
   });
 
-  it("Finished sends the new points at once, then shows the path's slope limit", async () => {
+  it("sends a moved point at once, then shows the path's slope limit", async () => {
     const { uuid } = plan();
     store.dispatch(
       updateMapDirective({ uuid, mapItemType: "pathPlan", mapAction: "editPolyline" })
     );
     const finished = page.getByText("Finished", { exact: true });
     await expect.element(finished).toBeInTheDocument();
-    await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, GOAL] }));
-    expect(plan().request.status).toBe("debouncing");
-
-    // A DOM click is synchronous, so the send can be timed against the debounce.
-    const sentAt = Date.now();
-    (finished.element() as HTMLElement).click();
-    await vi.waitFor(() => expect(postNewtonTraverses).toHaveBeenCalledTimes(1), {
-      interval: 10,
-    });
-    expect(Date.now() - sentAt).toBeLessThan(NEWTON_TOOL_DEBOUNCE_MS);
+    store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, GOAL] }));
+    expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
     expect(postNewtonTraverses.mock.calls[0][1][0].waypoints[1]).toEqual(GOAL);
     await vi.waitFor(() => expect(plan().request.status).toBe("ready"));
 
+    // Finished sends nothing more.
+    await finished.click();
+    expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
+
     await vi.waitFor(() => expect(textOf("path-plan-slope-limit")).toBe("Path slope limit20°"));
 
-    // A new limit is debouncing: the row still names the limit of the path shown.
+    // Newton is still planning a new limit: the row names the limit of the path shown.
+    newton.jobStatus = "pending";
     const field = page.getByLabelText("Slope limit (degrees)");
     await userEvent.clear(field);
     await userEvent.type(field, "15{Enter}");
@@ -232,9 +229,8 @@ describe("PathPlanner panel", () => {
   ] as const)("shows a spinner while Newton's job is %s", async (jobStatus, label) => {
     newton.jobStatus = jobStatus;
     const { uuid } = plan();
-    await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, GOAL] }));
     // Not awaited: the request keeps polling until the job finishes.
-    store.dispatch(thunkFlushPathPlan({ uuid }));
+    store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, GOAL] }));
     await vi.waitFor(() => expect(textOf("path-plan-status")).toBe(label));
     const spinner = harness.container.querySelector('[data-testid="path-plan-spinner"]');
     expect(spinner).not.toBeNull();
@@ -245,16 +241,16 @@ describe("PathPlanner panel", () => {
     expect(harness.container.querySelector('[data-testid="path-plan-spinner"]')).toBeNull();
   });
 
-  it("shows no spinner while debouncing or failed", async () => {
+  it("shows no spinner while a point is dragged or after a failure", async () => {
     const { uuid } = plan();
-    await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, GOAL] }));
+    await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, GOAL], preview: true }));
     await vi.waitFor(() => expect(textOf("path-plan-status")).toBe("Waiting…"));
     expect(harness.container.querySelector('[data-testid="path-plan-spinner"]')).toBeNull();
 
     newton.postNewtonTraverses.mockResolvedValueOnce([
       { status: "error", message: "Outside the map", httpStatus: 400 },
     ]);
-    await store.dispatch(thunkFlushPathPlan({ uuid }));
+    await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, GOAL] }));
     await vi.waitFor(() => expect(textOf("path-plan-status")).toBe("Outside the map"));
     expect(harness.container.querySelector('[data-testid="path-plan-spinner"]')).toBeNull();
   });
@@ -269,13 +265,12 @@ describe("PathPlanner panel", () => {
     );
     const { uuid } = plan();
     await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, GOAL] }));
-    await store.dispatch(thunkFlushPathPlan({ uuid }));
     await vi.waitFor(() => expect(textOf("path-plan-status")).toBe("Ready"));
     expect(harness.container.querySelector('[data-testid="path-planner-newton-down"]')).toBeNull();
 
     store.dispatch(newtonUnreachable());
     await vi.waitFor(() =>
-      expect(textOf("path-planner-newton-down")).toMatch(/^Newton is not responding/)
+      expect(textOf("path-planner-newton-down")).toMatch(/^There is a problem with Newton/)
     );
     const edit = page.getByLabelText("Edit Points on Map");
     await expect.element(edit).toHaveAttribute("aria-disabled", "true");

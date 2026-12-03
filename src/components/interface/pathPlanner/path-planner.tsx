@@ -13,7 +13,6 @@ import { setPathPlanColor } from "store/pathPlanner";
 import { thunkUpdateMapDirective } from "store/thunk/thunkMap";
 import {
   NEWTON_DEFAULT_SLOPE_LIMIT,
-  thunkFlushPathPlan,
   thunkRetryPathPlan,
   thunkUpdatePathPlanParams,
 } from "store/thunk/thunkPathPlanner";
@@ -27,8 +26,7 @@ import { useMissionCoordinateSystem } from "components/interface/map/hooks/useMi
 import { useResolvedMissionGrid } from "components/interface/map/hooks/useResolvedMissionGrid";
 import { isPathPlanResultCurrent, pathLengthMeters, pathPlanPointName } from "utils/pathPlanner";
 
-const NEWTON_DOWN_MESSAGE =
-  "Newton is not responding. The Path Planner comes back on its own once Newton answers.";
+const NEWTON_DOWN_MESSAGE = "There is a problem with Newton. Please check again momentarily";
 
 /** Is the plan waiting on AEGIS or Newton (shows a spinner)? */
 export const isPathPlanBusy = (plan: PathPlan): boolean =>
@@ -40,10 +38,8 @@ export function pathPlanStatusLabel(plan: PathPlan): string {
   if (error) return error.message;
   switch (status) {
     case "idle":
-      return plan.pointsTouched
-        ? "Move the points apart"
-        : "Edit the points on the map to plan a path";
-    case "debouncing":
+      return "Move the points apart";
+    case "editing":
       return "Waiting…";
     case "pending": {
       if (!traverseId) return "Sending to Newton…";
@@ -202,9 +198,6 @@ const PathPlanSummary: FunctionComponent<{ plan: PathPlan }> = ({ plan }) => {
             {shown.mapInfo.map((info) => info.name).join(", ")}
           </SummaryRow>
         ) : null}
-        {shown?.runtimeMs != null && (
-          <SummaryRow title="Planning time">{(shown.runtimeMs / 1000).toFixed(1)} s</SummaryRow>
-        )}
       </div>
     </div>
   );
@@ -251,16 +244,15 @@ const PathPlanner: FunctionComponent = () => {
                   <Button
                     label="Finished"
                     style={{ width: "75px" }}
-                    onClick={() => {
+                    onClick={() =>
                       dispatch(
                         thunkUpdateMapDirective({
                           uuid: plan.uuid,
                           mapItemType: "pathPlan",
                           mapAction: "saveEditPolyline",
                         })
-                      );
-                      dispatch(thunkFlushPathPlan({ uuid: plan.uuid }));
-                    }}
+                      )
+                    }
                   />
                 ) : (
                   <Button
@@ -323,7 +315,8 @@ const PathPlanner: FunctionComponent = () => {
               </>
             ) : (
               <div className={styles.empty}>
-                Add a plan with + to see Newton&apos;s A* path along 2 or more waypoints.
+                Add a plan with + to plan a path between two or more waypoints. The path will
+                prioritize staying on flat ground while minimizing overall distance.
               </div>
             )}
           </div>

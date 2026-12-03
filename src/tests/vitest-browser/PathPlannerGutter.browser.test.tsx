@@ -15,8 +15,10 @@ import {
   NEWTON_COVERAGE_RECHECK_MS,
   NEWTON_COVERAGE_RETRY_JITTER_MS,
   NEWTON_COVERAGE_RETRY_MIN_MS,
+  stopPathPlanner,
 } from "store/thunk/thunkPathPlanner";
 import { evaSlice } from "store/eva";
+import { mapSlice } from "store/map";
 import { createReactHarness, type ReactHarness } from "./map/helpers/reactBrowserHarness";
 
 const mission = {
@@ -59,6 +61,7 @@ function makeStore() {
       interface: interfaceSlice.reducer,
       pathPlanner: pathPlannerSlice.reducer,
       eva: evaSlice.reducer,
+      map: mapSlice.reducer,
     },
     // Without a selected EVA, auto-open would close the bottom panel.
     preloadedState: {
@@ -86,7 +89,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   harness = createReactHarness();
 });
-afterEach(() => harness.unmount());
+afterEach(() => {
+  stopPathPlanner();
+  harness.unmount();
+});
 
 describe("Path Planner gutter button", () => {
   it("is greyed out while Newton coverage is checked", async () => {
@@ -109,6 +115,22 @@ describe("Path Planner gutter button", () => {
 
     await page.getByRole("button", { name: "Newton Path Planner" }).click();
     await expect.element(page.getByTestId("path-planner-panel")).toBeInTheDocument();
+  });
+
+  it("opens with a plan already added, and adds no more on later clicks", async () => {
+    getNewtonCoverage.mockResolvedValue(coverage("covered"));
+    render();
+    await vi.waitFor(() => expect(button().getAttribute("aria-disabled")).toBe("false"));
+    const gutterButton = page.getByRole("button", { name: "Newton Path Planner" });
+
+    await gutterButton.click();
+    await vi.waitFor(() => expect(store.getState().pathPlanner.plans).toHaveLength(1));
+    const [plan] = store.getState().pathPlanner.plans;
+    expect(store.getState().pathPlanner.selectedPlanUuid).toBe(plan.uuid);
+
+    store.dispatch(setBottomSectionSelected("timeline"));
+    await gutterButton.click();
+    expect(store.getState().pathPlanner.plans).toHaveLength(1);
   });
 
   it("is greyed out and does nothing outside Newton's maps", async () => {
