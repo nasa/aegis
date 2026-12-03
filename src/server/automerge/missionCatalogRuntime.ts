@@ -21,7 +21,7 @@ export async function loadRunningMissionDocuments(repo: Repo): Promise<void> {
   }
 }
 
-// HTTP requests can retain a doc across awaits. Don't evict while any request is in flight.
+/** HTTP requests can retain a doc across awaits. Don't evict while any request is in flight. */
 let activeRequests = 0;
 export function retainMissionDocuments(): () => void {
   activeRequests += 1;

@@ -21,17 +21,21 @@ const REX_MENU_WIDTH = 420;
 const REX_MENU_HEIGHT = 360;
 const REX_MENU_TOP_OFFSET = 10;
 const REX_MENU_RIGHT_OFFSET = 10;
-// Panels that live in the floating Rex Menu widget (Positions + Assets tabs). Their tabs cannot
-// be closed; the whole widget is minimized instead.
+/**
+ * Panels that live in the floating Rex Menu widget (Positions + Assets tabs). Their tabs cannot
+ * be closed; the whole widget is minimized instead.
+ */
 export const REX_MENU_PANEL_IDS = ["positions", "assets"];
 
 function getMapBounds(api: DockviewApi) {
   return api.getPanel("map")?.group.api.boundingBox;
 }
 
-// Anchors the widget to the top-right of the current map bounds, clamped so it never exceeds
-// the map area. CSS caps resize minimums to the same area. x/y are relative to the map's top-left
-// corner because the floating overlay host is pinned to the map panel.
+/**
+ * Anchors the widget to the top-right of the current map bounds, clamped so it never exceeds
+ * the map area. CSS caps resize minimums to the same area. x/y are relative to the map's top-left
+ * corner because the floating overlay host is pinned to the map panel.
+ */
 function getRexMenuFloatingBounds(mapBounds: { width: number; height: number }) {
   const width = Math.min(REX_MENU_WIDTH, mapBounds.width);
   const height = Math.min(REX_MENU_HEIGHT, mapBounds.height);
@@ -43,24 +47,28 @@ function getRexMenuFloatingBounds(mapBounds: { width: number; height: number }) 
   };
 }
 
-// Bounds last applied to the widget via createRexMenuPanels, keyed by nothing but the module
-// since only one mission layout is ever mounted at a time (matches REX_MENU_PANEL_IDS' same
-// assumption). repositionRexMenuPanel compares against this instead of the widget's rendered
-// DOM boundingBox: dockview's floating-group positioning (clamping in Overlay.setBounds /
-// addFloatingGroup's Math.max(x, 0) floor) doesn't always settle to exactly the x/y/width/height
-// that was requested, so a rendered-bounds comparison can permanently fail to match the naively
-// computed desired bounds. Since createRexMenuPanels is itself called from inside
-// repositionRexMenuPanel, and removePanel/addPanel re-fire onDidLayoutChange (which calls
-// repositionRexMenuPanel again), a comparison that never converges reopens the widget forever —
-// each recreation retriggers the layout-change event, hanging the tab. Comparing against the
-// last bounds we *requested* (a pure function of mapBounds) instead guarantees the check matches
-// as soon as mapBounds itself stops changing, regardless of how dockview rendered it.
+/**
+ * Bounds last applied to the widget via createRexMenuPanels, keyed by nothing but the module
+ * since only one mission layout is ever mounted at a time (matches REX_MENU_PANEL_IDS' same
+ * assumption). repositionRexMenuPanel compares against this instead of the widget's rendered
+ * DOM boundingBox: dockview's floating-group positioning (clamping in Overlay.setBounds /
+ * addFloatingGroup's Math.max(x, 0) floor) doesn't always settle to exactly the x/y/width/height
+ * that was requested, so a rendered-bounds comparison can permanently fail to match the naively
+ * computed desired bounds. Since createRexMenuPanels is itself called from inside
+ * repositionRexMenuPanel, and removePanel/addPanel re-fire onDidLayoutChange (which calls
+ * repositionRexMenuPanel again), a comparison that never converges reopens the widget forever —
+ * each recreation retriggers the layout-change event, hanging the tab. Comparing against the
+ * last bounds we *requested* (a pure function of mapBounds) instead guarantees the check matches
+ * as soon as mapBounds itself stops changing, regardless of how dockview rendered it.
+ */
 let lastAppliedRexMenuBounds: { x: number; y: number; width: number; height: number } | null = null;
 
-// Creates the two floating panels (Positions anchor + Assets tab) at the given bounds.
-// `activeTabId` restores whichever tab was active before a reposition tore the widget down.
-// Exported only so tests can seed an already-open widget through the real code path instead of
-// duplicating these addPanel calls.
+/**
+ * Creates the two floating panels (Positions anchor + Assets tab) at the given bounds.
+ * `activeTabId` restores whichever tab was active before a reposition tore the widget down.
+ * Exported only so tests can seed an already-open widget through the real code path instead of
+ * duplicating these addPanel calls.
+ */
 export function createRexMenuPanels(
   api: DockviewApi,
   bounds: { x: number; y: number; width: number; height: number },
@@ -85,10 +93,12 @@ export function createRexMenuPanels(
   return positionsPanel;
 }
 
-// Re-anchors the already-created widget to the current map bounds, e.g. after the right panel
-// opens/closes and shrinks/grows the map area. Dockview has no public API to move a floating
-// group's x/y in place, so this removes and recreates the two panels, preserving which tab was
-// active and whether the widget was minimized.
+/**
+ * Re-anchors the already-created widget to the current map bounds, e.g. after the right panel
+ * opens/closes and shrinks/grows the map area. Dockview has no public API to move a floating
+ * group's x/y in place, so this removes and recreates the two panels, preserving which tab was
+ * active and whether the widget was minimized.
+ */
 export function repositionRexMenuPanel(
   api: DockviewApi,
   mapBounds: { width: number; height: number }
@@ -166,10 +176,12 @@ export const RexMenuHeaderActions: FunctionComponent<IDockviewHeaderActionsProps
   );
 };
 
-// Manages the floating Rex Menu widget's two dockview panels (Positions + Assets tabs): creates
-// them once a mission is loaded, in every section and with or without a selected REX, removes
-// them otherwise, toggles the group's visibility when minimized, and shows the Assets tab on
-// request (e.g. an asset marker click).
+/**
+ * Manages the floating Rex Menu widget's two dockview panels (Positions + Assets tabs): creates
+ * them once a mission is loaded, in every section and with or without a selected REX, removes
+ * them otherwise, toggles the group's visibility when minimized, and shows the Assets tab on
+ * request (e.g. an asset marker click).
+ */
 export function useRexMenuDockviewPanel(api: DockviewApi | null): void {
   usePosEntryEditSession();
   const showRexMenu = useMissionDocSelector((mission) => !!mission, refEqual) ?? false;

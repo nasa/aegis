@@ -32,21 +32,21 @@ export interface DataLayerConfig {
 export interface ModeConfig {
   mode: MapMode;
 
-  // Map-level
+  /** Map-level */
   map: {
     interactive: boolean;
     showZoomControls: boolean;
     showMouseCoords: boolean;
   };
 
-  // Lander
+  /** Lander */
   lander: {
     iconSize: number;
     clickable: boolean;
     draggable: boolean;
   };
 
-  // Station markers
+  /** Station markers */
   station: {
     iconSize: number;
     tooltipPermanent: boolean;
@@ -63,9 +63,11 @@ export interface ModeConfig {
     limitToRunningEva: boolean;
   };
 
-  // Asset markers, their name labels (MarkerLabels), and their uncertainty
-  // circles. The label boxes share the style of other marker labels; these
-  // knobs restyle the asset boxes per mode.
+  /**
+   * Asset markers, their name labels (MarkerLabels), and their uncertainty
+   * circles. The label boxes share the style of other marker labels; these
+   * knobs restyle the asset boxes per mode.
+   */
   asset: {
     /** Whether this mode draws assets at all (markers + uncertainty circles). */
     show: boolean;
@@ -84,7 +86,7 @@ export interface ModeConfig {
     labelBgColor: string;
   };
 
-  // Proximity circles
+  /** Proximity circles */
   circle: {
     /** Minimum stroke width (px) for proximity circles, regardless of data `weight`. */
     minWidth: number;
@@ -92,7 +94,7 @@ export interface ModeConfig {
     labelFontSize: number;
   };
 
-  // Traverse lines
+  /** Traverse lines */
   traverse: {
     weight: number;
     selectedWeight: number;
@@ -108,14 +110,14 @@ export interface ModeConfig {
     distanceLabelColor: string;
   };
 
-  // Marker labels
+  /** Marker labels */
   markerLabel: {
     fontSize: number;
     /** Stroke width (px) of the dashed connector line from label to marker. */
     connectorWidth: number;
   };
 
-  // POS entries
+  /** POS entries */
   pos: {
     evIconSize: number;
     colorBarOffset: number;
@@ -129,17 +131,17 @@ export interface ModeConfig {
     drawPathWeight: number | false;
   };
 
-  // Grid labels
+  /** Grid labels */
   grid: {
     labelsEnabled: boolean;
     /** Font size (px) for grid coordinate labels. */
     labelFontSize: number;
   };
 
-  // Scale bar overlay
+  /** Scale bar overlay */
   scaleBar: ScaleBarConfig;
 
-  // GIS data sublayer labels
+  /** GIS data sublayer labels */
   dataLayer: DataLayerConfig;
 }
 

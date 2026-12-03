@@ -85,9 +85,11 @@ type Props = {
   onEdit: (assetUuid: string) => void;
 };
 
-// One table and one header for folder and root rows. Folders are header rows over their own
-// tbody (the drop target) that share the visibility and actions columns; child rows use the same
-// cells and widths as root rows.
+/**
+ * One table and one header for folder and root rows. Folders are header rows over their own
+ * tbody (the drop target) that share the visibility and actions columns; child rows use the same
+ * cells and widths as root rows.
+ */
 export const AssetTable: FunctionComponent<Props> = ({
   assets,
   folders,
@@ -630,7 +632,7 @@ const AssetRow: FunctionComponent<{
   );
 };
 
-// Kebab menu opened with a normal click; it never relies on right-click or a native menu.
+/** Kebab menu opened with a normal click; it never relies on right-click or a native menu. */
 export const RowMenu: FunctionComponent<{
   label: string;
   items: { icon: IconDefinition; label: string; onClick: () => void }[];

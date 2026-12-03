@@ -9,7 +9,7 @@ interface Layer {
 
 type SublayerType = "vector" | "tile" | "vector-tile";
 
-//add a custom description field to sublayers
+/** add a custom description field to sublayers */
 interface Sublayer {
   uuid: string;
   layerUuid: string;
@@ -30,7 +30,7 @@ interface Sublayer {
   updatedAt: number;
 }
 
-// properties that are allowable to be overridden with properties.json in admin
+/** properties that are allowable to be overridden with properties.json in admin */
 type SublayerImportable = Partial<
   Pick<
     Sublayer,
@@ -60,13 +60,13 @@ interface Legend {
 interface LegendItem {
   color: string;
   description: string;
-  // Present on legends imported from discrete-class (e.g. viewshed) products
+  /** Present on legends imported from discrete-class (e.g. viewshed) products */
   value?: string;
   shape?: string;
   strokecolor?: string;
 }
 
-// datetime is an iso-readable string
+/** datetime is an iso-readable string */
 interface TimeLayerJson {
   datetime: string;
   dirName: string;
@@ -74,7 +74,7 @@ interface TimeLayerJson {
   upperBound?: string;
 }
 
-// datetime, lowerBound, and upperBound should be ISO strings
+/** datetime, lowerBound, and upperBound should be ISO strings */
 interface TimeLayerInfo {
   datetime: string;
   dirName: string;

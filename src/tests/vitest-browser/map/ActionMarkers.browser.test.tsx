@@ -63,7 +63,7 @@ vi.mock("components/interface/map/hooks/useCoordConverters", () => ({
   }),
 }));
 
-// Mutable mock Automerge doc — tests populate actions/traverses here before rendering.
+/** Mutable mock Automerge doc — tests populate actions/traverses here before rendering. */
 const mockMissionDoc: Partial<Mission> = {};
 
 vi.mock("utils/useDocSelector", () => ({

@@ -9,8 +9,10 @@ import {
 } from "server/database/models/_allModels";
 import { globalValues } from "server/express/global";
 
-// Retain only the small indexed values, never an Automerge document. Newly created or loaded
-// handles have no entry and are refreshed once; released handles can be garbage collected normally.
+/**
+ * Retain only the small indexed values, never an Automerge document. Newly created or loaded
+ * handles have no entry and are refreshed once; released handles can be garbage collected normally.
+ */
 const indexedValues = new WeakMap<DocHandle<Mission>, string>();
 
 function catalogKey(catalogEntry: ReturnType<typeof summarizeMission>): string {

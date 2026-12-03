@@ -70,7 +70,7 @@ vi.mock("store/thunk/thunkStation", () => ({
   thunkDocResetWalkback: vi.fn(() => ({ type: "mock/thunkDocResetWalkback" })),
 }));
 
-// Mutable mock Automerge doc — tests populate stations/evas here before rendering.
+/** Mutable mock Automerge doc — tests populate stations/evas here before rendering. */
 const mockMissionDoc: Partial<Mission> = {};
 
 vi.mock("utils/useDocSelector", () => ({

@@ -15,7 +15,7 @@
 
 import { radiansToDegrees } from "@turf/helpers";
 
-// Converts between range and bearing => range = 90 - bearing, bearing = 90 - range
+/** Converts between range and bearing => range = 90 - bearing, bearing = 90 - range */
 function angle_bearing_conversion(alpha: number): number {
   let beta = 90 - alpha;
   if (beta < 0) {
@@ -24,7 +24,7 @@ function angle_bearing_conversion(alpha: number): number {
   return beta;
 }
 
-// Given a landmark and the x,y coordinates of the crew, calculate the range and bearing from the landmark to the crew
+/** Given a landmark and the x,y coordinates of the crew, calculate the range and bearing from the landmark to the crew */
 export function range_bearing_from_xy(
   x_dest: number,
   y_dest: number,

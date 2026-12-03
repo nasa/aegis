@@ -117,7 +117,7 @@ const ToggleGroup: FunctionComponent<{
   </div>
 );
 
-// Save commits the Redux draft's changed fields together.
+/** Save commits the Redux draft's changed fields together. */
 export const PositionEditor: FunctionComponent<PositionEditorProps> = ({
   inEdit,
   rex,

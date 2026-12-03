@@ -8,7 +8,7 @@ import { serverLogger } from "utils/logging/serverLogger";
 import { asError } from "@emss/utils";
 import { getAutomergeMissions } from "../../../express/routes/missionAutomerge";
 
-// used in getRexesByEva maestro route
+/** used in getRexesByEva maestro route */
 export type RefRex = {
   uuid: string;
   name: string;

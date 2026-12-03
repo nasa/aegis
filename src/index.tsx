@@ -61,7 +61,7 @@ clientLogger.info({
   automergeId: `${repoClientID}`,
 });
 
-// The database epoch must be known before the Automerge socket is opened
+/** The database epoch must be known before the Automerge socket is opened */
 let serverAppVersion: AppVersion;
 try {
   serverAppVersion = await fetchServerAppVersion();
@@ -85,8 +85,10 @@ try {
   throw error;
 }
 
-// version and gitCommit come from build-time constants (set in
-// vite.config.mts) epoch is taken from the server.
+/**
+ * version and gitCommit come from build-time constants (set in
+ * vite.config.mts) epoch is taken from the server.
+ */
 const clientAppVersion: AppVersion = {
   version: __APP_VERSION__,
   gitCommit: __GIT_COMMIT__,

@@ -36,7 +36,7 @@ export async function getMissionHomepageItems(): Promise<WrappedResponse<Mission
   return response;
 }
 
-// create a new mission
+/** create a new mission */
 export async function createMission(
   sourceMission?: Mission
 ): Promise<WrappedResponse<AutomergeDocListing>> {
@@ -146,7 +146,7 @@ export async function deleteMissions(missionIds: number[]): Promise<WrappedRespo
   return response;
 }
 
-// Given that this is a raw dump, we want the raw data and don't need to be worried about whether it matches any specific type.
+/** Given that this is a raw dump, we want the raw data and don't need to be worried about whether it matches any specific type. */
 export async function dumpMission(missionId: number): Promise<WrappedResponse<MissionDump>> {
   const res = await fetch(`/api/v1/missionDump?missionId=${missionId}`);
   // Using "any" here because the response is database records that haven't gone through transformation to the AEGIS store types.

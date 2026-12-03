@@ -143,7 +143,7 @@ interface OLMapHandle {
   getLayerControls: () => LayerControlState[];
 }
 
-// Map modes — one component, three configurations
+/** Map modes — one component, three configurations */
 type MapMode = "editor" | "dashboard" | "minimap";
 
 /** Per-mission inputs of `MouseCoordinateDisplay`, resolved once rather than per pointer event. */

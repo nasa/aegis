@@ -140,6 +140,8 @@ test("asset folders, visibility controls and deletion reconcile the document and
   await commands.mapPointer("move", rowBox.x + 125, rowBox.y - 5, 4);
   await commands.mapPointer("move", folderBox.x + 120, folderBox.y + 10, 8);
   await commands.mapPointer("up");
+  // The drag sensor suppresses clicks for 50 ms after pointer release.
+  await new Promise<void>((resolve) => setTimeout(resolve, 50));
   await expect
     .poll(async () => (await mission.read()).folders[folder.uuid].items)
     .toEqual([asset.uuid]);
@@ -148,16 +150,14 @@ test("asset folders, visibility controls and deletion reconcile the document and
       (f) => f.id === asset.uuid && f.geometryType === "Point" && !f.labelType
     );
   await expect.poll(markers).toHaveLength(1);
+  await expect.element(row).toHaveAttribute("aria-selected", "true");
   await expect.element(group.getByTestId(`asset-folder-visibility-${folder.uuid}`)).toBeEnabled();
   // dnd-kit suppresses document clicks for 50 ms after a drag ends.
   await new Promise<void>((resolve) => setTimeout(resolve, 50));
   await group.getByTestId(`asset-folder-visibility-${folder.uuid}`).click();
   await expect.poll(async () => (await mission.read()).folders[folder.uuid].visible).toBe(false);
-  // Selection reveals this asset even in a hidden folder; remount clears selection.
-  await expect.poll(markers).toHaveLength(1);
-  await mission.open();
-  await openAssets(page);
   await expect.poll(markers).toHaveLength(0);
+  await expect.element(row).toHaveAttribute("aria-selected", "true");
   await group.getByTestId(`asset-folder-visibility-${folder.uuid}`).click();
   await expect.poll(markers).toHaveLength(1);
   await page.getByTestId("rex-menu-minimize").click();

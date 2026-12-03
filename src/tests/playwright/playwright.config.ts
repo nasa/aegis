@@ -21,9 +21,11 @@ process.env.AEGIS_TEST_BOX_PROVIDER_URL = boxProviderUrl;
 const CROSS_BROWSER_TESTS =
   /behavior[\\/](smoke|accessibilityCoverage|rasterDisplay|layerStylesAssets|collaborationPresence|celestialControls|crewPositionSources|missionRulesTransfer)\.spec\.ts/;
 
-// Chromium 153 on Windows can fail loopback requests with ERR_NO_BUFFER_SPACE:
-// https://issues.chromium.org/issues/572515601. Keep Playwright 1.63's defaults
-// when adding the workaround because Chromium uses the last --disable-features.
+/**
+ * Chromium 153 on Windows can fail loopback requests with ERR_NO_BUFFER_SPACE:
+ * https://issues.chromium.org/issues/572515601. Keep Playwright 1.63's defaults
+ * when adding the workaround because Chromium uses the last --disable-features.
+ */
 const windowsChromiumArgs =
   process.platform === "win32"
     ? [
@@ -49,28 +51,32 @@ const windowsChromiumArgs =
     : [];
 
 export default defineConfig({
-  // Look for test files in the "tests" directory, relative to this configuration file.
+  /** Look for test files in the "tests" directory, relative to this configuration file. */
   testDir: "./",
   testIgnore: "**/automergeCRDT.spec.ts", // do not run this test. It is for local dev only
 
-  // Set the timeout for each test.
+  /** Set the timeout for each test. */
   timeout: 300000,
 
-  // Tests within a single file may run in parallel; whether they actually do
-  // depends on each file's `test.describe.configure({ mode })`.
+  /**
+   * Tests within a single file may run in parallel; whether they actually do
+   * depends on each file's `test.describe.configure({ mode })`.
+   */
   fullyParallel: true,
 
-  // Fail the build on CI if you accidentally left test.only in the source code.
+  /** Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
   failOnFlakyTests: !!process.env.CI,
 
-  // Retry on CI only.
+  /** Retry on CI only. */
   retries: process.env.CI ? 2 : 0,
 
-  // Each shard shares one API process and Automerge repository. Concurrent test
-  // setup/cleanup can collide with another test's repository-wide saves, and
-  // overload the authenticated WebSocket handshake. Shards still run in parallel;
-  // collaboration tests retain their multiple clients within a single test.
+  /**
+   * Each shard shares one API process and Automerge repository. Concurrent test
+   * setup/cleanup can collide with another test's repository-wide saves, and
+   * overload the authenticated WebSocket handshake. Shards still run in parallel;
+   * collaboration tests retain their multiple clients within a single test.
+   */
   workers: process.env.PLAYWRIGHT_WORKERS
     ? Number(process.env.PLAYWRIGHT_WORKERS)
     : process.env.CI
@@ -87,21 +93,23 @@ export default defineConfig({
   ],
 
   use: {
-    // Base URL to use in actions like `await page.goto('/')`.
+    /** Base URL to use in actions like `await page.goto('/')`. */
     baseURL: "http://localhost:4000/",
 
     headless: true, // Ensure headless mode is enabled
     viewport: { width: 1960, height: 1080 }, // Set screen resolution
 
-    // Preserve local failure diagnostics even when retries are disabled.
+    /** Preserve local failure diagnostics even when retries are disabled. */
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     actionTimeout: 60000,
     navigationTimeout: 120000,
   },
 
-  // Configure projects for major browsers.
-  // Chromium runs everything; Firefox/WebKit run smoke plus declared parity workflows.
+  /**
+   * Configure projects for major browsers.
+   * Chromium runs everything; Firefox/WebKit run smoke plus declared parity workflows.
+   */
   projects: [
     { name: "auth", testMatch: /.*\.auth\.ts/ },
     {
@@ -135,8 +143,10 @@ export default defineConfig({
       dependencies: ["auth"],
     },
   ],
-  // Run dev server before starting the tests.
-  // In CI, run a modified dev command that has already built the API server
+  /**
+   * Run dev server before starting the tests.
+   * In CI, run a modified dev command that has already built the API server
+   */
   webServer: [
     {
       command: "node src/tests/playwright/fixtures/boxProvider.mjs",

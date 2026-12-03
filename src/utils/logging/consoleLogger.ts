@@ -1,6 +1,6 @@
 import type { Loggable } from "@emss/logger/types";
 
-// RFC 5424: emergency(0) is most severe, debug(7) is least. "off" disables all logging.
+/** RFC 5424: emergency(0) is most severe, debug(7) is least. "off" disables all logging. */
 const LOG_LEVEL_PRIORITY: Record<LogLevel, number> = {
   off: 0,
   emergency: 1,
@@ -13,7 +13,7 @@ const LOG_LEVEL_PRIORITY: Record<LogLevel, number> = {
   debug: 8,
 };
 
-// ANSI color codes for terminal output
+/** ANSI color codes for terminal output */
 const COLORS = {
   reset: "\x1b[0m",
   boldMagenta: "\x1b[1;35m",
@@ -37,7 +37,7 @@ const LEVEL_COLORS: Record<Exclude<LogLevel, "off">, string> = {
   debug: COLORS.gray,
 };
 
-// Translation for which console method to use for each log level
+/** Translation for which console method to use for each log level */
 const LEVEL_CONSOLE_METHOD: Record<Exclude<LogLevel, "off">, "error" | "warn" | "log" | "debug"> = {
   emergency: "error",
   alert: "error",

@@ -12,7 +12,7 @@ export function getAssetColor(asset: Pick<Asset, "color">): string {
   return asset.color ?? DEFAULT_ASSET_COLOR;
 }
 
-// String limits use JavaScript/HTML UTF-16 length, matching the form controls.
+/** String limits use JavaScript/HTML UTF-16 length, matching the form controls. */
 export const ASSET_NAME_MAX_LENGTH = 80;
 export const ASSET_NOTES_MAX_LENGTH = 10_000;
 export const ASSET_RADIUS_MAX_METERS = 1_000;
@@ -81,8 +81,8 @@ export function isAssetVisibleOnMap(
 }
 
 /**
- * The assets to draw on a map. Selection and editing reveal only the active asset without
- * changing visibility settings. The in-edit asset replaces its saved values under the same uuid.
+ * The assets to draw on a map. An edit session previews the asset under the same uuid,
+ * using its unsaved changes and bypassing the visibility settings.
  * Unplaced assets are filtered out before map conversion.
  */
 export function getVisibleMapAssets({
@@ -90,13 +90,11 @@ export function getVisibleMapAssets({
   folders,
   inEdit,
   showAssets,
-  selectedAssetUuid = null,
 }: {
   assets: Asset[];
   folders: Folder[];
   inEdit: AssetInEdit | null;
   showAssets: boolean;
-  selectedAssetUuid?: string | null;
 }): AssetMapItem[] {
   const folderUuidByItem = getAssetFolderUuidByItem(folders);
   const foldersByUuid = new Map(folders.map((folder) => [folder.uuid, folder]));
@@ -115,9 +113,9 @@ export function getVisibleMapAssets({
   const result: AssetMapItem[] = [];
   for (const asset of candidates) {
     const folder = foldersByUuid.get(folderUuidByItem[asset.uuid]);
-    const active = asset.uuid === selectedAssetUuid || asset.uuid === inEditAsset?.uuid;
+    const isInEdit = asset.uuid === inEditAsset?.uuid;
     if (!isPlacedLocation(asset.location)) continue;
-    if (!active && !isAssetVisibleOnMap(asset, folder, showAssets)) continue;
+    if (!isInEdit && !isAssetVisibleOnMap(asset, folder, showAssets)) continue;
     result.push({
       uuid: asset.uuid,
       name: asset.name,

@@ -29,8 +29,10 @@ import type {
 } from "./types/socketioMaestro";
 import type { MDAU } from "./types/mdau";
 
-// Disconnects that were requested by the client or the server. Every other reason
-// (ping timeout, transport close/error, etc.) means the connection was lost.
+/**
+ * Disconnects that were requested by the client or the server. Every other reason
+ * (ping timeout, transport close/error, etc.) means the connection was lost.
+ */
 const MAESTRO_EXPECTED_DISCONNECT_REASONS = new Set<DisconnectReason>([
   "client namespace disconnect",
   "server namespace disconnect",

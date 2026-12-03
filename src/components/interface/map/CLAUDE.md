@@ -403,7 +403,11 @@ a cache key omits a varying input:
   render (seams heavier), and a label `Style` cache keyed by text and centring, cleared past 2,000
   entries. Style and font size are captured at builder-creation time.
 - `emojiRenderer.ts`: unbounded canvas cache keyed `emoji-size`. A failed lander SVG load caches a
-  **blank** canvas permanently (sticky failure until cache clears).
+  **blank** canvas permanently (sticky failure until cache clears). Emojis with a Fluent emoji SVG
+  (`getFluentEmojiSvg`, served by the `aegis-fluent-emoji` Vite plugin) return a canvas with the system font glyph
+  already drawn, so the marker is never blank; the SVG replaces it (with the same drop shadow) once it loads,
+  and a failed load keeps the glyph. Either way `subscribeToFluentEmojiSvgLoads` listeners fire, and `MapProvider` subscribes
+  each map to call `map.render()`. Style caches can keep the canvas because it is filled in place.
 
 `utils/labelLayout.ts` computes overlap-based opacity for the shared label layer. Priority:
 lander 0 > station 1 > poi 2 > action 3 > pos 4 > asset 5 (lower = higher priority, always opaque,

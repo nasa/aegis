@@ -13,7 +13,7 @@ vi.mock("http-client/notificationBanner", () => ({
   getActiveNotificationBanners: vi.fn(),
 }));
 
-// Captures the handlers the banner registers so tests can fire socket events
+/** Captures the handlers the banner registers so tests can fire socket events */
 const socketHandlers = new Map<string, () => void>();
 const managerHandlers = new Map<string, () => void>();
 vi.mock("utils/clientSocketHelpers", () => ({

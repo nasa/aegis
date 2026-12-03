@@ -12,6 +12,8 @@ class FakeInnerAdapter extends EventEmitter {
   connectCalls = 0;
   disconnectCalls = 0;
   sent: unknown[] = [];
+  peerId?: PeerId;
+  connectedPeerIds: PeerId[] = [];
 
   constructor(
     public url: string,
@@ -21,8 +23,9 @@ class FakeInnerAdapter extends EventEmitter {
     FakeInnerAdapter.instances.push(this);
   }
 
-  connect(): void {
+  connect(peerId: PeerId): void {
     this.connectCalls += 1;
+    this.connectedPeerIds.push(peerId);
   }
   disconnect(): void {
     this.disconnectCalls += 1;
@@ -38,9 +41,9 @@ vi.mock("@automerge/automerge-repo-network-websocket", () => ({
 
 const { VersionGatedNetworkAdapter } = await import("../../../client/automerge-network-adapter");
 
-// The epoch is a uuid generated when the API process boots.
+/** The epoch is a uuid generated when the API process boots. */
 const PAGE_EPOCH = "8f14e45f-ceea-467a-9c3e-1b2c3d4e5f60";
-// A restarted API — the case a bare `compose up -d` deploy produces.
+/** A restarted API — the case a bare `compose up -d` deploy produces. */
 const OTHER_EPOCH = "1c8a9b2d-3e4f-4a5b-8c9d-0e1f2a3b4c5d";
 const PEER_ID = "test-peer" as PeerId;
 
@@ -281,5 +284,40 @@ describe("VersionGatedNetworkAdapter", () => {
       "connected",
       "disconnected",
     ]);
+  });
+
+  test("connects with the repo peer id plus a new random suffix on every connection", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(versionResponse(PAGE_EPOCH));
+    const adapter = makeAdapter();
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+    inner.emit("peer-candidate", { peerId: "server" as PeerId, peerMetadata: {} });
+    inner.emit("peer-disconnected", { peerId: "server" as PeerId });
+    await vi.advanceTimersByTimeAsync(5000);
+
+    const [firstConnectionPeerId, secondConnectionPeerId] = inner.connectedPeerIds;
+    expect(firstConnectionPeerId).toMatch(/^test-peer-[a-z0-9]{1,3}$/);
+    expect(secondConnectionPeerId).toMatch(/^test-peer-[a-z0-9]{1,3}$/);
+    expect(secondConnectionPeerId).not.toBe(firstConnectionPeerId);
+    // The vendor adapter asserts that a reconnect uses the peer id it already holds.
+    expect(inner.peerId).toBe(secondConnectionPeerId);
+    // The repo itself keeps its own peer id.
+    expect(adapter.peerId).toBe(PEER_ID);
+  });
+
+  test("translates between the repo peer id and the connection peer id on messages", () => {
+    const adapter = makeAdapter();
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+    const [connectionPeerId] = inner.connectedPeerIds;
+    inner.emit("peer-candidate", { peerId: "server" as PeerId, peerMetadata: {} });
+
+    adapter.send({ type: "sync", senderId: PEER_ID, targetId: "server" } as never);
+    expect(inner.sent).toEqual([{ type: "sync", senderId: connectionPeerId, targetId: "server" }]);
+
+    const onMessage = vi.fn();
+    adapter.on("message", onMessage);
+    inner.emit("message", { type: "sync", senderId: "server", targetId: connectionPeerId });
+    expect(onMessage).toHaveBeenCalledWith({ type: "sync", senderId: "server", targetId: PEER_ID });
   });
 });

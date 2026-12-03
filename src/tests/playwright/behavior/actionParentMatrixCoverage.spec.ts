@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Page, Locator } from "@playwright/test";
 import { test, expect } from "../fixtures/behavioralTest";
 import {
+  emojiIcon,
   enablePlanningEditMode,
   planningField,
   selectPlanningEva,
@@ -115,7 +116,7 @@ test.describe("Action parent matrix coverage", () => {
       await client.getByLabel("actions_panel", { exact: true }).click();
       await row(client, "Sample regolith").locator('svg[data-icon="caret-right"]').click();
       await expect(planningField(client, "Action Description")).toHaveText(description);
-      await expect(row(client, "Sample regolith")).toContainText("🚀");
+      await expect(emojiIcon(row(client, "Sample regolith"), "🚀").first()).toBeVisible();
       await expect(planningField(client, "Task Description")).toHaveText(task);
     }
     expect((await mission.read()).actions[mission.ids.actionA]).toEqual(saved);

@@ -6,11 +6,11 @@ export const Notification_Banner_dbSchema = defineEntity({
     id: p.integer().autoincrement().primary(),
     message: p.text(),
     enabled: p.boolean().default(true),
-    // null means the window has no start / end limit
+    /** null means the window has no start / end limit */
     startsAt: p.datetime(3).nullable(),
     endsAt: p.datetime(3).nullable(),
     scope: p.text(),
-    // mission ids for scope "missions"; empty for scope "application"
+    /** mission ids for scope "missions"; empty for scope "application" */
     missionIds: p
       .array<number>(
         (value) => Number(value),

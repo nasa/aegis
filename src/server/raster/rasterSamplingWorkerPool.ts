@@ -39,7 +39,7 @@ export type RasterSamplingWorkerResponse =
   | { status: "closed" }
   | { status: "close-error"; error: SerializedWorkerError };
 
-// Narrow interface shared by Node Workers and the lightweight test double.
+/** Narrow interface shared by Node Workers and the lightweight test double. */
 type WorkerLike = {
   on(event: "message", listener: (response: RasterSamplingWorkerResponse) => void): WorkerLike;
   on(event: "error", listener: (error: Error) => void): WorkerLike;
@@ -49,7 +49,7 @@ type WorkerLike = {
 };
 
 type Job = {
-  // postMessage uses structured cloning, so requests contain only plain data.
+  /** postMessage uses structured cloning, so requests contain only plain data. */
   request: RasterSamplingWorkerRequest;
   queuedAt: number;
   resolve: (result: WorkerJobResult) => void;
@@ -60,12 +60,12 @@ type Job = {
 type WorkerSlot = {
   worker: WorkerLike;
   workerId: number;
-  // A worker processes one job at a time. An empty job marks the worker idle.
+  /** A worker processes one job at a time. An empty job marks the worker idle. */
   job?: Job;
   startedAt?: number;
   timeout?: NodeJS.Timeout;
   shutdownComplete?: (error?: Error) => void;
-  // The worker announces readiness after installing its request handler.
+  /** The worker announces readiness after installing its request handler. */
   ready?: boolean;
 };
 
@@ -106,26 +106,34 @@ const positiveIntegerFromEnvironment = (name: string, fallback: number): number 
   return Number.isSafeInteger(value) && value > 0 ? value : fallback;
 };
 
-// Reserve one logical CPU for the API and cap the default at 1 worker.
-// With two cores, one worker keeps the API responsive while sampling.
+/**
+ * Reserve one logical CPU for the API and cap the default at 1 worker.
+ * With two cores, one worker keeps the API responsive while sampling.
+ */
 const MAX_WORKERS = 1;
 const defaultPoolSize = Math.min(MAX_WORKERS, Math.max(1, availableParallelism() - 1));
 const WORKER_SHUTDOWN_TIMEOUT_MS = 5_000;
 
-// A worker that dies before announcing readiness never finished starting. Replacing it cannot
-// succeed when the cause is permanent, such as a missing or unloadable worker entry point, and an
-// immediate replacement turns that into a thread-spawn loop that saturates every core. After this
-// many consecutive startup failures the pool stops replacing workers and reports itself
-// unavailable instead.
+/**
+ * A worker that dies before announcing readiness never finished starting. Replacing it cannot
+ * succeed when the cause is permanent, such as a missing or unloadable worker entry point, and an
+ * immediate replacement turns that into a thread-spawn loop that saturates every core. After this
+ * many consecutive startup failures the pool stops replacing workers and reports itself
+ * unavailable instead.
+ */
 const MAX_CONSECUTIVE_STARTUP_FAILURES = 5;
-// Replacement of a worker that failed to start is delayed, doubling per consecutive failure, so
-// even a misdiagnosed permanent fault cannot spin. Workers that crash after starting are replaced
-// immediately, because that path is already bounded by the work that triggered the crash.
+/**
+ * Replacement of a worker that failed to start is delayed, doubling per consecutive failure, so
+ * even a misdiagnosed permanent fault cannot spin. Workers that crash after starting are replaced
+ * immediately, because that path is already bounded by the work that triggered the crash.
+ */
 const RESPAWN_BASE_DELAY_MS = 100;
 const RESPAWN_MAX_DELAY_MS = 5_000;
-// How long the pool stays unavailable before one more round of workers is attempted. This lets a
-// deploy that repairs the worker entry point recover without restarting the API, while keeping
-// retries rare enough to stay cheap.
+/**
+ * How long the pool stays unavailable before one more round of workers is attempted. This lets a
+ * deploy that repairs the worker entry point recover without restarting the API, while keeping
+ * retries rare enough to stay cheap.
+ */
 const UNAVAILABLE_RETRY_AFTER_MS = 60_000;
 
 /**
@@ -159,9 +167,9 @@ export class RasterSamplingWorkerPool {
   private started = false;
   private closing = false;
   private closePromise?: Promise<void>;
-  // Counts workers that died before readiness. Any successful start resets it to zero.
+  /** Counts workers that died before readiness. Any successful start resets it to zero. */
   private consecutiveStartupFailures = 0;
-  // Set when startup failures exceed the limit. Cleared by the next retry attempt.
+  /** Set when startup failures exceed the limit. Cleared by the next retry attempt. */
   private unavailableSince?: number;
   private unavailableReason?: string;
   private readonly respawnTimers = new Set<NodeJS.Timeout>();

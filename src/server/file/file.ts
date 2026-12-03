@@ -315,7 +315,7 @@ export async function renameFile(
   }
 }
 
-// Helper function to recursively copy directory contents
+/** Helper function to recursively copy directory contents */
 export async function copyDirectoryContents(
   fromMissionId: number,
   toMissionId: number

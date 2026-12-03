@@ -153,7 +153,7 @@ function makePosEntry(
   };
 }
 
-// Full MapSubmenuPos with overrides — mirrors the eyeball-menu defaults.
+/** Full MapSubmenuPos with overrides — mirrors the eyeball-menu defaults. */
 function makeMapDisplayPos(overrides: Partial<MapSubmenuPos> = {}): MapSubmenuPos {
   return {
     show: true,

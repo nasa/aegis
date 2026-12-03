@@ -33,8 +33,10 @@ import { getLayersToShow } from "components/interface/map/utils/getLayersToShow"
 import { generateBlankPreset } from "store/storeUtils/preset";
 import { generateBlankSublayer, defaultSublayerStyle } from "store/storeUtils/sublayer";
 
-// Mutable doc state: tests set fields directly before rendering.
-// The selector mock calls the selector with this object as the doc.
+/**
+ * Mutable doc state: tests set fields directly before rendering.
+ * The selector mock calls the selector with this object as the doc.
+ */
 const docState: Partial<Mission> = {};
 
 vi.mock("utils/useDocSelector", () => ({

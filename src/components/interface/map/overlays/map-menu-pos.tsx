@@ -13,7 +13,7 @@ import { useMissionDocSelector } from "utils/useDocSelector";
 import { getAsPlannedEvaFromRefUuid } from "store/selectors";
 import { thunkAddPosEntry, thunkEditPosEntry } from "store/thunk/thunkRexPosEntry";
 
-// Content of the "Positions" tab in the floating Rex Menu widget on the map.
+/** Content of the "Positions" tab in the floating Rex Menu widget on the map. */
 export const MapPositionMenu: FunctionComponent = () => {
   const dispatch = useAppDispatch();
   const hasEditPermission = useAppSelector(

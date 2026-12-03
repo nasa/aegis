@@ -12,7 +12,7 @@ import { hasPerms } from "utils/permissions";
 import { serverLogger } from "utils/logging/serverLogger";
 import { asError } from "@emss/utils";
 
-// Express router to replace nextConnect
+/** Express router to replace nextConnect */
 const router = express.Router();
 
 const parseQuery = (query: Query) => {
@@ -47,7 +47,7 @@ router.use(async (req: Request, res: Response, next): Promise<void> => {
   next();
 });
 
-// multer setup
+/** multer setup */
 const upload = multer({
   storage: multer.diskStorage({
     destination: process.env.STATIC_DIR, // all files are uploaded into the root STATIC_DIR location

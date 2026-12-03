@@ -78,8 +78,10 @@ export const reportSlice = createSlice({
       if (index > -1) report.hiddenColumns.splice(index, 1);
       else report.hiddenColumns.push(action.payload.columnKey);
     },
-    // Hide/show several columns atomically (used when toggling an as-planned EVA
-    // in the Columns panel, which also hides/shows its REX children).
+    /**
+     * Hide/show several columns atomically (used when toggling an as-planned EVA
+     * in the Columns panel, which also hides/shows its REX children).
+     */
     reportSetColumnsHidden: (
       state,
       action: { payload: { reportId: ColumnReportId; columnKeys: string[]; hidden: boolean } }

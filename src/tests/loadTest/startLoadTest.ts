@@ -72,7 +72,7 @@ const startWorkers = async ({ serverURL }: { serverURL: string }) => {
   }
 };
 
-// get URL from command line arguments
+/** get URL from command line arguments */
 const serverURL = process.argv[2];
 
 if (serverURL) {

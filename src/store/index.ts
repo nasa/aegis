@@ -70,7 +70,7 @@ export const sliceReducers = combineReducers({
 export type RootState = ReturnType<typeof sliceReducers>;
 export type StoreType = ReturnType<typeof configureStore<RootState>>;
 
-// Add middleware to log rejected thunks to the browser console
+/** Add middleware to log rejected thunks to the browser console */
 const rejectedActionLogger: Middleware<{}, RootState> = () => (next) => (action) => {
   if (isRejected(action)) {
     const reason = action.payload ?? action.error?.message ?? action.error?.name ?? "Unknown error";
@@ -94,7 +94,7 @@ export const store: StoreType = configureStore({
   },
 });
 
-// create an observer for the store subscribe so anyone can hook into it
+/** create an observer for the store subscribe so anyone can hook into it */
 export function observeStore(
   store: StoreType,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

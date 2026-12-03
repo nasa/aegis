@@ -4,8 +4,10 @@ import type { RequestListener } from "http";
 import express from "express";
 import { createHttpServerWithSocketIo } from "server/express/httpServer";
 
-// Errors thrown synchronously by the Express app, and every url it was asked to handle. Without
-// the try/catch, a throw here is an uncaught exception that exits the API process.
+/**
+ * Errors thrown synchronously by the Express app, and every url it was asked to handle. Without
+ * the try/catch, a throw here is an uncaught exception that exits the API process.
+ */
 let expressErrors: unknown[];
 let expressRequestUrls: string[];
 let baseUrl: string;

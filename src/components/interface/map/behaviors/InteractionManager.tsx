@@ -115,9 +115,11 @@ const vertexStyle = new Style({
   }),
 });
 
-// Pixel radius around an anchored endpoint within which pointer interactions are
-// blocked. Matches OL Modify's default vertex pixelTolerance (10) so that any
-// point close enough for Modify to snap to the endpoint vertex is also guarded.
+/**
+ * Pixel radius around an anchored endpoint within which pointer interactions are
+ * blocked. Matches OL Modify's default vertex pixelTolerance (10) so that any
+ * point close enough for Modify to snap to the endpoint vertex is also guarded.
+ */
 const ENDPOINT_PIXEL_TOLERANCE = 10;
 
 // ---------------------------------------------------------------------------

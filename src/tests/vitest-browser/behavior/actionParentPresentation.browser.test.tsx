@@ -1,5 +1,5 @@
 import { userEvent } from "vitest/browser";
-import { exactText } from "./browserAssertions";
+import { emojiIcon, exactText } from "./browserAssertions";
 import { v4 as randomUUID } from "uuid";
 import type { BrowserPage as Page, Locator } from "vitest/browser";
 import { test, expect } from "./missionHarness";
@@ -160,7 +160,7 @@ test.describe("Action parent matrix coverage", () => {
       await expect
         .element(planningField(page, "Action Description"))
         .toMatchTextContent(exactText(description));
-      await expect.element(row(page, "Sample regolith")).toMatchTextContent("🚀");
+      await expect.element(emojiIcon(row(page, "Sample regolith"), "🚀").first()).toBeVisible();
       if (parent !== "poi")
         await expect
           .element(planningField(page, "Task Description"))

@@ -161,7 +161,7 @@ interface POI {
   updatedAt: number;
 }
 
-// TODO remove me when the POI postgres table is removed
+/** TODO remove me when the POI postgres table is removed */
 type Poi_db_type = Omit<POI, "createdAt" | "updatedAt"> & {
   missionId: number; // legacy Postgres column; removed from the Automerge POI
   createdAt?: Date;
@@ -238,7 +238,7 @@ type Action = {
   updatedAt: number;
 };
 
-// missionPriorityUuid is Automerge-only — the legacy Postgres action table has no such column.
+/** missionPriorityUuid is Automerge-only — the legacy Postgres action table has no such column. */
 type Action_db_type = Omit<
   Action,
   "poiUuid" | "stationUuid" | "parentActionUuid" | "traverseUuid" | "missionPriorityUuid"
@@ -254,7 +254,7 @@ type ActionStatus = "Archived" | "Candidate" | "In Review" | "Approved";
 type ActionParentType = "station" | "poi" | "traverse";
 type Crew = "EV1" | "EV2";
 
-// Filter options when getting actions from the API endpoint
+/** Filter options when getting actions from the API endpoint */
 interface ActionFilterOptions {
   missionId?: number;
   actionUuid?: string;
@@ -262,7 +262,7 @@ interface ActionFilterOptions {
   stationUuid?: string;
 }
 
-// Contains parent uuid types for Action
+/** Contains parent uuid types for Action */
 type ActionParentUuid = {
   poiUuid?: string;
   stationUuid?: string;
@@ -293,23 +293,27 @@ type ActionType =
 type ActionDefinitionItem = { name: string; abbr: string };
 type ActionDefinitionItems = { [uuid: string]: ActionDefinitionItem };
 
-// Used in the Mission structure
-// The full list of noun/verb/adj
+/**
+ * Used in the Mission structure
+ * The full list of noun/verb/adj
+ */
 type ActionDefinitions = {
   verbs: ActionDefinitionItems;
   nouns: ActionDefinitionItems;
   adjectives: ActionDefinitionItems;
 };
 
-// Used in the Action structure
-// A single noun/verb/adj for a given action
+/**
+ * Used in the Action structure
+ * A single noun/verb/adj for a given action
+ */
 type ActionDefinition = {
   verbUuid?: string;
   nounUuid?: string;
   adjectiveUuid?: string;
 };
 
-// The updated words for noun/verb/adj
+/** The updated words for noun/verb/adj */
 type ActionDefinitionLabels = {
   verb: { singular: string; plural: string };
   noun: { singular: string; plural: string };
