@@ -32,7 +32,7 @@ const TEXT_PADDING_H = 6;
 const TEXT_PADDING_V = 4;
 const DOT_RADIUS = 3;
 
-// Colors per label type
+/** Colors per label type */
 const LABEL_COLORS: Record<string, { text: string; bg: string }> = {
   lander: {
     text: "rgba(255,255,255,1)",

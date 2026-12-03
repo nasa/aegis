@@ -46,7 +46,7 @@ import { measureSlice } from "store/measure";
 import { createReactHarness, type ReactHarness } from "./helpers/reactBrowserHarness";
 import { dispatchMapClick } from "./helpers/dispatchMapEvent";
 
-// Mutable doc state — mutate directly before rendering to provide entity data.
+/** Mutable doc state — mutate directly before rendering to provide entity data. */
 const mockMissionDoc: Partial<Mission> = {};
 
 vi.mock("utils/useDocSelector", () => ({
@@ -68,8 +68,10 @@ vi.mock("components/interface/map/hooks/useCoordConverters", () => ({
   }),
 }));
 
-// Mock the click thunk so we can assert the dispatched payload without exercising
-// downstream selectors (rex, eva sequence lookups, panel-open thunks, etc.).
+/**
+ * Mock the click thunk so we can assert the dispatched payload without exercising
+ * downstream selectors (rex, eva sequence lookups, panel-open thunks, etc.).
+ */
 const thunkMarkerOnClickMock = vi.fn((_args: unknown) => ({
   type: "mock/thunkMarkerOnClick",
 }));
@@ -77,7 +79,7 @@ vi.mock("store/thunk/thunkMap", () => ({
   thunkMarkerOnClick: (args: unknown) => thunkMarkerOnClickMock(args),
 }));
 
-// Mock the position-update thunk for drag tests.
+/** Mock the position-update thunk for drag tests. */
 const thunkDocUpdateStationLocationMock = vi.fn((_args: unknown) => ({
   type: "mock/thunkDocUpdateStationLocation",
 }));

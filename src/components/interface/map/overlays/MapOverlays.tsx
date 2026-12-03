@@ -153,7 +153,7 @@ export function MapOverlays(): JSX.Element {
   );
 }
 
-// Shown in the top-right of the map while the floating Rex Menu widget is minimized.
+/** Shown in the top-right of the map while the floating Rex Menu widget is minimized. */
 const RexMenuLauncher: FunctionComponent = () => {
   const dispatch = useAppDispatch();
   const selectedRexUuid = useAppSelector((state) => state.rex.selectedRexUuid, refEqual);

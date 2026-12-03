@@ -57,7 +57,7 @@ export const auditActions = async ({
   }
 };
 
-// This audit cannot be removed until new action v2 missions are created with default action definitions. Currently they are not.
+/** This audit cannot be removed until new action v2 missions are created with default action definitions. Currently they are not. */
 export const auditActionDefinitions = async ({
   missionDocHandle,
 }: {

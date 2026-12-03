@@ -23,7 +23,7 @@ const fixtureDirectory = path.resolve(
 const corpus = JSON.parse(
   await fs.readFile(path.join(fixtureDirectory, "terrain-slope-goldens.json"), "utf8")
 ) as SlopeGoldenCorpus;
-// GDAL evaluates its Horn kernel in Float32; the server keeps decoded samples in Float64.
+/** GDAL evaluates its Horn kernel in Float32; the server keeps decoded samples in Float64. */
 const GDAL_SLOPE_TOLERANCE_DEGREES = 0.025;
 
 describe("calculateTerrainSlopeDegrees GDAL reference corpus", () => {

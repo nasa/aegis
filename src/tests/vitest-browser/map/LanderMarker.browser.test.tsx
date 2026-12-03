@@ -47,7 +47,7 @@ vi.mock("components/interface/map/hooks/useCoordConverters", () => ({
   }),
 }));
 
-// Mutable mission-doc fixture — tests set fields then re-render to read them.
+/** Mutable mission-doc fixture — tests set fields then re-render to read them. */
 const mockMissionDoc: { landerLocation: AEGISPoint | null } = { landerLocation: null };
 
 vi.mock("utils/useDocSelector", () => ({

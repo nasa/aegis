@@ -74,7 +74,7 @@ vi.mock("store/thunk/thunkPoi", () => ({
   thunkDocUpdatePoiLocation: (args: unknown) => thunkUpdatePoiLocationMock(args),
 }));
 
-// Mutable mock Automerge doc — tests populate pois here before rendering.
+/** Mutable mock Automerge doc — tests populate pois here before rendering. */
 const mockMissionDoc: Partial<Mission> = {};
 
 vi.mock("utils/useDocSelector", () => ({

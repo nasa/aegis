@@ -190,7 +190,7 @@ export const thunkDuplicatePreset = appCreateAsyncThunk<{ presetUuid: string }>(
   }
 );
 
-// when mission circle definitions change, update the circle controls in every preset
+/** when mission circle definitions change, update the circle controls in every preset */
 export const thunkSyncPresetsWithMission = appCreateAsyncThunk<void>(
   "presetSyncWithMission",
   async (_, { dispatch, getState }) => {

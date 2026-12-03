@@ -25,7 +25,7 @@ import {
   writeMissionDataToAutomergeDocHandle,
 } from "tests/vitest/fixtures/mission";
 
-// Creates a fully configured Redux store connected to a fully populated mission Automerge doc
+/** Creates a fully configured Redux store connected to a fully populated mission Automerge doc */
 export const createTestStoreWithAutomergeMission = (): StoreType => {
   // Generate a mock fully populated Automerge mission doc and initialize the mocked docHandle with it.
   setMissionAutomergeDocHandle(null);

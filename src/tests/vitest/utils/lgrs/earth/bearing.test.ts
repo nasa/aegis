@@ -14,7 +14,7 @@ function planarBearing(origin: AEGISPoint, destination: AEGISPoint, crs: LgrsCrs
   return degrees < 0 ? degrees + 360 : degrees;
 }
 
-// A segment across the 14/15 zone boundary (96° W) in Texas.
+/** A segment across the 14/15 zone boundary (96° W) in Texas. */
 const west: AEGISPoint = { lat: 30, lng: -96.2 };
 const east: AEGISPoint = { lat: 30.1, lng: -95.8 };
 

@@ -177,7 +177,7 @@ const ServerSocketStatus: React.FunctionComponent = () => {
   );
 };
 
-// Key for the group of visitors who are not on a mission or dashboard page
+/** Key for the group of visitors who are not on a mission or dashboard page */
 const NOT_ON_MISSION_GROUP_KEY = "notOnMission";
 
 const visitorPageLabels: Record<AppPages, string> = {

@@ -67,7 +67,7 @@ export const getCalcFieldsForPoi = (params: {
   return newCalculatedFields;
 };
 
-// Function to calculate all necessary fields for actions
+/** Function to calculate all necessary fields for actions */
 const getCalcFieldsForActions = (actions: Action[]): ActionsCalculatedFields => {
   let totalActionTime = 0;
   let totalEv1Time = 0;
@@ -649,8 +649,10 @@ export const getCalcFieldsForEva = (params: {
   return evaCalculatedFields;
 };
 
-// Smaller function to only calculate necessary fields that Maestro needs
-// when sending data over sockets
+/**
+ * Smaller function to only calculate necessary fields that Maestro needs
+ * when sending data over sockets
+ */
 export const getMaestroCalcFieldsForStation = (
   stationActions: Action[]
 ): { totalDwellTime: number } => {
@@ -658,8 +660,10 @@ export const getMaestroCalcFieldsForStation = (
   return { totalDwellTime };
 };
 
-// Smaller function to only calculate necessary fields that Maestro needs
-// when sending data over sockets
+/**
+ * Smaller function to only calculate necessary fields that Maestro needs
+ * when sending data over sockets
+ */
 export const getMaestroCalcFieldsForTraverse = (params: {
   traverse: Traverse;
   missionTraverseRate: number;

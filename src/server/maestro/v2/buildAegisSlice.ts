@@ -73,8 +73,10 @@ export const buildAegisSliceForMaestro = async (
   };
 };
 
-// `satisfies` ensures the returned object has exactly the keys of AegisSlice.AegisMission for safety
-// It only works if there are no optional fields in AegisSlice.AegisMission type.
+/**
+ * `satisfies` ensures the returned object has exactly the keys of AegisSlice.AegisMission for safety
+ * It only works if there are no optional fields in AegisSlice.AegisMission type.
+ */
 const formatMissionForMaestro = (mission: Mission): AegisSlice.AegisMission =>
   ({
     id: mission.id,
@@ -101,7 +103,7 @@ interface LookupMaps {
   actionEntryByActionUuid: Map<string, ActionEntry>;
 }
 
-// We only need to build maps for relationships that aren't directly available on Mission
+/** We only need to build maps for relationships that aren't directly available on Mission */
 const buildLookupMaps = (mission: Mission): LookupMaps => {
   const evaBySequenceUuid = new Map<string, Eva>();
   for (const eva of Object.values(mission.evas)) {

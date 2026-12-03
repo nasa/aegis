@@ -45,10 +45,12 @@ interface Mission {
   stmLevel1Name?: string;
   stmLevel2Name?: string;
   stmLevel3Name?: string;
-  // Custom labels for the action-definition categories (verb/noun/adjective), in singular form
-  // (used in the action sentence) and plural form (used in headings/menus).
+  /**
+   * Custom labels for the action-definition categories (verb/noun/adjective), in singular form
+   * (used in the action sentence) and plural form (used in headings/menus).
+   */
   actionDefinitionLabels: ActionDefinitionLabels;
-  // Custom conjunctions joining the action sentence "<verb> of <noun> in <adjective>".
+  /** Custom conjunctions joining the action sentence "<verb> of <noun> in <adjective>". */
   actionDefinitionConjunctions: {
     verbToNoun: string;
     nounToAdjective: string;
@@ -80,7 +82,7 @@ type ActionTemplates = {
   [uuid: string]: ActionTemplate;
 };
 
-// Explicitly omit all of the fields from Action that should not be an actionTemplate
+/** Explicitly omit all of the fields from Action that should not be an actionTemplate */
 type ActionTemplate = Omit<
   Action,
   | "uuid"

@@ -2,7 +2,7 @@ import { Linter } from "eslint";
 import type { ESLint } from "eslint";
 import tsParser from "@typescript-eslint/parser";
 
-// A non-literal specifier keeps tsc from type-checking the ESLint config and its plugins
+/** A non-literal specifier keeps tsc from type-checking the ESLint config and its plugins */
 const eslintConfigPath: string = "../../../../eslint.config.mjs";
 const { aegisLoggingPlugin } = (await import(eslintConfigPath)) as {
   aegisLoggingPlugin: ESLint.Plugin;
@@ -17,7 +17,7 @@ const lintConfig: Linter.Config[] = [
   },
 ];
 
-// Each test uses its own filenames because the rule's logId registry is shared across files
+/** Each test uses its own filenames because the rule's logId registry is shared across files */
 const lintSource = (code: string, filename: string): Linter.LintMessage[] =>
   new Linter({ configType: "flat" }).verify(code, lintConfig, { filename });
 

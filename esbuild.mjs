@@ -7,7 +7,7 @@ import packageJSON from "./package.json" with { type: "json" };
 // Remove the previous build directory
 rmSync("./.local/express/dist/api", { recursive: true, force: true });
 
-// Create a plugin to handle rebuild events
+/** Create a plugin to handle rebuild events */
 const watchPlugin = {
   name: "watch-plugin",
   setup(build) {
@@ -22,12 +22,14 @@ const watchPlugin = {
   },
 };
 
-// Run esbuild with the specified options for the API server
+/** Run esbuild with the specified options for the API server */
 const context = await esbuild.context({
   entryPoints: {
     api: "src/server/express/server.ts",
-    // The API starts this separately built module in Node worker threads. Keeping it beside
-    // api.js lets raster profile sampling run outside the API's main JavaScript event loop.
+    /**
+     * The API starts this separately built module in Node worker threads. Keeping it beside
+     * api.js lets raster profile sampling run outside the API's main JavaScript event loop.
+     */
     rasterSamplingWorker: "src/server/raster/rasterSamplingWorker.ts",
   },
   bundle: true,
@@ -38,7 +40,7 @@ const context = await esbuild.context({
   banner: {
     js: "import { createRequire as _importRequire } from 'module'; const require = _importRequire(import.meta.url);",
   },
-  // esbuild will not bundle the following packages due to an esm/cjs conflict. This sets them as external to the bundler.
+  /** esbuild will not bundle the following packages due to an esm/cjs conflict. This sets them as external to the bundler. */
   external: [
     "@mikro-orm/mongodb",
     "@mikro-orm/mysql",
@@ -59,12 +61,14 @@ const context = await esbuild.context({
   outdir: "./.local/express/dist/api",
   tsconfig: "./tsconfig.json",
   plugins: [watchPlugin],
-  // build time variables
+  /** build time variables */
   define: {
     __APP_VERSION__: JSON.stringify(packageJSON.version),
-    // In the pipeline, GIT_COMMIT will be populated when the ci job passes it in MAP_ENV_VARS_TO_BUILD_ARGS
-    //   to give it to kaniko docker to use during build. However when running this locally
-    //   with NO docker container, we need to set a default value of "localDev"
+    /**
+     * In the pipeline, GIT_COMMIT will be populated when the ci job passes it in MAP_ENV_VARS_TO_BUILD_ARGS
+     *   to give it to kaniko docker to use during build. However when running this locally
+     *   with NO docker container, we need to set a default value of "localDev"
+     */
     __GIT_COMMIT__: JSON.stringify(process.env.GIT_COMMIT || "localDev"),
   },
 });

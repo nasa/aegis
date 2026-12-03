@@ -7,10 +7,12 @@ import packageJSON from "../../../package.json" with { type: "json" };
 // Remove the previous build directory
 rmSync("./.local/express/dist/loadTest", { recursive: true, force: true });
 
-// Build load test separately with automerge as external
-// This is necessary because worker threads need to load WASM from node_modules
-//    instead of using the bundled version that the main application uses. I think
-//    the worker threads have a different working directory/module resolution
+/**
+ * Build load test separately with automerge as external
+ * This is necessary because worker threads need to load WASM from node_modules
+ *    instead of using the bundled version that the main application uses. I think
+ *    the worker threads have a different working directory/module resolution
+ */
 const loadTestContext = await esbuild.context({
   entryPoints: {
     startLoadTest: "./src/tests/loadTest/startLoadTest.ts",

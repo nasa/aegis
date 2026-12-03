@@ -185,7 +185,7 @@ const duplicateMission = async (
   }
 };
 
-// Main function to create a mission copy
+/** Main function to create a mission copy */
 export const createMissionCopy = async (
   sourceData: MissionSourceData,
   options: MissionCopyOptions,
@@ -241,7 +241,7 @@ export const createMissionCopy = async (
   }
 };
 
-// Fetch the source mission doc for duplication
+/** Fetch the source mission doc for duplication */
 export const fetchMissionSourceData = async (
   em: EntityManager,
   missionId: number
@@ -258,7 +258,7 @@ export const fetchMissionSourceData = async (
   return { mission: missionDocHandle.doc() };
 };
 
-// Copy mission GIS assets
+/** Copy mission GIS assets */
 const copyMissionGISAssets = async (fromMissionId: number, toMissionId: number): Promise<void> => {
   try {
     serverLogger.info({

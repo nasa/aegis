@@ -91,6 +91,8 @@ Verify entity discovery and schema generation after model changes. Adding a mode
 
 Keep comments short. Write comments that explain what the code does or why — never comments that narrate what wasn't done, what a previous approach was, or what you chose not to do. Delete such notes rather than adding them.
 
+Write a comment that describes a top-level or exported declaration (function, const, class, type, interface, type/interface property, class member, top-level object key) as a `/** */` JSDoc comment so it shows in editor hover. Use `//` for comments inside function bodies, section headers over a group of items, and directives (`eslint-disable`, `@ts-expect-error`). In a JSDoc comment, do not start a line with `@` unless it is a JSDoc tag; wrap package names such as `` `@emss/logger` `` in backticks.
+
 ## After Code Changes
 
 During development, format changed files with the root `.prettierrc.json` and run targeted lint checks and tests appropriate to the changes:

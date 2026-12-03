@@ -66,8 +66,10 @@ export interface DustPosEntriesUpdate {
   rexName: string;
   evaUuid: string;
   evaName: string;
-  // Always the full current list of crew positions for the rex, not just the
-  // entry that changed.
+  /**
+   * Always the full current list of crew positions for the rex, not just the
+   * entry that changed.
+   */
   posEntries: DustReadablePosEntry[];
 }
 
@@ -82,7 +84,7 @@ export interface DustVisitorDebugEntry {
   connectedAt: number;
 }
 
-// sent by the DUST client when joining and stored in server's globalValues
+/** sent by the DUST client when joining and stored in server's globalValues */
 export interface DustVisitor {
   socketId: string; // identifier for managing the list on server global
   name: string; // name of the DUST server

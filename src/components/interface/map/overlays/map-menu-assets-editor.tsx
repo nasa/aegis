@@ -57,7 +57,7 @@ const PET_VALIDATORS = [validators.mustBeHHMMSS];
 const NOTES_VALIDATORS = [validators.maxLength(ASSET_NOTES_MAX_LENGTH)];
 
 const GROW_INPUT_CONTAINER_STYLE: CSSProperties = { flex: "1 1 110px", minWidth: 0 };
-// Sizes the notes box by its rows so the editor fits the floating widget; the user can resize it.
+/** Sizes the notes box by its rows so the editor fits the floating widget; the user can resize it. */
 const NOTES_TEXT_AREA_STYLE: CSSProperties = {
   height: "auto",
   minHeight: 22,
@@ -69,7 +69,7 @@ const NOTES_TEXT_AREA_STYLE: CSSProperties = {
   resize: "both",
 };
 
-// Runs a field's validators against its text so Save stays disabled while any field is invalid.
+/** Runs a field's validators against its text so Save stays disabled while any field is invalid. */
 function getFieldTextError(
   fieldValidators: Array<(value: Stringy) => string | undefined>,
   text: string
@@ -89,7 +89,7 @@ interface AssetEditorProps {
   coordinateContext: CoordinateEntryContext;
 }
 
-// Save commits the Redux preview's changed fields together.
+/** Save commits the Redux preview's changed fields together. */
 export const AssetEditor: FunctionComponent<AssetEditorProps> = ({
   inEdit,
   asset,

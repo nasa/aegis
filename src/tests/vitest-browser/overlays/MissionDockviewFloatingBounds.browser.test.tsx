@@ -77,8 +77,10 @@ function getMapRect(): DOMRect {
     .getBoundingClientRect();
 }
 
-// Presses a resize handle, moves the pointer once at its starting point (dockview records the
-// initial size on the first move), then moves it to the target point and releases.
+/**
+ * Presses a resize handle, moves the pointer once at its starting point (dockview records the
+ * initial size on the first move), then moves it to the target point and releases.
+ */
 function dragResizeHandle(handle: HTMLElement, target: { clientX: number; clientY: number }) {
   const handleRect = handle.getBoundingClientRect();
   const start = {

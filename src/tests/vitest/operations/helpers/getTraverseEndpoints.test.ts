@@ -7,8 +7,10 @@ const S2_LOCATION: AEGISPoint = { lat: 2, lng: 2 };
 const EGRESS_LOCATION: AEGISPoint = { lat: 3, lng: 3 };
 
 const stations: { [uuid: string]: Station } = {
-  // Lander xgress stations are repositioned in the same change that moves the
-  // lander, so their stored location always matches it.
+  /**
+   * Lander xgress stations are repositioned in the same change that moves the
+   * lander, so their stored location always matches it.
+   */
   egress: generateLanderXgressStation({
     xgressType: "egress",
     uuid: "egress",

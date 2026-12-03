@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from "uuid";
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
-// vi.hoisted ensures these are available when vi.mock factories run (hoisted to top)
+/** vi.hoisted ensures these are available when vi.mock factories run (hoisted to top) */
 const {
   mockAddMaestroDocListenerForMission,
   mockBuildAegisSliceForMaestro,
@@ -81,8 +81,10 @@ import type { MDAU } from "server/maestro/v2/types/mdau";
 
 const MISSION_ID = 9999;
 
-// Shared mutable EVA registry backing the mission doc handle registered for MISSION_ID.
-// Tests populate this with { [evaUuid]: { uuid } } entries before calling handlers.
+/**
+ * Shared mutable EVA registry backing the mission doc handle registered for MISSION_ID.
+ * Tests populate this with { [evaUuid]: { uuid } } entries before calling handlers.
+ */
 let evaRegistry: Record<string, { uuid: string }> = {};
 
 const createMockMaestroNamespace = () => {

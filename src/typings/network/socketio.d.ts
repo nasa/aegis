@@ -18,21 +18,21 @@ interface ClientToServerEvents {
 
 type ConnectionStatus = "connected" | "disconnected" | "connecting" | "reconnecting" | "failed";
 
-// information stored in the client redux store about the socket status
+/** information stored in the client redux store about the socket status */
 interface ClientSocketStatus {
   connectionStatus: ConnectionStatus;
   lastStatusFromServer: StatusFromServer;
 }
 
-// information stored in the server's globalValues about the socket status
+/** information stored in the server's globalValues about the socket status */
 interface ServerSocketStatus {
   visitorsData: VisitorData[];
 }
 
-// The kind of page a visitor's tab is showing
+/** The kind of page a visitor's tab is showing */
 type AppPages = "home" | "mission" | "dashboard" | "admin" | "versionCheck" | "other";
 
-// one entry per connected AEGIS tab, stored in server's globalValues
+/** one entry per connected AEGIS tab, stored in server's globalValues */
 interface VisitorData {
   socketId: string; // identifier for managing the list on server global
   clientAppVersion: AppVersion;
@@ -40,12 +40,12 @@ interface VisitorData {
   launchpadUser: LaunchpadUser;
   connectedAt: number; // timestamp when the visitor joined
   page: AppPages | null; // null until the client reports its page
-  // set only on mission and dashboard pages after the mission permission check; the socket is in this mission's room
+  /** set only on mission and dashboard pages after the mission permission check; the socket is in this mission's room */
   missionId: number | null;
   permission: "editor" | "viewer" | null;
 }
 
-// sent by the client in visitorJoin
+/** sent by the client in visitorJoin */
 type VisitorJoinData = {
   appUser: AppUser | null; // null until the page has checked the login
   launchpadUser: LaunchpadUser;
@@ -53,7 +53,7 @@ type VisitorJoinData = {
   connectedAt: number;
 };
 
-// sent by the client in visitorPageChange
+/** sent by the client in visitorPageChange */
 type VisitorPageData = {
   page: AppPages;
   missionId: number | null;

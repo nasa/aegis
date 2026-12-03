@@ -3,8 +3,10 @@ import { createServer } from "http";
 import type { DefaultEventsMap } from "socket.io";
 import { Server as SocketServer } from "socket.io";
 
-// Express must be passed to createServer before Socket.IO attaches: Socket.IO only forwards
-// non-/api/socket requests to listeners that exist at attach time. See docs/app-socket.md.
+/**
+ * Express must be passed to createServer before Socket.IO attaches: Socket.IO only forwards
+ * non-/api/socket requests to listeners that exist at attach time. See docs/app-socket.md.
+ */
 export const createHttpServerWithSocketIo = (
   requestHandler: RequestListener
 ): { server: HttpServer; socketio: GlobalValues["socketio"] } => {

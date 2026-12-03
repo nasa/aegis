@@ -31,9 +31,9 @@ import {
 import { moonGridSystem } from "@bfeist/planetary-grid-reference/moon";
 import { createReactHarness, type ReactHarness } from "./helpers/reactBrowserHarness";
 
-// Mutable mock Automerge doc for MapMenuPosSourceSync.
+/** Mutable mock Automerge doc for MapMenuPosSourceSync. */
 const mockMissionDoc: Partial<Mission> = {};
-// Mutable mock selected REX uuid for MapMenuPosSourceSync.
+/** Mutable mock selected REX uuid for MapMenuPosSourceSync. */
 let mockSelectedRexUuid = "rex-1";
 
 vi.mock("utils/useDocSelector", () => ({

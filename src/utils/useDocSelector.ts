@@ -3,8 +3,10 @@ import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo";
 import { useDocHandle } from "@automerge/automerge-repo-react-hooks";
 import { refEqual, useAppSelector, type EqualityFn } from "utils/useAppSelector";
 
-// Union type for all supported automerge document types.
-// Add new document types here as they are introduced.
+/**
+ * Union type for all supported automerge document types.
+ * Add new document types here as they are introduced.
+ */
 type SupportedDocTypes = Mission;
 
 type Unsubscribe = () => void;
@@ -16,7 +18,7 @@ class HandleStore<TDoc> {
   private cachedDoc: TDoc | undefined;
   private cacheValid = false;
 
-  // The library passes a payload argument to the change callback, which we intentionally ignore.
+  /** The library passes a payload argument to the change callback, which we intentionally ignore. */
   private readonly onChange = (_payload: unknown) => {
     // Invalidate snapshot cache; all selectors will re-read once.
     this.cacheValid = false;
@@ -58,11 +60,13 @@ class HandleStore<TDoc> {
   };
 }
 
-// One store per handle. WeakMap means stores disappear when handles are GC’d.
-// Keyed by DocHandle<unknown> (all DocHandles are objects); valued as HandleStore<unknown>
-// so the map remains sound regardless of how many types SupportedDocTypes contains.
-// The cast on retrieval is safe: a given DocHandle<TDoc> key can only ever have been
-// stored with a HandleStore<TDoc> value, because getStore is the sole writer.
+/**
+ * One store per handle. WeakMap means stores disappear when handles are GC’d.
+ * Keyed by DocHandle<unknown> (all DocHandles are objects); valued as HandleStore<unknown>
+ * so the map remains sound regardless of how many types SupportedDocTypes contains.
+ * The cast on retrieval is safe: a given DocHandle<TDoc> key can only ever have been
+ * stored with a HandleStore<TDoc> value, because getStore is the sole writer.
+ */
 const storeByHandle = new WeakMap<DocHandle<unknown>, HandleStore<unknown>>();
 function getStore<TDoc extends SupportedDocTypes>(handle: DocHandle<TDoc>): HandleStore<TDoc> {
   let store = storeByHandle.get(handle) as HandleStore<TDoc> | undefined;

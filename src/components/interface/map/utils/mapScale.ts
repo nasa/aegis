@@ -13,8 +13,10 @@ function getDistanceUnit(meters: number) {
 }
 
 const maxScaleBarWidth = 150;
-// Each total has subdivisions whose steps are 1, 2, 2.5, or 5 times a power of ten.
-// Unlabelled bars use few whole-number steps so segments are easy to count.
+/**
+ * Each total has subdivisions whose steps are 1, 2, 2.5, or 5 times a power of ten.
+ * Unlabelled bars use few whole-number steps so segments are easy to count.
+ */
 const scaleBarTotals = [
   { multiplier: 5, segmentCounts: [10, 5, 2, 1], unlabelledSegments: 5 },
   { multiplier: 2, segmentCounts: [10, 4, 2, 1], unlabelledSegments: 2 },

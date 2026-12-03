@@ -17,7 +17,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import { useRexPetTime } from "components/interface/map/hooks/useRexPetTime";
 import { rexSlice, initialState as rexInit } from "store/rex";
 
-// Mutable doc state — tests set rexes directly.
+/** Mutable doc state — tests set rexes directly. */
 const docState: Partial<Mission> = {};
 
 vi.mock("utils/useDocSelector", () => ({

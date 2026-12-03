@@ -571,7 +571,7 @@ export async function getAutomergeMissions(missionIds?: number[]): Promise<Missi
   return missionsToReturn;
 }
 
-// Create the document, register its stable mission ID and initialize its catalog entries.
+/** Create the document, register its stable mission ID and initialize its catalog entries. */
 export async function createAutomergeMission(
   sourceMission?: Mission // optional mission definition to create from
 ): Promise<AutomergeDocListing> {

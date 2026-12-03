@@ -1,4 +1,4 @@
-// detect if the user is on windows 10
+/** detect if the user is on windows 10 */
 export const isWindows10 = async (): Promise<boolean> => {
   //userAgentData is only available when called via https. If called with http the navigator object is missing the userAgentData property
   //This is the preferred method for checking OS, however it is not supported by all browsers yet

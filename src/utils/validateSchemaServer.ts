@@ -3,10 +3,10 @@ import Ajv from "ajv";
 import fs from "fs";
 import type { MDAU } from "server/maestro/v2/types/mdau";
 
-// location of all the schemas
+/** location of all the schemas */
 export const SCHEMA_DIR = path.join(process.cwd(), ".local/schemas");
 
-// initialize a single ajv instance for the server to use
+/** initialize a single ajv instance for the server to use */
 const ajv = new Ajv({ verbose: true, allowUnionTypes: true, allErrors: true });
 
 // Compile the schemas. Want to do this once because it's expensive.
@@ -16,9 +16,11 @@ const ajv = new Ajv({ verbose: true, allowUnionTypes: true, allErrors: true });
 const missionSchema = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "mission.json"), "utf8"));
 export const currentMissionValidator = ajv.compile<Mission>(missionSchema);
 
-// History compaction (Migration20261028000000) validates documents before every later
-// migration has run, so this schema also accepts the shape those migrations expect as input.
-// Each later migration that changes the mission schema must be reflected here.
+/**
+ * History compaction (Migration20261028000000) validates documents before every later
+ * migration has run, so this schema also accepts the shape those migrations expect as input.
+ * Each later migration that changes the mission schema must be reflected here.
+ */
 type JsonSchemaObject = {
   properties: { [field: string]: unknown };
   required?: string[];
@@ -30,7 +32,7 @@ const makeFieldsOptional = (schema: JsonSchemaObject, fields: readonly string[])
 };
 // Migration20261030000000 adds `assets`; Migration20261104000000 adds `missionRequestedBy`.
 makeFieldsOptional(legacyMissionSchema, ["assets", "missionRequestedBy"]);
-// Migration20261102000000 removes `description` from REXes.
+/** Migration20261102000000 removes `description` from REXes. */
 const legacyRexSchema: JsonSchemaObject = legacyMissionSchema.properties.rexes.additionalProperties;
 legacyRexSchema.properties.description = { type: "string" };
 // Migration20261109000000 adds `uncertaintyMeters` and `color` to position entries.
@@ -44,7 +46,7 @@ legacyMissionSchema.properties.gridRenderMode = { enum: ["server-file", "dynamic
 legacyMissionSchema.required = legacyMissionSchema.required
   .filter((field: string) => field !== "planet")
   .concat(["planetRadius", "usingLGRSCoordinates", "gridRenderMode"]);
-// Migration20261125000000 removes `ownerId` from EVAs, stations, POIs, REXes, and presets.
+/** Migration20261125000000 removes `ownerId` from EVAs, stations, POIs, REXes, and presets. */
 const legacyOwnerIdSchemas: JsonSchemaObject[] = [
   legacyDefinitions.Eva,
   legacyDefinitions.Station,
@@ -62,7 +64,7 @@ export const missionValidator = ajv.compile({
   anyOf: [{ $ref: "mission-current" }, { $ref: "mission-before-history-compaction" }],
 });
 
-// Maegistro V2 for sendMDAU
+/** Maegistro V2 for sendMDAU */
 const mdauSchema = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "mdau.json"), "utf8"));
 export const mdauSchemaValidator = ajv.compile<MDAU.MaestroDataAegisUses>(mdauSchema);
 

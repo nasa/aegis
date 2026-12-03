@@ -17,7 +17,7 @@ const latLngOnly: CoordinateEntryContext = {
   landerLocation: null,
 };
 
-// A 4 x 4 grid of points 0.01° apart; each point is named after its row/column.
+/** A 4 x 4 grid of points 0.01° apart; each point is named after its row/column. */
 const makeGrid = (): MissionGridPoint[][] =>
   Array.from({ length: 4 }, (_, row) =>
     Array.from({ length: 4 }, (__, col) => ({

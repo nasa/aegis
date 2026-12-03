@@ -24,7 +24,7 @@ const EMPTY_WIDTHS: RuleColumnWidths = {
   adjectiveWidth: MIN_WIDTH,
 };
 
-// A single reused offscreen canvas for text measurement.
+/** A single reused offscreen canvas for text measurement. */
 let measureCanvas: HTMLCanvasElement | null = null;
 function getMeasureContext(): CanvasRenderingContext2D | null {
   if (!measureCanvas) measureCanvas = document.createElement("canvas");

@@ -65,9 +65,11 @@ function createFakeApi() {
 
 const MAP_BOUNDS_WIDE = { left: 0, top: 0, width: 1000, height: 800 };
 
-// Seeds an already-open widget through the real createRexMenuPanels, so each test starts from
-// the same state production code would leave behind (including the last-applied-bounds tracking
-// repositionRexMenuPanel relies on) before exercising a reposition.
+/**
+ * Seeds an already-open widget through the real createRexMenuPanels, so each test starts from
+ * the same state production code would leave behind (including the last-applied-bounds tracking
+ * repositionRexMenuPanel relies on) before exercising a reposition.
+ */
 function seedInitialPanels(
   api: DockviewApi,
   bounds: { x: number; y: number; width: number; height: number }

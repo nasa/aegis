@@ -618,7 +618,7 @@ export const thunkDocChangeIngressEgress = appCreateAsyncThunk<{
   }
 );
 
-// Called when the dropdown next to an eva is changed between as-planned and executions
+/** Called when the dropdown next to an eva is changed between as-planned and executions */
 export const thunkUIChangeEvaDropdown = appCreateAsyncThunk<{
   dropdownEvaUuid: string;
   asPlanedEvaUuid: string;
@@ -650,7 +650,7 @@ export const thunkUIChangeEvaDropdown = appCreateAsyncThunk<{
   }
 });
 
-// Sets onlyShowRunningRex, but also updates all the selections and UI states
+/** Sets onlyShowRunningRex, but also updates all the selections and UI states */
 export const thunkUISetOnlyShowRunningRexEva = appCreateAsyncThunk<{ show: boolean }>(
   "evaSetOnlyShowRunningRexEva",
   async ({ show }, { dispatch }) => {

@@ -1,7 +1,7 @@
 import { defineEntity, p } from "@mikro-orm/postgresql";
 import { Doc_Listing_db } from "./doc_listing.model";
 
-// This derived read model is written by mission summary creation.
+/** This derived read model is written by mission summary creation. */
 export const Mission_Catalog_dbSchema = defineEntity({
   name: "Mission_Catalog_db",
   properties: {

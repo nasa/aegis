@@ -9,7 +9,7 @@ vi.mock("utils/logging/serverLogger", () => ({
 
 type Handler = (...args: unknown[]) => void;
 
-// Every emit sent through io.to(room) or socket.to(room), in order
+/** Every emit sent through io.to(room) or socket.to(room), in order */
 let roomEmits: { room: string; event: string; payload: unknown }[];
 let connectionHandler: Handler;
 

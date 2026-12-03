@@ -13,8 +13,10 @@ const BODIES = ["sun", "earth"] as const;
 
 const angularDifference = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 
-// Haversine angular separation is stable for small errors and near zenith, where
-// azimuth by itself is ill-conditioned. This also handles the 0/360 discontinuity.
+/**
+ * Haversine angular separation is stable for small errors and near zenith, where
+ * azimuth by itself is ill-conditioned. This also handles the 0/360 discontinuity.
+ */
 function separationDegrees(a: LunarSkyPosition, b: LunarSkyPosition): number {
   const h =
     Math.sin(((a.elevation - b.elevation) * DEG) / 2) ** 2 +

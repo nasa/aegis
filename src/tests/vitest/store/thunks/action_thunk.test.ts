@@ -5,7 +5,7 @@ import { thunkDocUpdateActionLocation } from "store/thunk/thunkAction";
 import { generateBlankAction } from "store/storeUtils/action";
 import { getMissionDocHandle, setMissionAutomergeDocHandle } from "client/automergeDocHandles";
 
-// default mock: elevation rejected (no data). Individual tests can override.
+/** default mock: elevation rejected (no data). Individual tests can override. */
 const mockThunkFetchPointElevation = vi.fn().mockReturnValue({
   meta: { requestStatus: "rejected" },
 });
