@@ -1,0 +1,142 @@
+/*
+ * Assets report: summary header, static map image, placed-asset table, and the
+ * minor not-placed list.
+ */
+
+.page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 8px 12px 0;
+  font-size: 0.85em;
+}
+
+.header {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.title {
+  font-size: 1.2em;
+  font-weight: 600;
+}
+
+.summary {
+  color: var(--grey4);
+}
+
+.exportControls {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.error {
+  color: var(--error);
+}
+
+.mapSection {
+  margin-bottom: 12px;
+}
+
+.mapImageContainer {
+  position: relative;
+  max-width: 1200px;
+}
+
+.mapImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--grey0);
+}
+
+.mapUpdating {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  background-color: rgb(0 0 0 / 60%);
+  color: #ffffff;
+}
+
+.mapNote {
+  margin-top: 4px;
+  color: var(--grey4);
+}
+
+.mapMessage {
+  padding: 24px;
+  border: 1px dashed var(--grey3);
+  color: var(--grey4);
+  text-align: center;
+}
+
+.sectionTitle {
+  margin: 0 0 4px 0;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--grey0);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  font-weight: 500;
+  background-color: var(--grey1);
+  white-space: nowrap;
+}
+
+.assetName {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+
+.hiddenNote,
+.secondaryText {
+  color: var(--grey4);
+  font-size: 0.9em;
+}
+
+.notes {
+  max-width: 320px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.emptyText {
+  color: var(--grey4);
+}
+
+.notPlaced {
+  margin-top: 16px;
+  color: var(--grey4);
+  font-size: 0.9em;
+}
+
+.notPlacedTitle {
+  font-weight: 600;
+}
+
+.notPlacedNames {
+  overflow-wrap: anywhere;
+}

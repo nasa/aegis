@@ -164,6 +164,32 @@ describe("map visibility", () => {
     expect(result[0].icon).toBe("2754");
   });
 
+  test("includeHidden keeps placed assets hidden by their own or folder flag, never unplaced ones", () => {
+    const shown = placed();
+    const hiddenAsset = placed({ visible: false });
+    const inHiddenFolder = placed();
+    const unplaced = generateBlankAsset({ name: "Box", visible: false });
+    const folder = generateBlankFolder({
+      type: "asset",
+      visible: false,
+      items: [inHiddenFolder.uuid],
+    });
+    const options: Parameters<typeof getVisibleMapAssets>[0] = {
+      assets: [shown, hiddenAsset, inHiddenFolder, unplaced],
+      folders: [folder],
+      inEdit: null,
+      showAssets: true,
+    };
+    expect(getVisibleMapAssets({ ...options, includeHidden: true }).map((a) => a.uuid)).toEqual([
+      shown.uuid,
+      hiddenAsset.uuid,
+      inHiddenFolder.uuid,
+    ]);
+    expect(getVisibleMapAssets(options).map((a) => a.uuid)).toEqual([shown.uuid]);
+    // The map's Assets toggle still applies.
+    expect(getVisibleMapAssets({ ...options, includeHidden: true, showAssets: false })).toEqual([]);
+  });
+
   test("a new placed draft is previewed while other assets remain hidden", () => {
     const draft = placed();
     const inEdit: AssetInEdit = {

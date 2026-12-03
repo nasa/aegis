@@ -253,7 +253,7 @@ export function MarkerLabels(): null {
 
   // --- Drag interaction ---
   useEffect(() => {
-    if (mode === "minimap") return;
+    if (mode === "minimap" || mode === "report") return;
     if (editActive) return; // labels are non-draggable during an active edit
 
     const translate = new Translate({
@@ -508,6 +508,7 @@ export function MarkerLabels(): null {
       folders,
       inEdit: assetInEdit,
       showAssets: mapDisplayAssets.show,
+      includeHidden: config.asset.includeHidden,
     });
     if (config.asset.labelsEnabled && mapDisplayAssets.showLabels) {
       for (const asset of visibleAssets) {
@@ -522,7 +523,8 @@ export function MarkerLabels(): null {
     }
 
     // Hover tooltip — show label for hovered marker even when showLabels is off
-    if (hoverMapItemUuid && hoverMapItemType) {
+    // The report map is a static capture, so editor hovers never add a label to it.
+    if (hoverMapItemUuid && hoverMapItemType && mode !== "report") {
       // Hovering a lander copy resolves to the lander itself
       const hoveredIsLanderXgress =
         hoverMapItemType === "station" &&
@@ -621,6 +623,7 @@ export function MarkerLabels(): null {
     mapDisplayActions,
     mapDisplayAssets,
     config.asset.labelsEnabled,
+    config.asset.includeHidden,
     assetsFromDoc,
     assetInEdit,
     selectedEva,

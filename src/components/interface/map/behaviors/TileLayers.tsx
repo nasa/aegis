@@ -98,10 +98,10 @@ export function TileLayers(): null {
   const prevMapRef = useRef<typeof map | null>(null);
 
   // Drag-to-reposition for gazetteer / feature labels. Mirrors MarkerLabels: the
-  // minimap is non-interactive, and labels are frozen while an edit directive owns
-  // its own Translate/Modify.
+  // minimap and the report map are non-interactive, and labels are frozen while an
+  // edit directive owns its own Translate/Modify.
   useEffect(() => {
-    if (mode === "minimap") return;
+    if (mode === "minimap" || mode === "report") return;
     if (editActive) return;
 
     const translate = new Translate({
