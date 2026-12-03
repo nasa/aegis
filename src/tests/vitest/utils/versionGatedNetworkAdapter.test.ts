@@ -12,6 +12,8 @@ class FakeInnerAdapter extends EventEmitter {
   connectCalls = 0;
   disconnectCalls = 0;
   sent: unknown[] = [];
+  peerId?: PeerId;
+  connectedPeerIds: PeerId[] = [];
 
   constructor(
     public url: string,
@@ -21,8 +23,9 @@ class FakeInnerAdapter extends EventEmitter {
     FakeInnerAdapter.instances.push(this);
   }
 
-  connect(): void {
+  connect(peerId: PeerId): void {
     this.connectCalls += 1;
+    this.connectedPeerIds.push(peerId);
   }
   disconnect(): void {
     this.disconnectCalls += 1;
@@ -281,5 +284,40 @@ describe("VersionGatedNetworkAdapter", () => {
       "connected",
       "disconnected",
     ]);
+  });
+
+  test("connects with the repo peer id plus a new random suffix on every connection", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(versionResponse(PAGE_EPOCH));
+    const adapter = makeAdapter();
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+    inner.emit("peer-candidate", { peerId: "server" as PeerId, peerMetadata: {} });
+    inner.emit("peer-disconnected", { peerId: "server" as PeerId });
+    await vi.advanceTimersByTimeAsync(5000);
+
+    const [firstConnectionPeerId, secondConnectionPeerId] = inner.connectedPeerIds;
+    expect(firstConnectionPeerId).toMatch(/^test-peer-[a-z0-9]{1,3}$/);
+    expect(secondConnectionPeerId).toMatch(/^test-peer-[a-z0-9]{1,3}$/);
+    expect(secondConnectionPeerId).not.toBe(firstConnectionPeerId);
+    // The vendor adapter asserts that a reconnect uses the peer id it already holds.
+    expect(inner.peerId).toBe(secondConnectionPeerId);
+    // The repo itself keeps its own peer id.
+    expect(adapter.peerId).toBe(PEER_ID);
+  });
+
+  test("translates between the repo peer id and the connection peer id on messages", () => {
+    const adapter = makeAdapter();
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+    const [connectionPeerId] = inner.connectedPeerIds;
+    inner.emit("peer-candidate", { peerId: "server" as PeerId, peerMetadata: {} });
+
+    adapter.send({ type: "sync", senderId: PEER_ID, targetId: "server" } as never);
+    expect(inner.sent).toEqual([{ type: "sync", senderId: connectionPeerId, targetId: "server" }]);
+
+    const onMessage = vi.fn();
+    adapter.on("message", onMessage);
+    inner.emit("message", { type: "sync", senderId: "server", targetId: connectionPeerId });
+    expect(onMessage).toHaveBeenCalledWith({ type: "sync", senderId: "server", targetId: PEER_ID });
   });
 });
