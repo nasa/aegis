@@ -97,7 +97,7 @@ test("assets report lists placed assets, maps only them with labels and grid, an
 
   await expect
     .element(page.getByTestId("assets-report-summary"))
-    .toMatchTextContent(exactText(`Map preset: ${MISSION_NAMES.presetA} · 2 placed`));
+    .toMatchTextContent(exactText(`Map preset: ${MISSION_NAMES.presetA}`));
   // Placed assets are name-sorted; the hidden one is listed and marked. Unplaced ones are not.
   await expect.poll(() => rowNames(page)).toEqual(["Beacon", "Core sampler"]);
   const [beaconRow, samplerRow] = rowTexts(page);
@@ -179,7 +179,7 @@ test("assets report lists placed assets, maps only them with labels and grid, an
   await openAssetsReport(page);
   await expect
     .element(page.getByTestId("assets-report-summary"))
-    .toMatchTextContent(exactText(`Map preset: ${MISSION_NAMES.presetB} · 3 placed`));
+    .toMatchTextContent(exactText(`Map preset: ${MISSION_NAMES.presetB}`));
   await expect.poll(() => rowNames(page)).toEqual(["Beacon", "Core drill", "Spare bag"]);
   await expect.element(page.getByTestId("assets-report-map-image")).toBeVisible();
   await expect

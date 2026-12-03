@@ -8,7 +8,7 @@ only for missions on the v2 action system (`getPaneTypes`).
 ## What it shows
 
 - **Header:** selected map preset name (`state.preset.selectedPresetUuid`, "None" when unset),
-  the placed count, and the **Export PDF** button. Unplaced assets are not counted or mentioned.
+  and the **Export PDF** button. No asset counts are shown; unplaced assets are not mentioned.
 - **Map image (left):** a static JPEG from the offscreen `AegisMapReport` (see the map
   architecture doc, "Report map capture"), shown at up to 560 px wide. It draws the selected
   preset's layers, the grid (always on), the lander (always on and always in view), and every
