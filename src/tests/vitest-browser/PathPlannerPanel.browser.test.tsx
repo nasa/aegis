@@ -1,6 +1,6 @@
 /**
  * Browser-mode tests for the Newton Path Planner panel: start/midpoint/goal coordinates, the slope
- * limit field's default, the slope limit of the path shown, and edits sending at once.
+ * limit field's default, the slope limit of the path shown, and edits, including slope limits, sending at once.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -281,24 +281,46 @@ describe("PathPlanner panel", () => {
     expect(textOf("path-plan-length")).not.toBe("—");
   });
 
-  it("a new plan opens editing its points, with the slope limit locked until Finished", async () => {
+  it("a new plan opens editing its points", async () => {
     expect(store.getState().map.mapDirective).toEqual({
       uuid: plan().uuid,
       mapItemType: "pathPlan",
       mapAction: "editPolyline",
     });
+    await expect.element(page.getByText("Finished", { exact: true })).toBeInTheDocument();
+  });
+
+  it("a slope limit set while editing points replans the current points once it's locked in", async () => {
+    const { uuid } = plan();
+    await store.dispatch(thunkUpdatePathPlanPoints({ uuid, path: [START, GOAL] }));
+    await vi.waitFor(() => expect(plan().request.status).toBe("ready"));
+    expect(store.getState().map.mapDirective?.mapAction).toBe("editPolyline");
+    vi.mocked(postNewtonTraverses).mockClear();
+
+    // Typing sends nothing; Enter locks the limit in.
     const field = page.getByLabelText("Slope limit (degrees)");
-    await expect.element(field).toBeDisabled();
-    await page.getByText("Finished", { exact: true }).click();
-    await vi.waitFor(() =>
-      expect(store.getState().map.mapDirective?.mapAction).toBe("saveEditPolyline")
-    );
     await expect.element(field).toBeEnabled();
-    await expect.element(page.getByLabelText("Edit Points on Map")).toBeInTheDocument();
+    await userEvent.clear(field);
+    await userEvent.type(field, "15");
+    expect(postNewtonTraverses).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Enter}");
+    expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
+    expect(postNewtonTraverses.mock.calls[0][1]).toEqual([
+      { waypoints: [START, GOAL], params: { slopeLimit: 15 } },
+    ]);
+    await vi.waitFor(() => expect(textOf("path-plan-slope-limit")).toBe("Path slope limit15°"));
+
+    // So does clicking off the field.
+    await userEvent.clear(field);
+    await userEvent.type(field, "12");
+    expect(postNewtonTraverses).toHaveBeenCalledTimes(1);
+    (field.element() as HTMLInputElement).blur();
+    expect(postNewtonTraverses).toHaveBeenCalledTimes(2);
+    expect(postNewtonTraverses.mock.calls[1][1][0].params).toEqual({ slopeLimit: 12 });
+    expect(store.getState().map.mapDirective?.mapAction).toBe("editPolyline");
   });
 
   it("an emptied slope limit field goes back to the default", async () => {
-    await page.getByText("Finished", { exact: true }).click();
     const field = page.getByLabelText("Slope limit (degrees)");
     await userEvent.clear(field);
     await userEvent.type(field, "15{Enter}");

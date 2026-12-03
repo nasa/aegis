@@ -272,7 +272,7 @@ const PathPlanner: FunctionComponent = () => {
                   />
                 )}
               </div>
-              <SlopeLimitField plan={plan} enabled={!editing && !newtonDown} />
+              <SlopeLimitField plan={plan} enabled={!newtonDown} />
             </>
           )}
         </div>
