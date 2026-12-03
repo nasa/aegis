@@ -47,11 +47,10 @@ const UploadFile: FunctionComponent<UploadProps> = (props: UploadProps) => {
 
   //handle change when a new file is selected for upload
   const fileChangeHandler: ChangeEventHandler<HTMLInputElement> = (event) => {
-    if (event.target.files.length > 0) {
-      const theFile = event.target.files[0];
+    const theFile = event.target.files.length > 0 ? event.target.files[0] : null;
+    const extension = theFile ? getExtension(theFile.name) : "";
+    if (theFile) {
       setSelectedFile(theFile); //put into state
-
-      const extension = getExtension(theFile.name);
       setFileExtension(extension);
 
       const hasCorrectExtension = (props.zipOnly && extension === ".zip") || !props.zipOnly;
@@ -67,11 +66,7 @@ const UploadFile: FunctionComponent<UploadProps> = (props: UploadProps) => {
     }
     // clear messages. a selected .geojson file is validated by the effect below
     setProgressMsg("");
-    const selectedExtension =
-      event.target.files.length > 0 ? getExtension(event.target.files[0].name) : "";
-    setGeoJSONMessage(
-      !props.zipOnly && selectedExtension === ".geojson" ? "validating" : "unknown"
-    );
+    setGeoJSONMessage(!props.zipOnly && extension === ".geojson" ? "validating" : "unknown");
   };
 
   // when the selected file changes, validate GeoJSON if a .geojson file has been selected

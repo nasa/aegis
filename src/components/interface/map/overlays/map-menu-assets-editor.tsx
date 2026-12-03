@@ -1,4 +1,4 @@
-import type { CSSProperties, FunctionComponent } from "react";
+import type { CSSProperties, Dispatch, FunctionComponent, SetStateAction } from "react";
 import { useCallback, useState } from "react";
 import { PickerPopover } from "components/interface/form/PickerPopover";
 import { faBan, faCrosshairs, faFloppyDisk, faXmark } from "@fortawesome/free-solid-svg-icons";
@@ -77,6 +77,56 @@ function getFieldTextError(
   return composeValidators(...fieldValidators)(text, {});
 }
 
+/**
+ * Copies edit values set outside the fields, such as a map placement or the current PET, into
+ * the field text. Runs during render: it compares against the last values it copied and updates
+ * both states in the same render, so the fields never show the old values. Radius and PET text
+ * are kept when they already parse to the new value. Shared by the asset and position editors.
+ */
+export function useSyncFieldTextWithEditValues<
+  TFieldText extends { coordinates: string; radius: string; pet: string },
+>(
+  setFieldText: Dispatch<SetStateAction<TFieldText>>,
+  {
+    formattedLocation,
+    formattedPet,
+    values,
+  }: {
+    formattedLocation: string;
+    formattedPet: string;
+    values: { uncertaintyMeters: number; petSeconds: number | null };
+  },
+  onLocationChange: () => void
+): void {
+  const [syncedValues, setSyncedValues] = useState({
+    formattedLocation,
+    uncertaintyMeters: values.uncertaintyMeters,
+    petSeconds: values.petSeconds,
+  });
+  const locationChanged = syncedValues.formattedLocation !== formattedLocation;
+  const radiusChanged = syncedValues.uncertaintyMeters !== values.uncertaintyMeters;
+  const petChanged = syncedValues.petSeconds !== values.petSeconds;
+  if (locationChanged || radiusChanged || petChanged) {
+    setSyncedValues({
+      formattedLocation,
+      uncertaintyMeters: values.uncertaintyMeters,
+      petSeconds: values.petSeconds,
+    });
+    setFieldText((previous) => {
+      let next = previous;
+      if (locationChanged) next = { ...next, coordinates: formattedLocation };
+      if (radiusChanged && Number(next.radius) !== values.uncertaintyMeters) {
+        next = { ...next, radius: String(values.uncertaintyMeters) };
+      }
+      if (petChanged && parsePetSeconds(next.pet) !== values.petSeconds) {
+        next = { ...next, pet: formattedPet };
+      }
+      return next;
+    });
+    if (locationChanged) onLocationChange();
+  }
+}
+
 /** UTC wall-clock time, e.g. "2026-10-30 14:05:09 UTC". */
 export function formatUtcTime(ms: number): string {
   return `${new Date(ms).toISOString().replace("T", " ").slice(0, 19)} UTC`;
@@ -125,33 +175,9 @@ export const AssetEditor: FunctionComponent<AssetEditorProps> = ({
   const [coordinateSubmitError, setCoordinateSubmitError] = useState<string | null>(null);
 
   // Show values set outside the fields, such as a map placement or the current PET.
-  const [syncedValues, setSyncedValues] = useState({
-    formattedLocation,
-    uncertaintyMeters: values.uncertaintyMeters,
-    petSeconds: values.petSeconds,
-  });
-  const locationChanged = syncedValues.formattedLocation !== formattedLocation;
-  const radiusChanged = syncedValues.uncertaintyMeters !== values.uncertaintyMeters;
-  const petChanged = syncedValues.petSeconds !== values.petSeconds;
-  if (locationChanged || radiusChanged || petChanged) {
-    setSyncedValues({
-      formattedLocation,
-      uncertaintyMeters: values.uncertaintyMeters,
-      petSeconds: values.petSeconds,
-    });
-    setFieldText((previous) => {
-      let next = previous;
-      if (locationChanged) next = { ...next, coordinates: formattedLocation };
-      if (radiusChanged && Number(next.radius) !== values.uncertaintyMeters) {
-        next = { ...next, radius: String(values.uncertaintyMeters) };
-      }
-      if (petChanged && parsePetSeconds(next.pet) !== values.petSeconds) {
-        next = { ...next, pet: formattedPet };
-      }
-      return next;
-    });
-    if (locationChanged) setCoordinateSubmitError(null);
-  }
+  useSyncFieldTextWithEditValues(setFieldText, { formattedLocation, formattedPet, values }, () =>
+    setCoordinateSubmitError(null)
+  );
 
   // Partial coordinates are allowed while typing; the full parse runs on blur, Enter, and Save.
   const coordinateValidators = [

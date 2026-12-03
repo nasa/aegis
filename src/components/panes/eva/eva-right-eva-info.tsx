@@ -135,8 +135,9 @@ const EvaRightEvaInfo: FunctionComponent<{ editMode: boolean }> = ({ editMode })
   ]);
 
   // Date and time field text, reset from the EVA whenever its datetime or the selected EVA changes
-  const [evaDate, setEvaDate] = useState(() => parseEvaDateAndTime(selectedEva?.datetime).date);
-  const [evaTime, setEvaTime] = useState(() => parseEvaDateAndTime(selectedEva?.datetime).time);
+  const [evaDateAndTime, setEvaDateAndTime] = useState(() =>
+    parseEvaDateAndTime(selectedEva?.datetime)
+  );
   const [syncedEvaDatetime, setSyncedEvaDatetime] = useState({
     evaUuid: selectedEva?.uuid,
     datetime: selectedEva?.datetime,
@@ -146,9 +147,7 @@ const EvaRightEvaInfo: FunctionComponent<{ editMode: boolean }> = ({ editMode })
     syncedEvaDatetime.datetime !== selectedEva?.datetime
   ) {
     setSyncedEvaDatetime({ evaUuid: selectedEva?.uuid, datetime: selectedEva?.datetime });
-    const { date, time } = parseEvaDateAndTime(selectedEva?.datetime);
-    setEvaDate(date);
-    setEvaTime(time);
+    setEvaDateAndTime(parseEvaDateAndTime(selectedEva?.datetime));
   }
 
   function handleDatetimeSubmit(date: string, time: string) {
@@ -227,7 +226,7 @@ const EvaRightEvaInfo: FunctionComponent<{ editMode: boolean }> = ({ editMode })
                     <div className={paneStyles.panelColumnTableCell}>
                       <div className={paneStyles.inputFieldValue}>
                         <ValidatedInputField
-                          value={evaDate}
+                          value={evaDateAndTime.date}
                           editMode={editMode}
                           fieldProps={{
                             name: "evaDate",
@@ -236,8 +235,8 @@ const EvaRightEvaInfo: FunctionComponent<{ editMode: boolean }> = ({ editMode })
                           }}
                           styleContainer={{ width: "100px", marginRight: "5px" }}
                           onSubmit={(val: string) => {
-                            setEvaDate(val);
-                            handleDatetimeSubmit(val, evaTime);
+                            setEvaDateAndTime((previous) => ({ ...previous, date: val }));
+                            handleDatetimeSubmit(val, evaDateAndTime.time);
                           }}
                           key={`${selectedEva.uuid}-date`}
                         />
@@ -249,7 +248,7 @@ const EvaRightEvaInfo: FunctionComponent<{ editMode: boolean }> = ({ editMode })
                     <div className={paneStyles.panelColumnTableCell}>
                       <div className={paneStyles.inputFieldValue}>
                         <ValidatedInputField
-                          value={evaTime}
+                          value={evaDateAndTime.time}
                           editMode={editMode}
                           fieldProps={{
                             name: "evaTime",
@@ -258,8 +257,8 @@ const EvaRightEvaInfo: FunctionComponent<{ editMode: boolean }> = ({ editMode })
                           }}
                           styleContainer={{ width: "115px", marginLeft: "5px", marginRight: "5px" }}
                           onSubmit={(val: string) => {
-                            setEvaTime(val);
-                            handleDatetimeSubmit(evaDate, val);
+                            setEvaDateAndTime((previous) => ({ ...previous, time: val }));
+                            handleDatetimeSubmit(evaDateAndTime.date, val);
                           }}
                           key={`${selectedEva.uuid}-time`}
                         />

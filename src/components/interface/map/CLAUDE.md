@@ -82,6 +82,8 @@ one concern (one layer, one interaction, one overlay) and reconciles it against 
   keyed `"stations"`, `"traverses"`, and each running-REX pos-type uuid. The options are derived
   during render from the running REX's `posTypes` plus the follow state the user has toggled
   (EV1/EV2 followed by default), so a `posTypes` change keeps the user's choices.
+  `setFollowModeOptions` takes a full options object, not an updater function, because the stored
+  state holds only user-set entries.
 - **`DashboardBoundsProvider`** — lifts the dashboard map's viewport `Extent` (projected CRS)
   into context so the minimap can draw the bounds box + auto-fit. Both maps must share a
   projection for the box to render correctly. Also carries the two eyeball toggles the minimap
@@ -486,7 +488,9 @@ It holds two non-closable tabs:
 
 - **Positions** — `MapPositionMenu` (`map-menu-pos.tsx`, with `map-menu-pos-editor.tsx` and
   `map-menu-pos-table.tsx`): the same toolbar / editor / table design as Assets, reusing the Assets
-  CSS module and `RowMenu`, for the selected REX's entries. Add Position (running REX + mission edit
+  CSS module and `RowMenu`, for the selected REX's entries. Both editors copy externally set location, radius, and PET
+  into their field text during render with `useSyncFieldTextWithEditValues`, exported from the asset
+  editor. Add Position (running REX + mission edit
   permission) opens a draft at the REX's current PET, prefilled with the latest-created entry's
   types, source, radius, and color, and starts map placement. The editor holds type and source
   toggles, uncertainty radius + color, typed coordinates / Place on Map, and an editable PET; Save
