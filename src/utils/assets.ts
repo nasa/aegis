@@ -83,7 +83,8 @@ export function isAssetVisibleOnMap(
 /**
  * The assets to draw on a map. Selection and editing reveal only the active asset without
  * changing visibility settings. The in-edit asset replaces its saved values under the same uuid.
- * Unplaced assets are filtered out before map conversion.
+ * Unplaced assets are filtered out before map conversion. `includeHidden` keeps placed assets
+ * hidden by their own or their folder's visibility flag (the Assets report map).
  */
 export function getVisibleMapAssets({
   assets,
@@ -91,12 +92,14 @@ export function getVisibleMapAssets({
   inEdit,
   showAssets,
   selectedAssetUuid = null,
+  includeHidden = false,
 }: {
   assets: Asset[];
   folders: Folder[];
   inEdit: AssetInEdit | null;
   showAssets: boolean;
   selectedAssetUuid?: string | null;
+  includeHidden?: boolean;
 }): AssetMapItem[] {
   const folderUuidByItem = getAssetFolderUuidByItem(folders);
   const foldersByUuid = new Map(folders.map((folder) => [folder.uuid, folder]));
@@ -117,7 +120,10 @@ export function getVisibleMapAssets({
     const folder = foldersByUuid.get(folderUuidByItem[asset.uuid]);
     const active = asset.uuid === selectedAssetUuid || asset.uuid === inEditAsset?.uuid;
     if (!isPlacedLocation(asset.location)) continue;
-    if (!active && !isAssetVisibleOnMap(asset, folder, showAssets)) continue;
+    const ignoreVisibilityFlags = includeHidden && showAssets;
+    if (!active && !ignoreVisibilityFlags && !isAssetVisibleOnMap(asset, folder, showAssets)) {
+      continue;
+    }
     result.push({
       uuid: asset.uuid,
       name: asset.name,

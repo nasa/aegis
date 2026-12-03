@@ -326,3 +326,43 @@ export function MapMenuProvider({ children }: MapMenuProviderProps): JSX.Element
     </MapMenuContext.Provider>
   );
 }
+
+const noOp = (): void => undefined;
+
+/** Setters for `FixedMapMenuProvider`, which ignores every change. */
+const NO_OP_MAP_MENU_SETTERS: MapMenuSetters = {
+  setSubmenuStations: noOp,
+  setSubmenuPois: noOp,
+  setSubmenuActions: noOp,
+  setSubmenuPos: noOp,
+  setSubmenuAssets: noOp,
+  setShowArrows: noOp,
+  setShowBearings: noOp,
+  setShowDistances: noOp,
+  setShowScaleBar: noOp,
+  setShowMouseLatLon: noOp,
+  setShowSunEarth: noOp,
+  setGridSpacingMode: noOp,
+  setGridLabelInterval: noOp,
+  applyDefaultSourceUuids: noOp,
+};
+
+/**
+ * Display settings for a map without an eyeball menu, such as the Assets report map. Values are
+ * fixed: no cookie is read or written, and the setters do nothing.
+ */
+export function FixedMapMenuProvider({
+  settings,
+  children,
+}: {
+  settings: MapMenuSettings;
+  children: ReactNode;
+}): JSX.Element {
+  return (
+    <MapMenuContext.Provider value={settings}>
+      <MapMenuSettersContext.Provider value={NO_OP_MAP_MENU_SETTERS}>
+        {children}
+      </MapMenuSettersContext.Provider>
+    </MapMenuContext.Provider>
+  );
+}

@@ -197,7 +197,7 @@ interface PoiTraceState {
 
 type ColumnReportId = "stmCoverage" | "comparison" | "missionPriorities";
 type ReportId = ColumnReportId | "poiTrace";
-type ReportsTab = "coverage" | "comparison" | "poiTrace" | "missionPriorities";
+type ReportsTab = "coverage" | "comparison" | "poiTrace" | "missionPriorities" | "assets";
 
 /** All Reports-pane UI/derived state, keyed by report id. */
 interface ReportState {

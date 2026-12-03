@@ -136,14 +136,16 @@ export function Grid(): null {
       const labelSource = labelLayer.getSource()!;
       lineSource.clear();
       labelSource.clear();
-      if (!mapGridControl?.visible || resolvedGrid.kind === "none") return null;
+      const gridVisible = !!mapGridControl?.visible || config.grid.alwaysVisible;
+      if (!gridVisible || resolvedGrid.kind === "none") return null;
 
-      const lineStyles = createGridLineStyles(mapGridControl.style);
+      const lineStyles = createGridLineStyles(mapGridControl?.style);
       const view = map.getView();
       const resolution = view.getResolution();
       if (!resolution || !view.getCenter()) return null;
       const extent = view.calculateExtent(map.getSize());
-      const labelsEnabled = !!mapGridControl.labelsVisible && config.grid.labelsEnabled;
+      const labelsEnabled =
+        (!!mapGridControl?.labelsVisible || config.grid.alwaysVisible) && config.grid.labelsEnabled;
 
       if (resolvedGrid.kind === "dynamic-lgrs") {
         if (!gridBinding) return null;
@@ -316,6 +318,7 @@ export function Grid(): null {
     toMapCoord,
     toAegisPoint,
     config.grid.labelsEnabled,
+    config.grid.alwaysVisible,
     labelStyle,
     gridSpacingMode,
     gridLabelInterval,

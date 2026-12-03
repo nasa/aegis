@@ -143,8 +143,8 @@ interface OLMapHandle {
   getLayerControls: () => LayerControlState[];
 }
 
-/** Map modes — one component, three configurations */
-type MapMode = "editor" | "dashboard" | "minimap";
+/** Map modes — one component, four configurations. `report` is the offscreen Assets report map. */
+type MapMode = "editor" | "dashboard" | "minimap" | "report";
 
 /** Per-mission inputs of `MouseCoordinateDisplay`, resolved once rather than per pointer event. */
 type MouseCoordinateInputs = {

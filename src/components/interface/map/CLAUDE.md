@@ -30,15 +30,29 @@ one concern (one layer, one interaction, one overlay) and reconciles it against 
         ...
 ```
 
-### The three entry points
+### The entry points
 
 | File                    | `mode`        | Notes                                                                                                                                                                                                                                                                                      |
 | ----------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `AegisMapEditor.tsx`    | `"editor"`    | Full feature set. Self-wraps `FeatureSourcesProvider`. Only editor has POI/measurement/interaction/highlight/timeline behaviors and zoom controls.                                                                                                                                         |
 | `AegisMapDashboard.tsx` | `"dashboard"` | Adds `FollowModeProvider` + `FollowMode` behavior. No editing behaviors.                                                                                                                                                                                                                   |
 | `AegisMapMinimap.tsx`   | `"minimap"`   | Stripped down. Adds `BigMapBoundsBox` + `AutoFitBounds`. Non-interactive. Has no eyeball menu, but mirrors the dashboard menu's scale-bar, traverse-arrow, and Assets toggles via `DashboardBoundsProvider` (see §2). Assets never draw here (`MODE_CONFIGS.minimap.asset.show` is false). |
+| `AegisMapReport.tsx`    | `"report"`    | Offscreen map the Assets report captures as a JPEG (see below). Self-wraps `FeatureSourcesProvider` and `FixedMapMenuProvider`. Mounts only `TileLayers`, `Grid`, `AssetUncertainty`, `AssetMarkers`, `MarkerLabels`. Non-interactive.                                                     |
 
-`MapMode` is defined in `src/typings/map/ol.d.ts` (`"editor" | "dashboard" | "minimap"`).
+`MapMode` is defined in `src/typings/map/ol.d.ts` (`"editor" | "dashboard" | "minimap" | "report"`).
+
+**Report map capture (`AegisMapReport`).** Portaled to `document.body` in a fixed 1600×1000 CSS px
+container outside the viewport, so the image does not depend on the pane size. It fits the view
+to every placed asset (buffered by each uncertainty radius) and never zooms closer than
+0.1 ground m/px, measured with `getGroundMetersPerPixel` so it holds in every projection. After
+each `rendercomplete` that is not followed by a `loadstart` for 600 ms, it calls `renderSync()` and
+composites every `.ol-layer canvas` (opacity + CSS transform, OL's export-map method) inside
+`postcompose`, because WebGL (COG) canvases are only readable in the task that drew them. The
+capture's own `rendercomplete` is ignored. A scale bar is drawn onto the image. A 20 s fallback
+captures with `complete: false` if a load never finishes. A tile served without CORS headers taints
+the canvas; `toDataURL` then throws and the report shows an error instead of an image. Any
+re-render (asset edit, preset switch) produces a new capture; the caller's `refreshKey` forces a
+render when its inputs change.
 
 > **Provider-nesting contract (implicit and load-bearing):** `AegisMapDashboard` and
 > `AegisMapMinimap` do **NOT** self-wrap `FeatureSourcesProvider` or `DashboardBoundsProvider`.
@@ -65,7 +79,9 @@ one concern (one layer, one interaction, one overlay) and reconciles it against 
   (`useMapMenuContext`) + setter context (`useMapMenuSetters`) so value readers don't re-render
   on setter reference. Persists to the `AEGIS_Map_Menu_Settings` cookie. Each map has its own
   provider (separate state trees) but they **share the cookie** — a change on one map persists
-  and loads into the other on next mount; live changes are not synced. **Exception:** the minimap
+  and loads into the other on next mount; live changes are not synced. `FixedMapMenuProvider`
+  (same file) supplies constant settings with no-op setters and no cookie, for the report map
+  (assets and asset labels on, every other marker type off). **Exception:** the minimap
   has no menu of its own and mirrors the dashboard menu's `showScaleBar`, `showArrows`, and
   `submenuAssets.show` **live** via `DashboardBoundsProvider` — see the bridge components in
   `MapMenuMinimapBridge.tsx` (`DashboardMenuPublisher` pushes those values from the dashboard menu
@@ -455,6 +471,10 @@ branching on mode. Sections: `map`, `lander`, `station`, `asset` (markers + labe
 - minimap: `map.interactive: false`, tooltips off, no bearings/distances, `pos.drawPathWeight: false`,
   `grid.labelsEnabled: false`, `dataLayer.labelsEnabled: false`, `asset.show: false` (no asset
   markers or uncertainty circles).
+- report: non-interactive (no label drag in `MarkerLabels` / `TileLayers`, no hover labels),
+  `asset.includeHidden: true` (placed assets hidden by their own or folder flag still draw),
+  `grid.alwaysVisible: true` (grid and labels draw even when the preset hides them, still using
+  the preset's grid style). Every other mode has both flags false.
 
 Canvas labels use mode-specific font sizes. The scale bar and coordinate readout share
 `mapReadoutText` in `mapOverlays.module.css`.

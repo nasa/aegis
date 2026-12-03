@@ -76,3 +76,35 @@ interface AssetState {
   /** Incremented to ask the floating widget to restore and show its Assets tab. */
   assetsTabRequestId: number;
 }
+
+/** One asset as listed in the Assets report, with every value already formatted for display. */
+interface AssetReportRow {
+  uuid: string;
+  name: string;
+  /** Emoji code point string; the default icon when the asset has none. */
+  icon: string;
+  /** Location in the mission's grid, or lat/lng when it has none. Empty when not placed. */
+  gridLocation: string;
+  /** "lat, lng"; empty when not placed. */
+  latLng: string;
+  /** Elevation in meters with one decimal, or an em dash when unknown. */
+  elevation: string;
+  uncertaintyMeters: number;
+  /** PET as hh:mm:ss, or an em dash when the asset has none. */
+  pet: string;
+  /** As-planned EVA name of the PET's REX, or an em dash. */
+  evaName: string;
+  /** Name of the REX that supplied the PET, or an em dash. */
+  rexName: string;
+  notes: string;
+  /** Which visibility flag hides the asset on the mission maps, if any. */
+  hiddenReason: AssetHiddenReason;
+  /** UTC "yyyy-mm-dd hh:mm:ss" of the last edit (creation when never edited). */
+  lastEditedUtc: string;
+}
+
+/** Assets report rows, split by whether each asset has a location. Each group is name-sorted. */
+interface AssetReportGroups {
+  placed: AssetReportRow[];
+  notPlaced: AssetReportRow[];
+}

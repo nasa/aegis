@@ -71,6 +71,11 @@ export interface ModeConfig {
   asset: {
     /** Whether this mode draws assets at all (markers + uncertainty circles). */
     show: boolean;
+    /**
+     * Whether placed assets hidden by their own or their folder's visibility flag are still
+     * drawn. Only the Assets report map sets it, since the report lists every placed asset.
+     */
+    includeHidden: boolean;
     iconSize: number;
     clickable: boolean;
     hoverable: boolean;
@@ -134,6 +139,11 @@ export interface ModeConfig {
   /** Grid labels */
   grid: {
     labelsEnabled: boolean;
+    /**
+     * Draw the grid and its labels even when the selected preset hides them (or no preset is
+     * selected); the preset's grid style still applies. Only the Assets report map sets it.
+     */
+    alwaysVisible: boolean;
     /** Font size (px) for grid coordinate labels. */
     labelFontSize: number;
   };
@@ -176,6 +186,7 @@ const EDITOR_CONFIG: ModeConfig = {
   },
   asset: {
     show: true,
+    includeHidden: false,
     iconSize: 20,
     clickable: true,
     hoverable: true,
@@ -217,6 +228,7 @@ const EDITOR_CONFIG: ModeConfig = {
   },
   grid: {
     labelsEnabled: true,
+    alwaysVisible: false,
     labelFontSize: 12,
   },
   scaleBar: {
@@ -255,6 +267,7 @@ const DASHBOARD_CONFIG: ModeConfig = {
   },
   asset: {
     show: true,
+    includeHidden: false,
     iconSize: 34,
     clickable: false,
     hoverable: false,
@@ -296,6 +309,7 @@ const DASHBOARD_CONFIG: ModeConfig = {
   },
   grid: {
     labelsEnabled: true,
+    alwaysVisible: false,
     labelFontSize: 18,
   },
   scaleBar: {
@@ -334,6 +348,7 @@ const MINIMAP_CONFIG: ModeConfig = {
   },
   asset: {
     show: false,
+    includeHidden: false,
     iconSize: 20,
     clickable: false,
     hoverable: false,
@@ -375,6 +390,7 @@ const MINIMAP_CONFIG: ModeConfig = {
   },
   grid: {
     labelsEnabled: false,
+    alwaysVisible: false,
     labelFontSize: 11,
   },
   scaleBar: {
@@ -389,8 +405,95 @@ const MINIMAP_CONFIG: ModeConfig = {
   },
 };
 
+/**
+ * Offscreen map captured as a static image by the Assets report. Non-interactive; only the
+ * preset's data layers, the grid, and assets (markers, radii, labels) are mounted on it.
+ * Sizes sit between the editor and the dashboard so labels stay legible on a printed page.
+ */
+const REPORT_CONFIG: ModeConfig = {
+  mode: "report",
+  map: {
+    interactive: false,
+    showZoomControls: false,
+    showMouseCoords: false,
+  },
+  lander: {
+    iconSize: 30,
+    clickable: false,
+    draggable: false,
+  },
+  station: {
+    iconSize: 20,
+    tooltipPermanent: true,
+    tooltipOpacity: 1,
+    clickable: false,
+    draggable: false,
+    hoverable: false,
+    zIndexOffset: 0,
+    limitToRunningEva: false,
+  },
+  asset: {
+    show: true,
+    includeHidden: true,
+    iconSize: 28,
+    clickable: false,
+    hoverable: false,
+    labelsEnabled: true,
+    labelFontSize: 18,
+    labelFontWeight: "normal",
+    labelTextColor: "rgba(255,236,170,0.95)",
+    labelBgColor: "rgba(0,0,0,0.6)",
+  },
+  circle: {
+    minWidth: 2,
+    labelFontSize: 16,
+  },
+  traverse: {
+    weight: 3,
+    selectedWeight: 0,
+    arrowSize: 15,
+    arrowRepeat: 50,
+    clickable: false,
+    tooltipOpacity: 0,
+    showBearings: false,
+    showDistances: false,
+    bearingLabelFontSize: 11,
+    bearingLabelColor: "#ffcc00",
+    distanceLabelFontSize: 12,
+    distanceLabelColor: "#ffffff",
+  },
+  markerLabel: {
+    fontSize: 18,
+    connectorWidth: 2,
+  },
+  pos: {
+    evIconSize: 20,
+    colorBarOffset: 8,
+    showOldMarkers: false,
+    tooltipPermanent: false,
+    tooltipOpacity: 0,
+    drawPathWeight: false,
+  },
+  grid: {
+    labelsEnabled: true,
+    alwaysVisible: true,
+    labelFontSize: 16,
+  },
+  scaleBar: {
+    fontScale: 1.5,
+    barHeight: 6,
+    showTickLabels: true,
+  },
+  dataLayer: {
+    labelsEnabled: true,
+    gazetteerFontSize: 16,
+    featureFontSize: 14,
+  },
+};
+
 export const MODE_CONFIGS: Record<MapMode, ModeConfig> = {
   editor: EDITOR_CONFIG,
   dashboard: DASHBOARD_CONFIG,
   minimap: MINIMAP_CONFIG,
+  report: REPORT_CONFIG,
 };

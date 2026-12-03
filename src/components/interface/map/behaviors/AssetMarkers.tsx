@@ -37,6 +37,7 @@ import { Z_INDEX } from "../utils/zIndex";
 /** Visible assets for this map, with the in-edit session applied. */
 export function useVisibleMapAssets(): AssetMapItem[] {
   const { mode } = useMapContext();
+  const includeHidden = MODE_CONFIGS[mode].asset.includeHidden;
   const { submenuAssets } = useMapMenuContext();
   const assets = useMissionDocSelector((m) => Object.values(m.assets ?? {}), deepEqual);
   const folders: Folder[] =
@@ -55,8 +56,9 @@ export function useVisibleMapAssets(): AssetMapItem[] {
         inEdit,
         showAssets: submenuAssets.show,
         selectedAssetUuid,
+        includeHidden,
       }),
-    [assets, folders, inEdit, submenuAssets.show, selectedAssetUuid]
+    [assets, folders, inEdit, submenuAssets.show, selectedAssetUuid, includeHidden]
   );
 }
 

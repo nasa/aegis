@@ -157,6 +157,7 @@ describe("createMarkerLabelStyle", () => {
   it("asset config overrides the asset label font size and box colors", () => {
     const fn = createMarkerLabelStyle(14, 1.5, {
       show: true,
+      includeHidden: false,
       iconSize: 20,
       clickable: false,
       hoverable: false,
@@ -190,6 +191,7 @@ describe("createMarkerLabelStyle", () => {
     const makeFn = (fontWeight: string) =>
       createMarkerLabelStyle(14, 1.5, {
         show: true,
+        includeHidden: false,
         iconSize: 20,
         clickable: false,
         hoverable: false,
