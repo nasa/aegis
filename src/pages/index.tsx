@@ -13,6 +13,7 @@ import { Tooltip } from "react-tooltip";
 import aegisTooltipStyles from "styles/aegis-tooltip.module.css";
 import { setAppUser } from "store/user";
 import { deepEqual, useAppSelector } from "utils/useAppSelector";
+import { reconnectAutomergeSocket } from "client/automerge-network-adapter";
 import { reconnectClientSocket } from "utils/clientSocketHelpers";
 import { clientLogger } from "utils/logging/clientLogger";
 
@@ -50,7 +51,10 @@ const Login = () => {
     }
     // Success and failure both replace the session cookie; an error response leaves it unchanged.
     // Reconnect after the store update so the reconnect's visitorJoin reports the new user.
-    if (response.status !== "error") reconnectClientSocket();
+    if (response.status !== "error") {
+      reconnectClientSocket();
+      reconnectAutomergeSocket();
+    }
   };
 
   const handleSubmit: FormEventHandler<HTMLFormElement> = (event) => {
@@ -125,8 +129,9 @@ const Logout = () => {
           missionPerms: null,
         })
       );
-      // Reconnect so the socket drops the logged-out session.
+      // Reconnect so the Socket.IO and Automerge sockets drop the logged-out session.
       reconnectClientSocket();
+      reconnectAutomergeSocket();
     } else {
       // handle failing to log out? Not sure how this would happen.
     }

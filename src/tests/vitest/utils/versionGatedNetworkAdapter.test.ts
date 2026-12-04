@@ -320,4 +320,29 @@ describe("VersionGatedNetworkAdapter", () => {
     inner.emit("message", { type: "sync", senderId: "server", targetId: connectionPeerId });
     expect(onMessage).toHaveBeenCalledWith({ type: "sync", senderId: "server", targetId: PEER_ID });
   });
+
+  test("reconnect closes the active socket and opens a new connection with a fresh peer id", () => {
+    const adapter = makeAdapter();
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+    inner.emit("peer-candidate", { peerId: "server" as PeerId, peerMetadata: {} });
+
+    const [firstPeerId] = inner.connectedPeerIds;
+    adapter.reconnect();
+
+    expect(inner.disconnectCalls).toBe(1);
+    expect(inner.connectCalls).toBe(2);
+    expect(inner.connectedPeerIds[1]).not.toBe(firstPeerId);
+  });
+
+  test("reconnect is a no-op after disconnect", () => {
+    const adapter = makeAdapter();
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+    adapter.disconnect();
+
+    adapter.reconnect();
+
+    expect(inner.connectCalls).toBe(1);
+  });
 });

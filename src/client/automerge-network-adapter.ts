@@ -198,6 +198,23 @@ export class VersionGatedNetworkAdapter
   }
 
   /**
+   * Re-opens the WebSocket with a fresh handshake and connection peer id so the server
+   * re-authenticates the current `aegis-session` cookie (called on login and logout).
+   */
+  reconnect(): void {
+    if (this.#blocked || !this.#active) return;
+    this.#stopPolling();
+    if (this.#innerConnectStarted) {
+      this.#inner.disconnect();
+      this.#innerConnectStarted = false;
+      this.#peerConnected = false;
+    }
+    this.#setStatus("connecting");
+    this.#connectInner();
+    this.#startPolling();
+  }
+
+  /**
    * The inner adapter's own retry timer is effectively disabled, so every
    * (re)connection attempt is driven from here after an epoch check.
    */
@@ -301,3 +318,17 @@ export class VersionGatedNetworkAdapter
     this.#onConnectionStatusChange?.(status);
   }
 }
+
+let activeAutomergeNetworkAdapter: VersionGatedNetworkAdapter | null = null;
+
+/** Registers the app's Automerge network adapter so login and logout can trigger a reconnect. */
+export const registerAutomergeNetworkAdapter = (
+  adapter: VersionGatedNetworkAdapter | null
+): void => {
+  activeAutomergeNetworkAdapter = adapter;
+};
+
+/** Reconnects the Automerge WebSocket so its upgrade handshake carries the current session cookie. */
+export const reconnectAutomergeSocket = (): void => {
+  activeAutomergeNetworkAdapter?.reconnect();
+};

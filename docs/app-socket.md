@@ -10,7 +10,8 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
   uses `multiplex: false`, so it owns its connection and is not shared with the Maestro or DUST
   namespace sockets that the admin pages open on the same origin.
 - The server reads the `aegis-session` cookie once, from the connection handshake. Login and
-  logout on the home page therefore call `reconnectClientSocket()` after updating the store, which
+  logout on the home page therefore call `reconnectClientSocket()` (alongside
+  `reconnectAutomergeSocket()` for the Automerge WebSocket) after updating the store, which
   disconnects and reconnects the socket so the next handshake carries the new cookie. Login
   reconnects on success and on a rejected login (the server clears the session), not on an error
   response. Other tabs keep the session their socket connected with until they reconnect.
@@ -87,8 +88,8 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
   logged and the page change is ignored. Mission rooms are named `mission:<id>`, so a mission room
   can never be the `inspector` room or a socket id room. A socket is in at most one mission room:
   on a mission change it leaves the old room and both rooms get a fresh `statusFromServer`.
-- `inspectorJoin` joins the `inspector` room only when the handshake session's `appUser` is a
-  super admin, the same check as `GET /api/v1/socket/serverSocketStatus`. Otherwise it logs
+- `inspectorJoin` joins the `inspector` room only when the handshake session's `appUser.id`
+  belongs to a persisted super-admin user in `App_User_db`. Otherwise it logs
   `socket:inspectorJoin:rejectedSocketWithoutSuperAdminSession`. Either way it answers the
   optional acknowledgement with whether the socket joined.
 - `disconnect` removes the visitor and, if it was on a mission, updates that room's counts.
@@ -107,4 +108,4 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
   `inspectorJoin` with real signed, forged, invalid-signature and cleared session cookies; mission
   room names over a real connection.
 - `tests/vitest-browser/behavior/homeLoginSocketReconnect.browser.test.tsx` — home page login and
-  logout reconnect the shared socket.
+  logout reconnect the shared Socket.IO and Automerge sockets.
