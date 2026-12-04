@@ -50,6 +50,13 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  height: 100%;
+  min-height: 100vh;
   text-align: center;
+  overflow-y: auto;
+}
+
+.emssLogo {
+  padding-top: 30px;
+  height: auto;
+  max-height: 500px;
 }
