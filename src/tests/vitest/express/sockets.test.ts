@@ -22,10 +22,11 @@ const fakeIo = {
   }),
 };
 
-const connectFakeSocket = (socketId: string) => {
+const connectFakeSocket = (socketId: string, appUser?: Partial<AppUser>) => {
   const handlers = new Map<string, Handler>();
   const socket = {
     id: socketId,
+    request: { session: appUser ? { appUser } : {} },
     rooms: new Set<string>(),
     emit: vi.fn(),
     on: (event: string, handler: Handler) => handlers.set(event, handler),
@@ -235,8 +236,36 @@ describe("default namespace visitors", () => {
     expect(statusEmitsTo("4").at(-1)).toEqual({ editors: 0, viewers: 1 });
   });
 
+  test.each([
+    ["no app session", undefined],
+    ["a non-super-admin session", { username: "alice", isSuperAdmin: false }],
+  ])("inspectorJoin from a socket with %s does not join or receive visitors", (_, appUser) => {
+    const socket = connectFakeSocket("socket-a", appUser);
+    socket.fire("inspectorJoin");
+
+    expect(socket.rooms.has("inspector")).toBe(false);
+    expect(roomEmits.filter((e) => e.room === "inspector")).toEqual([]);
+    expect(serverLogger.warning).toHaveBeenCalledWith(
+      expect.objectContaining({
+        logId: "socket:inspectorJoin:rejectedSocketWithoutSuperAdminSession",
+      })
+    );
+  });
+
+  test("inspectorJoin from a super-admin session joins and receives visitors", () => {
+    const socket = connectFakeSocket("socket-a", { username: "root", isSuperAdmin: true });
+    socket.fire("inspectorJoin");
+
+    expect(socket.rooms.has("inspector")).toBe(true);
+    expect(roomEmits).toContainEqual({
+      room: "inspector",
+      event: "inspectorUpdate",
+      payload: globalValues.serverSocketStatus,
+    });
+  });
+
   test("inspectorLeave leaves the inspector room", () => {
-    const socket = connectFakeSocket("socket-a");
+    const socket = connectFakeSocket("socket-a", { username: "root", isSuperAdmin: true });
     socket.fire("inspectorJoin");
     expect(socket.rooms.has("inspector")).toBe(true);
 

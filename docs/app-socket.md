@@ -29,7 +29,7 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
 | ------------------- | ----------------- | ------------------------------------------------------------- |
 | `visitorJoin`       | `VisitorJoinData` | Adds or updates the visitor's identity. Does not join a room. |
 | `visitorPageChange` | `VisitorPageData` | Records the page; moves the socket between mission rooms.     |
-| `inspectorJoin`     | —                 | Joins the `inspector` room.                                   |
+| `inspectorJoin`     | —                 | Joins the `inspector` room; super-admin session only.         |
 | `inspectorLeave`    | —                 | Leaves the `inspector` room.                                  |
 
 - On every `connect` (including reconnects) the client sends `visitorJoin` and then

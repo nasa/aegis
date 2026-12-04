@@ -1,5 +1,6 @@
 import type { RequestListener, Server as HttpServer } from "http";
 import { createServer } from "http";
+import { appSession } from "./appSession";
 import type { DefaultEventsMap } from "socket.io";
 import { Server as SocketServer } from "socket.io";
 
@@ -25,5 +26,7 @@ export const createHttpServerWithSocketIo = (
     pingInterval: 5000,
     pingTimeout: 5000,
   });
+  // Socket handlers read the same signed app session as the REST API.
+  socketio.engine.use(appSession);
   return { server, socketio };
 };

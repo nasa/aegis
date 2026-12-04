@@ -13,6 +13,7 @@ import { Tooltip } from "react-tooltip";
 import aegisTooltipStyles from "styles/aegis-tooltip.module.css";
 import { setAppUser } from "store/user";
 import { deepEqual, useAppSelector } from "utils/useAppSelector";
+import { getClientSocket } from "utils/clientSocketHelpers";
 import { clientLogger } from "utils/logging/clientLogger";
 
 const Login = () => {
@@ -28,6 +29,8 @@ const Login = () => {
     } else {
       response = await login(username, password);
     }
+    // Reconnect so the socket handshake carries the new session cookie.
+    getClientSocket().disconnect().connect();
     if (response.status === "success") {
       setErrorMessage("");
       dispatch(
@@ -114,6 +117,8 @@ const Logout = () => {
   const handleLogoutButtonClick = async () => {
     const response = await logout();
     if (response.data) {
+      // Reconnect so the socket drops the logged-out session.
+      getClientSocket().disconnect().connect();
       dispatch(
         setAppUser({
           isLoggedIn: false,

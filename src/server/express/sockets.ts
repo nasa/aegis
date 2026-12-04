@@ -4,6 +4,7 @@ import remove from "lodash/remove";
 import find from "lodash/find";
 import isEqual from "lodash/isEqual";
 import { globalValues } from "./global";
+import type { Request } from "express";
 import type { DefaultEventsMap, Socket } from "socket.io";
 
 export const setupSocketIO = (): void => {
@@ -114,6 +115,16 @@ export const setupSocketIO = (): void => {
       });
 
       socket.on("inspectorJoin", () => {
+        // Same check as GET /api/v1/socket/serverSocketStatus (VDP-3656).
+        const { appUser } = (socket.request as Request).session ?? {};
+        if (!appUser?.isSuperAdmin) {
+          serverLogger.warning({
+            logId: "socket:inspectorJoin:rejectedSocketWithoutSuperAdminSession",
+            logValue: `SocketIO - inspectorJoin rejected for socket ${socket.id}`,
+            appUser: appUser?.username,
+          });
+          return;
+        }
         socket.join("inspector"); // join an inspector room
 
         // using io.to will emit to all clients in the inspector room, including this client

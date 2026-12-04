@@ -1,6 +1,6 @@
 import type { Application } from "express";
 import express from "express";
-import cookieSession from "cookie-session";
+import { appSession } from "./appSession";
 import cors from "cors";
 import { globalValues } from "./global";
 import path from "node:path";
@@ -67,13 +67,7 @@ app.use((_req, res, next) => {
 app.use(express.json({ limit: "40mb" }));
 app.use(cors());
 app.use(express.urlencoded({ limit: "40mb", extended: true }));
-app.use(
-  cookieSession({
-    name: "aegis-session",
-    keys: [process.env.SESSION_PASSWORD],
-    maxAge: 24 * 60 * 60 * 1000 * 365, // 1 year
-  })
-);
+app.use(appSession);
 // static asset passthrough for dev. This path is relative to the esbuild output dir (.local/express/dist/api)
 app.use("/static", express.static(path.resolve(__dirname, "../../../..", process.env.STATIC_DIR)));
 
