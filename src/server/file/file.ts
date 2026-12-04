@@ -63,6 +63,11 @@ export function assertMissionFilePath(missionId: number, relativePath: string): 
  *        [layerName]/
  */
 
+function isMacOsMetadata(entryName: string): boolean {
+  const segments = entryName.split("/");
+  return segments[0] === "__MACOSX" || segments.at(-1) === ".DS_Store";
+}
+
 /**
  * Unzips files into a directory. Deletes original file upon completion.
  * @param filename filename of the .zip file
@@ -89,7 +94,23 @@ export async function unzip(
     });
     extractionDirectory = await mkdtemp(path.join(path.dirname(unzipDirectory), ".extract-"));
     zip = new StreamZip.async({ file: zipPath });
-    const numFiles = await zip.extract(null, extractionDirectory);
+
+    let numFiles = 0;
+    const skippedFiles: string[] = [];
+    for (const entry of Object.values(await zip.entries())) {
+      if (isMacOsMetadata(entry.name)) {
+        skippedFiles.push(entry.name);
+        continue;
+      }
+      const outputPath = path.join(extractionDirectory, entry.name);
+      if (entry.isDirectory) {
+        await mkdir(outputPath, { recursive: true });
+        continue;
+      }
+      await mkdir(path.dirname(outputPath), { recursive: true });
+      await zip.extract(entry.name, outputPath);
+      numFiles++;
+    }
     await zip.close();
     zip = undefined;
     const validateDestination = async (source: string, destination: string): Promise<void> => {
@@ -111,6 +132,13 @@ export async function unzip(
       logId: "file:unzip:unzipSucceededAndZipDeleted",
       logValue: `File unzip success. Extracted ${numFiles} files. Deleted .zip`,
     });
+
+    if (skippedFiles.length > 0) {
+      serverLogger.info({
+        logId: "file:unzip:skippedMacOsMetadata",
+        logValue: `Skipped ${skippedFiles.length} macOS metadata files (.DS_Store, __MACOSX)`,
+      });
+    }
   } catch (e) {
     await deleteFile(filename);
     // rethrow the error after cleanup so the calling function can catch it

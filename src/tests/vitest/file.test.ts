@@ -113,6 +113,16 @@ describe("File Functions", () => {
       expect(fs.existsSync(path.join(staticTestDir, "/testUnzipContents/testFile.txt"))).toBe(true);
     });
 
+    test("Unzip File: skips macOS metadata files", async () => {
+      const testZipFile = path.join(__dirname, `./fixtures/static/testZipMacOs.zip`);
+      fs.copyFileSync(testZipFile, path.join(staticTestDir, "../testUnzipMacOs.zip"));
+
+      await unzip("testUnzipMacOs.zip", "vitestTest", "testUnzipMacOsContents");
+      expect(fs.readdirSync(path.join(staticTestDir, "testUnzipMacOsContents"))).toEqual([
+        "testFile.txt",
+      ]);
+    });
+
     test("Unzip File: Failure zip file doesn't exist", async () => {
       await expect(
         unzip("testZipDoesNotExist.zip", "vitestTest", "testZipContentsDoesNotExist")
