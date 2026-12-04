@@ -32,7 +32,8 @@ import { useMissionDocSelector } from "utils/useDocSelector";
 const EvaItemMenu: FunctionComponent<{
   selectedEvaUuid: string;
   asPlannedEvaUuid: string;
-}> = ({ selectedEvaUuid, asPlannedEvaUuid }) => {
+  dropdownEvaUuid: string;
+}> = ({ selectedEvaUuid, asPlannedEvaUuid, dropdownEvaUuid }) => {
   const dispatch = useAppDispatch();
   const dialogRef = useRef(null);
   const menuRef = useRef(null);
@@ -40,6 +41,13 @@ const EvaItemMenu: FunctionComponent<{
     (mission) =>
       mission.rexes
         ? Object.values(mission.rexes).some((rex) => rex.evaUuid === selectedEvaUuid)
+        : false,
+    refEqual
+  );
+  const isDropdownEvaUuidARex = useMissionDocSelector(
+    (mission) =>
+      mission.rexes
+        ? Object.values(mission.rexes).some((rex) => rex.evaUuid === dropdownEvaUuid)
         : false,
     refEqual
   );
@@ -55,14 +63,14 @@ const EvaItemMenu: FunctionComponent<{
     menuRef.current.style.top = `${e.clientY}px`;
   };
 
-  // enabled: !!selectedEvaUuid && !isSelectedEvaUuidARex
+  // enabled: !isDropdownEvaUuidARex && !isSelectedEvaUuidARex
   const handleDuplicateEVA = async () => {
-    if (selectedEvaUuid) {
+    if (asPlannedEvaUuid) {
       setShowOverlay({ showOverlay: true, message: "Duplicating EVA..." });
       try {
         await dispatch(
           thunkDocDuplicateEva({
-            evaUuid: selectedEvaUuid,
+            evaUuid: asPlannedEvaUuid,
             includeStations: false,
             isRexEva: false,
           })
@@ -73,9 +81,8 @@ const EvaItemMenu: FunctionComponent<{
     }
   };
 
-  // enabled: !!selectedEvaUuid
   const handleDuplicateEVAWithStations = async () => {
-    if (selectedEvaUuid) {
+    if (dropdownEvaUuid) {
       if (
         confirm(
           "This will duplicate the EVA and also make duplicates of all stations in this EVA and will name them 'station name (copy X)'. Are you sure?"
@@ -88,7 +95,7 @@ const EvaItemMenu: FunctionComponent<{
         try {
           await dispatch(
             thunkDocDuplicateEva({
-              evaUuid: selectedEvaUuid,
+              evaUuid: dropdownEvaUuid,
               includeStations: true,
               isRexEva: false,
             })
@@ -138,7 +145,7 @@ const EvaItemMenu: FunctionComponent<{
               </div>
               <div className={evaStyles.menuItemText}>Add REX</div>
             </div>
-            {!isSelectedEvaUuidARex && (
+            {!isDropdownEvaUuidARex && !isSelectedEvaUuidARex && (
               <>
                 <div
                   className={evaStyles.menuItem}
@@ -363,7 +370,11 @@ const EvaItem: FunctionComponent<{ asPlannedEvaUuid: string; first?: boolean }> 
               />
             )}
             {showEvaMenu && (
-              <EvaItemMenu selectedEvaUuid={selectedEvaUuid} asPlannedEvaUuid={asPlannedEva.uuid} />
+              <EvaItemMenu
+                selectedEvaUuid={selectedEvaUuid}
+                asPlannedEvaUuid={asPlannedEva.uuid}
+                dropdownEvaUuid={dropdownEvaUuid}
+              />
             )}
           </div>
           <div className={evaStyles.nameBottomRow}>
