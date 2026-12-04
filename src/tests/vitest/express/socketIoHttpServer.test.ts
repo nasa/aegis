@@ -44,9 +44,26 @@ beforeAll(async () => {
   closeServer = () => new Promise<void>((resolve) => socketio.close(() => resolve()));
 });
 
+let persistedUsers: Record<number, { id: number; username: string; isSuperAdmin: boolean }>;
+
 beforeEach(() => {
   expressErrors = [];
   expressRequestUrls = [];
+  persistedUsers = {
+    1: { id: 1, username: "root", isSuperAdmin: true },
+    2: { id: 2, username: "editor", isSuperAdmin: false },
+    3: { id: 3, username: "admin", isSuperAdmin: false },
+  };
+  globalValues.orm = {
+    em: {
+      fork: () => ({
+        findOne: async (_model: unknown, where: { id?: number }) => {
+          const row = where.id !== undefined ? persistedUsers[where.id] : undefined;
+          return row ? { ...row } : null;
+        },
+      }),
+    },
+  } as unknown as GlobalValues["orm"];
 });
 
 afterEach(() => {
@@ -97,7 +114,7 @@ const signedSessionCookies = async (appUser: Partial<AppUser> | null): Promise<s
 
 /** An unsigned `aegis-session` value claiming a super-admin user. */
 const forgedSuperAdminSession = Buffer.from(
-  JSON.stringify({ appUser: { username: "x", isSuperAdmin: true } })
+  JSON.stringify({ appUser: { id: 1, username: "x", isSuperAdmin: true } })
 ).toString("base64");
 
 type TestClient = ReturnType<typeof io>;
@@ -197,12 +214,12 @@ describe("inspectorJoin over a real Socket.IO connection", () => {
   );
 
   test("a socket with a non-super-admin session receives no visitor list", async () => {
-    const cookies = await signedSessionCookies({ username: "editor", isSuperAdmin: false });
+    const cookies = await signedSessionCookies({ id: 2, username: "editor", isSuperAdmin: false });
     expect(await inspectorJoinResult(cookies)).toEqual(rejected);
   });
 
   test("a socket with an admin session that is not a super admin receives no visitor list", async () => {
-    const cookies = await signedSessionCookies({ username: "admin", isAdmin: true });
+    const cookies = await signedSessionCookies({ id: 3, username: "admin", isAdmin: true });
     expect(await inspectorJoinResult(cookies)).toEqual(rejected);
   });
 
@@ -211,8 +228,24 @@ describe("inspectorJoin over a real Socket.IO connection", () => {
     expect(await inspectorJoinResult(cookies)).toEqual(rejected);
   });
 
+  test("a socket with a deleted or demoted super-admin session receives no visitor list", async () => {
+    const deletedCookies = await signedSessionCookies({
+      id: 999,
+      username: "deleted-root",
+      isSuperAdmin: true,
+    });
+    expect(await inspectorJoinResult(deletedCookies)).toEqual(rejected);
+
+    const demotedCookies = await signedSessionCookies({
+      id: 2,
+      username: "editor",
+      isSuperAdmin: true,
+    });
+    expect(await inspectorJoinResult(demotedCookies)).toEqual(rejected);
+  });
+
   test("a socket with a super-admin session receives the visitor list", async () => {
-    const cookies = await signedSessionCookies({ username: "root", isSuperAdmin: true });
+    const cookies = await signedSessionCookies({ id: 1, username: "root", isSuperAdmin: true });
     expect(await inspectorJoinResult(cookies)).toEqual({
       authorized: true,
       inspectorUpdates: [{ visitorsData: [] }],
@@ -223,7 +256,7 @@ describe("inspectorJoin over a real Socket.IO connection", () => {
   test("a socket without a session that reconnects as a super admin receives the visitor list", async () => {
     // Login reconnects the shared socket so the handshake carries the new cookie
     expect(await inspectorJoinResult()).toEqual(rejected);
-    const cookies = await signedSessionCookies({ username: "root", isSuperAdmin: true });
+    const cookies = await signedSessionCookies({ id: 1, username: "root", isSuperAdmin: true });
     expect((await inspectorJoinResult(cookies)).authorized).toBe(true);
   });
 });

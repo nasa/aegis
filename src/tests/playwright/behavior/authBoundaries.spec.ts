@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import * as bcrypt from "bcryptjs";
+import { WebSocket } from "ws";
+import { Repo } from "@automerge/automerge-repo";
+import type { AutomergeUrl } from "@automerge/automerge-repo";
 import type { BrowserContext } from "@playwright/test";
 import DB from "../db";
+import { authenticatedAutomergeAdapter } from "../fixtures/authenticatedAutomerge";
 import { test, expect } from "../fixtures/behavioralTest";
 import {
   enablePlanningEditMode,
@@ -379,5 +383,93 @@ test("declared admin routes and field policies separate editor, admin, and super
         createdUsers,
       ]);
     }
+  }
+});
+
+test("an unauthenticated upgrade to the automerge socket is refused", async ({
+  baseURL,
+  request,
+}) => {
+  const versionResponse = await request.get("/api/v1/version");
+  expect(versionResponse.ok()).toBe(true);
+  const version = (await versionResponse.json()) as AppVersion;
+  expect(version.serverEpochUuid).toBeTruthy();
+  const origin = new URL(baseURL ?? "http://localhost:4000");
+  const socketUrl = new URL("/api/automergeSocket/", origin);
+  socketUrl.protocol = origin.protocol === "https:" ? "wss:" : "ws:";
+  socketUrl.searchParams.set("serverEpochUuid", version.serverEpochUuid);
+  // A ws client without the aegis-session cookie is refused during the upgrade.
+  const refusedWith = await new Promise<number>((resolve, reject) => {
+    const socket = new WebSocket(socketUrl.toString());
+    const timeout = setTimeout(() => {
+      socket.terminate();
+      reject(new Error("Unauthenticated socket was neither accepted nor refused"));
+    }, 15000);
+    socket.on("open", () => {
+      clearTimeout(timeout);
+      socket.close();
+      resolve(0);
+    });
+    socket.on("unexpected-response", (_socketRequest, response) => {
+      clearTimeout(timeout);
+      response.resume();
+      socket.terminate();
+      resolve(response.statusCode ?? 0);
+    });
+    socket.on("error", () => undefined);
+  });
+  expect(refusedWith).toBe(401);
+});
+
+test("a view-only user can read the doc over the socket but their changes are not persisted", async ({
+  browser,
+  baseURL,
+  mission,
+}) => {
+  const database = new DB();
+  const username = `Socket viewer ${randomUUID()}`;
+  let viewer: BrowserContext | undefined;
+  let repo: Repo | undefined;
+  await createRoleUser(database, username, "viewer", mission.id);
+
+  try {
+    const before = await mission.read();
+    viewer = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+    await login(viewer, username);
+    const versionResponse = await viewer.request.get("/api/v1/version");
+    expect(versionResponse.ok()).toBe(true);
+    const version = (await versionResponse.json()) as AppVersion;
+    expect(version.serverEpochUuid).toBeTruthy();
+    const origin = new URL(baseURL ?? "http://localhost:4000");
+    const socketUrl = new URL("/api/automergeSocket/", origin);
+    socketUrl.protocol = origin.protocol === "https:" ? "wss:" : "ws:";
+    socketUrl.searchParams.set("serverEpochUuid", version.serverEpochUuid);
+    const adapter = await authenticatedAutomergeAdapter(viewer.request, socketUrl.toString());
+    repo = new Repo({ network: [adapter] });
+    const handle = await repo.find<Mission>(mission.docUrl as AutomergeUrl, {
+      signal: AbortSignal.timeout(60000),
+    });
+    expect(handle.doc().id).toBe(mission.id); // the viewer can read the doc
+    expect(adapter.socket).toBeDefined();
+    // The server closes a view-only socket with 1008 after a change-carrying sync message.
+    const closed = new Promise<number>((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error("Server did not close the view-only socket after a change")),
+        30000
+      );
+      adapter.socket!.on("close", (code: number) => {
+        clearTimeout(timeout);
+        resolve(code);
+      });
+    });
+    handle.change((doc) => {
+      doc.description = "unauthorized socket viewer edit";
+    });
+    await expect(closed).resolves.toBe(1008);
+    expect(await mission.read()).toEqual(before);
+  } finally {
+    await repo?.shutdown();
+    await viewer?.close();
+    await database.executeQuery("DELETE FROM app_user_db WHERE username=$1", [username]);
   }
 });

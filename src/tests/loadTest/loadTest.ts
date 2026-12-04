@@ -12,10 +12,32 @@ import reduxStore from "store/index";
 import { workerData, parentPort } from "worker_threads";
 import { createHash } from "crypto";
 import { setAppUser } from "store/user";
-import { BrowserWebSocketClientAdapter } from "@automerge/automerge-repo-network-websocket";
-import type { NetworkAdapterInterface } from "@automerge/automerge-repo";
+import { WebSocketClientAdapter } from "@automerge/automerge-repo-network-websocket";
+import type { NetworkAdapterInterface, PeerId, PeerMetadata } from "@automerge/automerge-repo";
+import WebSocket from "ws";
 import { Repo } from "@automerge/automerge-repo";
 import { setClientAppVersion } from "store/connection";
+
+/** WebSocket client adapter that sends the load test login cookie, matching the browser client session. */
+class AuthenticatedLoadTestAdapter extends WebSocketClientAdapter {
+  constructor(
+    url: string,
+    private cookie: string
+  ) {
+    super(url);
+  }
+
+  override connect(peerId: PeerId, peerMetadata?: PeerMetadata): void {
+    this.peerId = peerId;
+    this.peerMetadata = peerMetadata ?? {};
+    this.socket = new WebSocket(this.url, { headers: { cookie: this.cookie } });
+    this.socket.binaryType = "arraybuffer";
+    this.socket.addEventListener("open", this.onOpen);
+    this.socket.addEventListener("close", this.onClose);
+    this.socket.addEventListener("message", this.onMessage);
+    this.socket.addEventListener("error", this.onError);
+  }
+}
 
 /**
  * Worker thread for simulating a client connection to the server.
@@ -88,10 +110,11 @@ new Promise(async (resolve: (value: { finalState: RootState }) => void) => {
     const repoClientID = `loadTestClient-${Math.random().toString(36).slice(2, 5)}`;
     const automergeRepo = new Repo({
       network: [
-        new BrowserWebSocketClientAdapter(
+        new AuthenticatedLoadTestAdapter(
           `${serverURL}/api/automergeSocket/?serverEpochUuid=${encodeURIComponent(
             serverAppVersion.serverEpochUuid
-          )}`
+          )}`,
+          formattedCookieStr
         ) as unknown as NetworkAdapterInterface, // connect back to the server via sockets
       ],
       // storage: new IndexedDBStorageAdapter(),

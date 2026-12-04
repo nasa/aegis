@@ -3,6 +3,7 @@ import uniq from "lodash/uniq";
 import remove from "lodash/remove";
 import find from "lodash/find";
 import isEqual from "lodash/isEqual";
+import { App_User_db } from "server/database/models/_allModels";
 import { globalValues } from "./global";
 import type { Request } from "express";
 import type { DefaultEventsMap, Socket } from "socket.io";
@@ -135,22 +136,28 @@ export const setupSocketIO = (): void => {
       });
 
       // Answers the optional acknowledgement with whether the socket joined the inspector room
-      socket.on("inspectorJoin", (acknowledge?: unknown) => {
+      socket.on("inspectorJoin", async (acknowledge?: unknown) => {
         const reply = (authorized: boolean) => {
           if (typeof acknowledge === "function") acknowledge(authorized);
         };
         try {
-          // Same check as GET /api/v1/socket/serverSocketStatus (VDP-3656).
-          const { appUser } = (socket.request as Request).session ?? {};
-          if (!appUser?.isSuperAdmin) {
+          // Verify the session against the persisted user row so a deleted or demoted super
+          // admin cannot join the inspector room with an old cookie (VDP-3656).
+          const sessionUser = (socket.request as Request).session?.appUser;
+          const persistedUser =
+            typeof sessionUser?.id === "number"
+              ? await globalValues.orm.em.fork().findOne(App_User_db, { id: sessionUser.id })
+              : null;
+          if (!persistedUser?.isSuperAdmin) {
             serverLogger.warning({
               logId: "socket:inspectorJoin:rejectedSocketWithoutSuperAdminSession",
               logValue: `SocketIO - inspectorJoin rejected for socket ${socket.id}`,
-              appUser: appUser?.username,
+              appUser: sessionUser?.username,
             });
             reply(false);
             return;
           }
+          if (!socket.connected) return;
           socket.join("inspector"); // join an inspector room
           reply(true);
 

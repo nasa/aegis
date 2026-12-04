@@ -13,7 +13,10 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import type { NetworkAdapterInterface } from "@automerge/automerge-repo";
 import { Repo } from "@automerge/automerge-repo";
 import { RepoContext } from "@automerge/automerge-repo-react-hooks";
-import { VersionGatedNetworkAdapter } from "client/automerge-network-adapter";
+import {
+  registerAutomergeNetworkAdapter,
+  VersionGatedNetworkAdapter,
+} from "client/automerge-network-adapter";
 
 import "./styles/globals.css";
 import "./styles/fonts.css";
@@ -100,18 +103,21 @@ clientLogger.info({
   version: `AEGIS Client Version: ${clientAppVersion.version}, Git Commit: ${clientAppVersion.gitCommit}, Server Epoch: ${clientAppVersion.serverEpochUuid}`,
 });
 
+const automergeNetworkAdapter = new VersionGatedNetworkAdapter({
+  url: `${window.location.protocol}//${window.location.hostname}:${window.location.port}/api/automergeSocket/`,
+  serverEpochUuid: serverAppVersion.serverEpochUuid,
+  onConnectionStatusChange: (status) => {
+    store.dispatch(setAutomergeConnectionStatus(status));
+    if (status === "disconnected") {
+      store.dispatch(clearAllEditing());
+    }
+  },
+});
+registerAutomergeNetworkAdapter(automergeNetworkAdapter);
+
 const repo = new Repo({
   network: [
-    new VersionGatedNetworkAdapter({
-      url: `${window.location.protocol}//${window.location.hostname}:${window.location.port}/api/automergeSocket/`,
-      serverEpochUuid: serverAppVersion.serverEpochUuid,
-      onConnectionStatusChange: (status) => {
-        store.dispatch(setAutomergeConnectionStatus(status));
-        if (status === "disconnected") {
-          store.dispatch(clearAllEditing());
-        }
-      },
-    }) as unknown as NetworkAdapterInterface, // connect back to the server via sockets
+    automergeNetworkAdapter as unknown as NetworkAdapterInterface, // connect back to the server via sockets
   ],
   /** @ts-expect-error @type {(import("@automerge/automerge-repo").PeerId)}  */
   peerId: repoClientID,

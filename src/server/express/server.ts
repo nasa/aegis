@@ -9,7 +9,10 @@ import {
   startMissionCatalogRuntime,
 } from "server/automerge/missionCatalogRuntime";
 import type { DocHandle } from "@automerge/automerge-repo/slim";
-import { NodeWSServerAdapter } from "@automerge/automerge-repo-network-websocket";
+import {
+  attachAutomergeUpgradeHandler,
+  AuthorizedNetworkAdapter,
+} from "server/automerge/authorizedNetworkAdapter";
 import app from "./restApi";
 
 import { setupSocketIO } from "./sockets";
@@ -283,57 +286,17 @@ function startMainThreadStallDiagnostics(repo: Repo): void {
 
   // setup autoMerge sync server
   const wss = new WebSocketServer({ noServer: true });
+  const networkAdapter = new AuthorizedNetworkAdapter(wss);
 
-  // upgrade an already established client/server connection to a
-  //    different protocol (over the same transport protocol).
   // Socket.IO's own upgrade listener (auto-attached during SocketServer
   // construction above) handles /api/socket; this one handles the Automerge WS.
-  server.on("upgrade", (request, socket, head) => {
-    let url: URL;
-    try {
-      // request.url is always origin-relative, so a placeholder base is required.
-      url = new URL(request.url ?? "", "http://localhost");
-    } catch {
-      return;
-    }
-
-    // Socket.IO shares this upgrade event, so only look for the automerge socket
-    // and leave everything else alone.
-    if (url.pathname !== "/api/automergeSocket/") return;
-
-    // The client appends ?serverEpochUuid=<value> from the version it was served
-    // at page load. A missing or stale value means the tab predates the current
-    // server, so the upgrade is refused
-    const clientEpoch = url.searchParams.get("serverEpochUuid");
-    if (clientEpoch !== serverEpochUuid) {
-      const forwardedFor = request.headers["x-forwarded-for"];
-      const clientIp =
-        (Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor?.split(",")[0]?.trim()) ??
-        request.socket.remoteAddress ??
-        "(unknown)";
-      serverLogger.warning({
-        logId:
-          "server:automergeUpgradeHandler:rejectedAutomergeWebSocketUpgradeDueToServerEpochMismatchOrMissingEpoch",
-        logValue: `Rejected automerge upgrade (${
-          clientEpoch ? "epoch mismatch" : "no epoch supplied"
-        }). client epoch: ${clientEpoch ?? "(missing)"}, server epoch: ${serverEpochUuid}, client ip: ${clientIp}.`,
-      });
-      socket.write("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n");
-      socket.destroy();
-      return;
-    }
-
-    wss.handleUpgrade(request, socket, head, (ws) => {
-      wss.emit("connection", ws, request);
-    });
-  });
+  attachAutomergeUpgradeHandler(server, wss, networkAdapter, serverEpochUuid);
 
   // ==========================================================================
   // Automerge repo
   // ==========================================================================
 
   // hook up the network (socket server) and storage to a new automerge repo
-  const networkAdapter = new NodeWSServerAdapter(wss);
   const storageAdapter = new PostgresStorageAdapter("automerge_native_db", dbConfig);
   // store the automerge repo in global so we can access it later on the server
   const missionRepo = new Repo({

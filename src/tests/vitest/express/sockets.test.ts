@@ -7,7 +7,7 @@ vi.mock("utils/logging/serverLogger", () => ({
   serverLogger: { warning: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-type Handler = (...args: unknown[]) => void;
+type Handler = (...args: unknown[]) => unknown;
 
 /** Every emit sent through io.to(room) or socket.to(room), in order */
 let roomEmits: { room: string; event: string; payload: unknown }[];
@@ -30,6 +30,7 @@ const connectFakeSocket = (
   const handlers = new Map<string, Handler>();
   const socket = {
     id: socketId,
+    connected: true,
     request: { session },
     rooms: new Set<string>(),
     emit: vi.fn(),
@@ -42,6 +43,8 @@ const connectFakeSocket = (
   connectionHandler(socket);
   return socket;
 };
+
+let persistedUsers: Record<number, { id: number; username: string; isSuperAdmin: boolean }>;
 
 const appVersion: AppVersion = { version: "1", gitCommit: "abc", serverEpochUuid: "epoch" };
 const joinData = (username: string, connectedAt = 1000): VisitorJoinData => ({
@@ -72,6 +75,21 @@ const statusEmitsTo = (missionId: number) =>
 beforeEach(() => {
   vi.clearAllMocks();
   roomEmits = [];
+  persistedUsers = {
+    1: { id: 1, username: "root", isSuperAdmin: true },
+    2: { id: 2, username: "alice", isSuperAdmin: false },
+    3: { id: 3, username: "bob", isSuperAdmin: false },
+  };
+  globalValues.orm = {
+    em: {
+      fork: () => ({
+        findOne: vi.fn(async (_model: unknown, where: { id?: number }) => {
+          const row = where.id !== undefined ? persistedUsers[where.id] : undefined;
+          return row ? { ...row } : null;
+        }),
+      }),
+    },
+  } as unknown as GlobalValues["orm"];
   globalValues.serverSocketStatus.visitorsData.length = 0;
   globalValues.appVersion = appVersion;
   globalValues.socketio = fakeIo as unknown as GlobalValues["socketio"];
@@ -278,29 +296,40 @@ describe("default namespace visitors", () => {
   test.each([
     ["no session attached", undefined],
     ["an empty session", {}],
-    ["a non-super-admin session", { appUser: { username: "alice", isSuperAdmin: false } }],
-    ["an admin session that is not a super admin", { appUser: { username: "bob", isAdmin: true } }],
-  ])("inspectorJoin from a socket with %s does not join or receive visitors", (_, session) => {
-    const socket = connectFakeSocket("socket-a", session);
-    const acknowledge = vi.fn();
-    socket.fire("inspectorJoin", acknowledge);
+    ["a non-super-admin session", { appUser: { id: 2, username: "alice", isSuperAdmin: false } }],
+    [
+      "an admin session that is not a super admin",
+      { appUser: { id: 3, username: "bob", isAdmin: true } },
+    ],
+    [
+      "a deleted super-admin user",
+      { appUser: { id: 999, username: "deleted-root", isSuperAdmin: true } },
+    ],
+    ["a demoted super-admin user", { appUser: { id: 2, username: "alice", isSuperAdmin: true } }],
+  ])(
+    "inspectorJoin from a socket with %s does not join or receive visitors",
+    async (_, session) => {
+      const socket = connectFakeSocket("socket-a", session);
+      const acknowledge = vi.fn();
+      await socket.fire("inspectorJoin", acknowledge);
 
-    expect(acknowledge).toHaveBeenCalledWith(false);
-    expect(socket.rooms.has("inspector")).toBe(false);
-    expect(roomEmits.filter((e) => e.room === "inspector")).toEqual([]);
-    expect(serverLogger.warning).toHaveBeenCalledWith(
-      expect.objectContaining({
-        logId: "socket:inspectorJoin:rejectedSocketWithoutSuperAdminSession",
-      })
-    );
-  });
+      expect(acknowledge).toHaveBeenCalledWith(false);
+      expect(socket.rooms.has("inspector")).toBe(false);
+      expect(roomEmits.filter((e) => e.room === "inspector")).toEqual([]);
+      expect(serverLogger.warning).toHaveBeenCalledWith(
+        expect.objectContaining({
+          logId: "socket:inspectorJoin:rejectedSocketWithoutSuperAdminSession",
+        })
+      );
+    }
+  );
 
-  test("inspectorJoin from a super-admin session joins and receives visitors", () => {
+  test("inspectorJoin from a super-admin session joins and receives visitors", async () => {
     const socket = connectFakeSocket("socket-a", {
-      appUser: { username: "root", isSuperAdmin: true },
+      appUser: { id: 1, username: "root", isSuperAdmin: true },
     });
     const acknowledge = vi.fn();
-    socket.fire("inspectorJoin", acknowledge);
+    await socket.fire("inspectorJoin", acknowledge);
 
     expect(acknowledge).toHaveBeenCalledWith(true);
     expect(socket.rooms.has("inspector")).toBe(true);
@@ -311,15 +340,17 @@ describe("default namespace visitors", () => {
     });
   });
 
-  test("inspectorJoin without an acknowledgement function still joins", () => {
+  test("inspectorJoin without an acknowledgement function still joins", async () => {
     const socket = connectFakeSocket("socket-a", {
-      appUser: { username: "root", isSuperAdmin: true },
+      appUser: { id: 1, username: "root", isSuperAdmin: true },
     });
-    expect(() => socket.fire("inspectorJoin", "not a function")).not.toThrow();
+    await expect(
+      Promise.resolve(socket.fire("inspectorJoin", "not a function"))
+    ).resolves.toBeUndefined();
     expect(socket.rooms.has("inspector")).toBe(true);
   });
 
-  test("inspectorJoin logs an error and rejects when reading the session throws", () => {
+  test("inspectorJoin logs an error and rejects when reading the session throws", async () => {
     const socket = connectFakeSocket("socket-a");
     Object.defineProperty(socket.request, "session", {
       get: () => {
@@ -327,7 +358,9 @@ describe("default namespace visitors", () => {
       },
     });
     const acknowledge = vi.fn();
-    expect(() => socket.fire("inspectorJoin", acknowledge)).not.toThrow();
+    await expect(
+      Promise.resolve(socket.fire("inspectorJoin", acknowledge))
+    ).resolves.toBeUndefined();
 
     expect(acknowledge).toHaveBeenCalledWith(false);
     expect(socket.rooms.has("inspector")).toBe(false);
@@ -339,11 +372,11 @@ describe("default namespace visitors", () => {
     );
   });
 
-  test("inspectorLeave leaves the inspector room", () => {
+  test("inspectorLeave leaves the inspector room", async () => {
     const socket = connectFakeSocket("socket-a", {
-      appUser: { username: "root", isSuperAdmin: true },
+      appUser: { id: 1, username: "root", isSuperAdmin: true },
     });
-    socket.fire("inspectorJoin");
+    await socket.fire("inspectorJoin");
     expect(socket.rooms.has("inspector")).toBe(true);
 
     socket.fire("inspectorLeave");
