@@ -13,10 +13,47 @@ import {
 } from "store/storeUtils/appUser";
 import { upsertDatabaseRetry } from "utils/database";
 import { globalValues } from "../global";
+import { removeRevokedUsersFromInspectorRoom } from "../sockets";
 import { serverLogger } from "utils/logging/serverLogger";
 import { asError } from "@emss/utils";
 
 const router = express.Router();
+
+/**
+ * Applies an edit or deletion of users to their open connections. Open Automerge sockets keep the
+ * permissions read when they connected, so they are closed and the client reconnects with the
+ * current permissions (or is refused when the user was deleted). Inspector room members that are
+ * no longer super admins are removed from the room. Errors are logged, not thrown, because the
+ * user change is already committed.
+ */
+const applyUserChangesToOpenConnections = async (
+  userIds: number[],
+  appUsername: string | undefined
+): Promise<void> => {
+  try {
+    const closedAutomergeSocketCount =
+      globalValues.automergeNetworkAdapter?.closeSocketsForUsers(userIds) ?? 0;
+    const removedInspectorSocketCount = await removeRevokedUsersFromInspectorRoom(userIds);
+    if (closedAutomergeSocketCount > 0 || removedInspectorSocketCount > 0) {
+      serverLogger.info({
+        logId:
+          "server:applyUserChangesToOpenConnections:closedOpenConnectionsOfEditedOrDeletedUsers",
+        logValue: `Closed ${closedAutomergeSocketCount} Automerge socket(s) and removed ${removedInspectorSocketCount} inspector room socket(s) of edited or deleted users ${userIds.join(", ")}.`,
+        appUsername,
+      });
+    }
+  } catch (error) {
+    serverLogger.error(
+      {
+        logId:
+          "server:applyUserChangesToOpenConnections:failedToUpdateOpenConnectionsOfChangedUsers",
+        logValue: `Failed to close the open connections of edited or deleted users ${userIds.join(", ")}.`,
+        appUsername,
+      },
+      error instanceof Error ? error : new Error(String(error))
+    );
+  }
+};
 
 const parseQuery = (query: Query) => {
   const { userId } = query;
@@ -130,6 +167,11 @@ router.post("/", async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    await applyUserChangesToOpenConnections(
+      users.map((user) => user.id).filter((id) => typeof id === "number" && id > 0),
+      req.session?.appUser?.username
+    );
+
     res.status(200).json({
       status: "success",
       message: "user upserted",
@@ -174,6 +216,7 @@ router.delete("/", async (req: Request, res: Response): Promise<void> => {
     const deletedUuids = await deleteAppUsers(userIds);
 
     if (deletedUuids.length > 0) {
+      await applyUserChangesToOpenConnections(deletedUuids, req.session?.appUser?.username);
       res.status(200).json({
         status: "success",
         message: "user deleted",

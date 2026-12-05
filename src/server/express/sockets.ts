@@ -19,6 +19,42 @@ const isValidReportedMissionId = (missionId: unknown): missionId is number | nul
   missionId === null ||
   (typeof missionId === "number" && Number.isSafeInteger(missionId) && missionId > 0);
 
+/**
+ * Sockets in the inspector room, keyed by socket id, with the id of the super admin who joined
+ * and a function that removes the socket from the room.
+ */
+const inspectorSockets = new Map<string, { userId: number; leaveInspectorRoom: () => void }>();
+
+/**
+ * Removes from the inspector room every socket of the given users that is no longer a persisted
+ * super admin. Called after users are edited or deleted, because room membership is checked only
+ * when a socket joins. Returns the number of sockets removed.
+ */
+export const removeRevokedUsersFromInspectorRoom = async (userIds: number[]): Promise<number> => {
+  const affectedUserIds = new Set(userIds);
+  const em = globalValues.orm.em.fork();
+  const superAdminByUserId = new Map<number, boolean>();
+  let removedSocketCount = 0;
+  for (const [socketId, inspector] of inspectorSockets) {
+    if (!affectedUserIds.has(inspector.userId)) continue;
+    if (!superAdminByUserId.has(inspector.userId)) {
+      const persistedUser = await em.findOne(App_User_db, { id: inspector.userId });
+      superAdminByUserId.set(inspector.userId, persistedUser?.isSuperAdmin === true);
+    }
+    if (superAdminByUserId.get(inspector.userId)) continue;
+    // The socket may have left or disconnected during the lookup.
+    if (inspectorSockets.get(socketId) !== inspector) continue;
+    inspector.leaveInspectorRoom();
+    inspectorSockets.delete(socketId);
+    removedSocketCount++;
+    serverLogger.warning({
+      logId: "socket:removeRevokedUsersFromInspectorRoom:removedSocketOfUserNoLongerSuperAdmin",
+      logValue: `SocketIO - removed socket ${socketId} of user ${inspector.userId} from the inspector room: the user was deleted or is no longer a super admin`,
+    });
+  }
+  return removedSocketCount;
+};
+
 export const setupSocketIO = (): void => {
   const visitorsData: VisitorData[] = globalValues.serverSocketStatus.visitorsData;
   const io = globalValues.socketio;
@@ -159,6 +195,10 @@ export const setupSocketIO = (): void => {
           }
           if (!socket.connected) return;
           socket.join("inspector"); // join an inspector room
+          inspectorSockets.set(socket.id, {
+            userId: persistedUser.id,
+            leaveInspectorRoom: () => socket.leave("inspector"),
+          });
           reply(true);
 
           // using io.to will emit to all clients in the inspector room, including this client
@@ -177,9 +217,11 @@ export const setupSocketIO = (): void => {
 
       socket.on("inspectorLeave", () => {
         socket.leave("inspector");
+        inspectorSockets.delete(socket.id);
       });
 
       socket.on("disconnect", () => {
+        inspectorSockets.delete(socket.id);
         try {
           // remove this socket if it's a regular visitor
           const visitorBeingRemoved = find(visitorsData, {

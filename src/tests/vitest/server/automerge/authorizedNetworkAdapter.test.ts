@@ -381,6 +381,70 @@ describe("AuthorizedNetworkAdapter", () => {
     expect(messageSpy).not.toHaveBeenCalled();
   });
 
+  it("closes every open socket of an edited or deleted user and stops forwarding its changes", async () => {
+    const messageSpy = vi.fn();
+    adapter.on("message", messageSpy);
+    const editorFirstTab = connectSocket(editor);
+    const editorSecondTab = connectSocket(editor);
+    const viewerTab = connectSocket(viewer);
+    await join(editorFirstTab, "editor-peer-1");
+    await join(editorSecondTab, "editor-peer-2");
+    await join(viewerTab, "viewer-peer");
+
+    expect(adapter.closeSocketsForUsers([editor.id])).toBe(2);
+    expect(editorFirstTab.close).toHaveBeenCalledWith(1008);
+    expect(editorSecondTab.close).toHaveBeenCalledWith(1008);
+    expect(viewerTab.close).not.toHaveBeenCalled();
+
+    // A change sent on the closed socket is dropped.
+    adapter.receiveMessage(
+      documentMessageBytes("sync", "editor-peer-1", VIEWABLE_DOC, createChangedSyncMessage()),
+      editorFirstTab
+    );
+    // The viewer's socket still syncs; once its message is forwarded, the queue has run.
+    adapter.receiveMessage(
+      documentMessageBytes("sync", "viewer-peer", VIEW_ONLY_DOC, createEmptySyncMessage()),
+      viewerTab
+    );
+    await vi.waitFor(() => expect(messageSpy).toHaveBeenCalledTimes(1));
+    expect(messageSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ senderId: "viewer-peer", documentId: VIEW_ONLY_DOC })
+    );
+    // The closed sockets are no longer tracked.
+    expect(adapter.closeSocketsForUsers([editor.id])).toBe(0);
+  });
+
+  it("does not forward a change whose socket is closed during the permission lookup", async () => {
+    const messageSpy = vi.fn();
+    adapter.on("message", messageSpy);
+    const socket = connectSocket(editor);
+    await join(socket, "editor-peer");
+    let releaseLookup: () => void = () => {};
+    findOne.mockImplementationOnce(
+      (_model: unknown, where: { automergeUrl?: string }) =>
+        new Promise((resolve) => {
+          releaseLookup = () => resolve({ ...DOC_LISTINGS[where.automergeUrl ?? ""] });
+        })
+    );
+    adapter.receiveMessage(
+      documentMessageBytes("sync", "editor-peer", VIEWABLE_DOC, createChangedSyncMessage()),
+      socket
+    );
+    await vi.waitFor(() => expect(findOne).toHaveBeenCalledTimes(1));
+    expect(adapter.closeSocketsForUsers([editor.id])).toBe(1);
+    releaseLookup();
+    // Let the queued message finish processing.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(messageSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not track EMSS master key connections, which have no persisted user", async () => {
+    const socket = connectSocket({ ...editor, id: 0, username: "emss-token", isSuperAdmin: true });
+    await join(socket, "emss-peer");
+    expect(adapter.closeSocketsForUsers([0])).toBe(0);
+    expect(socket.close).not.toHaveBeenCalled();
+  });
+
   it("hits the database only once per socket per document", async () => {
     const socket = connectSocket(viewer);
     await join(socket, "viewer-peer");

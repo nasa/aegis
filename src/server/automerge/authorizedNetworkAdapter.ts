@@ -13,9 +13,10 @@ import { serverLogger } from "utils/logging/serverLogger";
 
 /**
  * Authenticates an Automerge WebSocket upgrade request. The shared `aegis-session` cookie is read
- * from the request; the user row and its permission list are loaded once per connection, so a
- * deleted user or changed permission list is honored from the next connection onward (the same
- * connection-lifetime behavior as the REST login session snapshot). The EMSS master key, supplied
+ * from the request; the user row and its permission list are loaded once per connection. Editing
+ * or deleting a user closes that user's open connections (see
+ * {@link AuthorizedNetworkAdapter.closeSocketsForUsers}), so the client reconnects and the new
+ * connection reads the current row. The EMSS master key, supplied
  * in the `emss-token` header, is accepted as a super admin. Returns the snapshot to bind to the
  * connection, or null when the upgrade must be refused.
  */
@@ -104,9 +105,8 @@ export const attachAutomergeUpgradeHandler = (
     }
 
     // Authenticate the connection with the shared `aegis-session` cookie (or the EMSS master
-    // key). The user row and its permissions are read once per connection, so a deleted user or
-    // changed permissions are honored from the next connection onward, the same as the REST
-    // login session snapshot.
+    // key). The user row and its permissions are read once per connection; editing or deleting
+    // the user closes the connection so the reconnect reads them again.
     (async () => {
       try {
         const appUser = await authenticateAutomergeUpgrade(request);
@@ -146,7 +146,8 @@ export const attachAutomergeUpgradeHandler = (
  * {@link AuthorizedNetworkAdapter.authorize}) and every message carrying a `documentId` is checked
  * against the mission's permissions in `Doc_Listing_db`. Users without view permission receive
  * `doc-unavailable`; view-only users may read and sync but cannot push changes (their socket is
- * closed with 1008) and cannot publish ephemeral messages.
+ * closed with 1008) and cannot publish ephemeral messages. Editing or deleting a user closes that
+ * user's sockets so a revoked permission does not outlive the change.
  */
 export class AuthorizedNetworkAdapter extends NodeWSServerAdapter {
   /** The authenticated user for each socket, fixed for the connection's lifetime. */
@@ -155,6 +156,8 @@ export class AuthorizedNetworkAdapter extends NodeWSServerAdapter {
   #permissionCaches = new WeakMap<WebSocket, Map<string, Promise<Permission["permissions"]>>>();
   /** Per-socket promise queue serializing message processing so messages stay in the order they arrived. */
   #messageQueues = new WeakMap<WebSocket, Promise<void>>();
+  /** Open sockets of each persisted user, so editing or deleting the user can close them. */
+  #socketsByUserId = new Map<number, Set<WebSocket>>();
 
   /**
    * Associates an authenticated user with a socket. Called once per connection, before the
@@ -162,6 +165,44 @@ export class AuthorizedNetworkAdapter extends NodeWSServerAdapter {
    */
   authorize(socket: WebSocket, appUser: AppUser): void {
     this.#authorizedUsers.set(socket, appUser);
+    // EMSS master key connections have no persisted user (id 0) and are not tracked.
+    if (appUser.id <= 0) return;
+    let userSockets = this.#socketsByUserId.get(appUser.id);
+    if (!userSockets) {
+      userSockets = new Set();
+      this.#socketsByUserId.set(appUser.id, userSockets);
+    }
+    userSockets.add(socket);
+    socket.once("close", () => {
+      userSockets.delete(socket);
+      if (userSockets.size === 0 && this.#socketsByUserId.get(appUser.id) === userSockets) {
+        this.#socketsByUserId.delete(appUser.id);
+      }
+    });
+  }
+
+  /**
+   * Closes every open socket of the given users with 1008. Called after a user is edited or
+   * deleted: the permission snapshot and per-document cache of an open socket are not refreshed,
+   * so the client must reconnect, and the new upgrade reads the current user row (or is refused
+   * with 401 when the user was deleted). Returns the number of sockets closed.
+   */
+  closeSocketsForUsers(userIds: number[]): number {
+    let closedSocketCount = 0;
+    for (const userId of userIds) {
+      const userSockets = this.#socketsByUserId.get(userId);
+      if (!userSockets) continue;
+      this.#socketsByUserId.delete(userId);
+      for (const socket of userSockets) {
+        try {
+          socket.close(1008);
+          closedSocketCount++;
+        } catch {
+          // The socket is already closed or closing; nothing left to do.
+        }
+      }
+    }
+    return closedSocketCount;
   }
 
   override receiveMessage(messageBytes: Uint8Array, socket: WebSocket): void {
@@ -258,6 +299,8 @@ export class AuthorizedNetworkAdapter extends NodeWSServerAdapter {
     }
 
     const permission = await this.#permissionFor(socket, documentId, appUser);
+    // The socket may have been closed during the lookup, for example because the user was edited.
+    if (socket.readyState !== WebSocket.OPEN) return;
     if (!permission.view) {
       const senderId = this.peerId;
       if (senderId) {

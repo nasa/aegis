@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { globalValues } from "server/express/global";
-import { setupSocketIO } from "server/express/sockets";
+import { removeRevokedUsersFromInspectorRoom, setupSocketIO } from "server/express/sockets";
 import { serverLogger } from "utils/logging/serverLogger";
 
 vi.mock("utils/logging/serverLogger", () => ({
@@ -370,6 +370,47 @@ describe("default namespace visitors", () => {
       }),
       expect.any(TypeError)
     );
+  });
+
+  test("removing revoked users evicts deleted and demoted super admins from the inspector room", async () => {
+    persistedUsers[4] = { id: 4, username: "carol", isSuperAdmin: true };
+    persistedUsers[5] = { id: 5, username: "dave", isSuperAdmin: true };
+    const sessionFor = (id: number) => ({
+      appUser: { id, username: persistedUsers[id].username, isSuperAdmin: true },
+    });
+    const stillSuperAdmin = connectFakeSocket("socket-root", sessionFor(1));
+    const demoted = connectFakeSocket("socket-carol", sessionFor(4));
+    const deleted = connectFakeSocket("socket-dave", sessionFor(5));
+    const unaffected = connectFakeSocket("socket-carol-unaffected", sessionFor(4));
+    for (const socket of [stillSuperAdmin, demoted, deleted, unaffected]) {
+      await socket.fire("inspectorJoin");
+      expect(socket.rooms.has("inspector")).toBe(true);
+    }
+    // carol's second socket leaves on its own, so it is no longer tracked.
+    unaffected.fire("inspectorLeave");
+    unaffected.join("inspector");
+
+    persistedUsers[4].isSuperAdmin = false;
+    delete persistedUsers[5];
+    expect(await removeRevokedUsersFromInspectorRoom([1, 4, 5])).toBe(2);
+
+    expect(stillSuperAdmin.rooms.has("inspector")).toBe(true);
+    expect(demoted.rooms.has("inspector")).toBe(false);
+    expect(deleted.rooms.has("inspector")).toBe(false);
+    expect(unaffected.rooms.has("inspector")).toBe(true);
+    // A second call finds nothing left to remove.
+    expect(await removeRevokedUsersFromInspectorRoom([4, 5])).toBe(0);
+  });
+
+  test("removing revoked users ignores inspector sockets that disconnected", async () => {
+    persistedUsers[6] = { id: 6, username: "erin", isSuperAdmin: true };
+    const socket = connectFakeSocket("socket-erin", {
+      appUser: { id: 6, username: "erin", isSuperAdmin: true },
+    });
+    await socket.fire("inspectorJoin");
+    socket.fire("disconnect");
+    delete persistedUsers[6];
+    expect(await removeRevokedUsersFromInspectorRoom([6])).toBe(0);
   });
 
   test("inspectorLeave leaves the inspector room", async () => {
