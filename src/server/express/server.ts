@@ -287,6 +287,7 @@ function startMainThreadStallDiagnostics(repo: Repo): void {
   // setup autoMerge sync server
   const wss = new WebSocketServer({ noServer: true });
   const networkAdapter = new AuthorizedNetworkAdapter(wss);
+  globalValues.automergeNetworkAdapter = networkAdapter;
 
   // Socket.IO's own upgrade listener (auto-attached during SocketServer
   // construction above) handles /api/socket; this one handles the Automerge WS.

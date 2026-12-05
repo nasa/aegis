@@ -91,7 +91,10 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
 - `inspectorJoin` joins the `inspector` room only when the handshake session's `appUser.id`
   belongs to a persisted super-admin user in `App_User_db`. Otherwise it logs
   `socket:inspectorJoin:rejectedSocketWithoutSuperAdminSession`. Either way it answers the
-  optional acknowledgement with whether the socket joined.
+  optional acknowledgement with whether the socket joined. Membership is checked only on join, so
+  editing or deleting users through `/api/v1/appUsers` calls `removeRevokedUsersFromInspectorRoom`,
+  which removes those users' inspector sockets when the persisted row is gone or no longer a super
+  admin. The client is not notified; it stops receiving `inspectorUpdate`.
 - `disconnect` removes the visitor and, if it was on a mission, updates that room's counts.
 - Every visitor change emits `inspectorUpdate` to the `inspector` room. The admin socket status
   page groups visitors by mission (editors / viewers) plus a "Not on a mission" group, and shows
@@ -102,7 +105,7 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
 - `tests/vitest/utils/clientSocketHelpers.test.ts` — `getVisitorPageData`, connect/reconnect
   messages, handler cleanup, `joinInspectorRoom`, `reconnectClientSocket`, `multiplex: false`.
 - `tests/vitest/express/sockets.test.ts` — server visitor handlers, room moves, malformed payloads,
-  invalid mission ids, `inspectorJoin` authorization.
+  invalid mission ids, `inspectorJoin` authorization, removal of revoked inspector sockets.
 - `tests/vitest/express/socketIoHttpServer.test.ts` — a plain HTTP polling request to
   `/api/socket` gets a 400 from Socket.IO, never reaches Express, and the server keeps serving;
   `inspectorJoin` with real signed, forged, invalid-signature and cleared session cookies; mission
