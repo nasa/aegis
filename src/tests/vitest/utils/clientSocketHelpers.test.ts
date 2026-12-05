@@ -44,6 +44,13 @@ describe("createClientSocket", () => {
     createClientSocket("https://localhost:8000");
     expect(ioMock.mock.calls[0][1]).toMatchObject({ reconnectionAttempts: 500 });
   });
+
+  // A shared manager kept the old connection, and its session, open across login and logout
+  // while an admin page's Maestro or DUST socket was connected.
+  test("does not share its connection with other namespaces", () => {
+    createClientSocket("https://localhost:8000");
+    expect(ioMock.mock.calls[0][1]).toMatchObject({ multiplex: false });
+  });
 });
 
 const editorPerms = (missionId: number): Permission => ({
@@ -201,23 +208,42 @@ describe("attachSocketListeners", () => {
 });
 
 describe("joinInspectorRoom", () => {
-  test("joins on every connect and leaves on cleanup without disconnecting", () => {
+  /** inspectorJoin acknowledgements in the order they were emitted */
+  const inspectorJoinAcknowledgements = (socket: ReturnType<typeof createFakeSocket>) =>
+    socket.emit.mock.calls
+      .filter(([event]) => event === "inspectorJoin")
+      .map(([, acknowledge]) => acknowledge as (authorized: boolean) => void);
+
+  test("joins on every connect, reports connected once accepted, and leaves on cleanup without disconnecting", () => {
     const socket = createFakeSocket(false);
     const onConnectionStatusChange = vi.fn();
     const onInspectorUpdate = vi.fn();
-    const leave = joinInspectorRoom(socket as never, onConnectionStatusChange, onInspectorUpdate);
+    const onInspectorJoinRejected = vi.fn();
+    const leave = joinInspectorRoom(
+      socket as never,
+      onConnectionStatusChange,
+      onInspectorUpdate,
+      onInspectorJoinRejected
+    );
 
     socket.fire("connect");
+    expect(onConnectionStatusChange).not.toHaveBeenCalled();
+    inspectorJoinAcknowledgements(socket)[0](true);
     socket.fire("disconnect");
     socket.fire("connect");
+    inspectorJoinAcknowledgements(socket)[1](true);
     socket.fire("inspectorUpdate", { visitorsData: [] });
-    expect(socket.emit.mock.calls).toEqual([["inspectorJoin"], ["inspectorJoin"]]);
+    expect(socket.emit.mock.calls).toEqual([
+      ["inspectorJoin", expect.any(Function)],
+      ["inspectorJoin", expect.any(Function)],
+    ]);
     expect(onConnectionStatusChange.mock.calls).toEqual([
       ["connected"],
       ["disconnected"],
       ["connected"],
     ]);
     expect(onInspectorUpdate).toHaveBeenCalledWith({ visitorsData: [] });
+    expect(onInspectorJoinRejected).not.toHaveBeenCalled();
 
     socket.connected = true;
     leave();
@@ -226,10 +252,40 @@ describe("joinInspectorRoom", () => {
     expect(socket.disconnect).not.toHaveBeenCalled();
   });
 
+  test("a rejected join reports the rejection instead of connected", () => {
+    const socket = createFakeSocket(true);
+    const onConnectionStatusChange = vi.fn();
+    const onInspectorJoinRejected = vi.fn();
+    joinInspectorRoom(socket as never, onConnectionStatusChange, vi.fn(), onInspectorJoinRejected);
+
+    inspectorJoinAcknowledgements(socket)[0](false);
+
+    expect(onInspectorJoinRejected).toHaveBeenCalledTimes(1);
+    expect(onConnectionStatusChange).not.toHaveBeenCalled();
+  });
+
+  test("an answer that arrives after cleanup is ignored", () => {
+    const socket = createFakeSocket(true);
+    const onConnectionStatusChange = vi.fn();
+    const onInspectorJoinRejected = vi.fn();
+    const leave = joinInspectorRoom(
+      socket as never,
+      onConnectionStatusChange,
+      vi.fn(),
+      onInspectorJoinRejected
+    );
+
+    leave();
+    inspectorJoinAcknowledgements(socket)[0](false);
+
+    expect(onInspectorJoinRejected).not.toHaveBeenCalled();
+    expect(onConnectionStatusChange).not.toHaveBeenCalled();
+  });
+
   test("reports reconnecting while retrying and failed only when retries are exhausted", () => {
     const socket = createFakeSocket(false);
     const onConnectionStatusChange = vi.fn();
-    joinInspectorRoom(socket as never, onConnectionStatusChange, vi.fn());
+    joinInspectorRoom(socket as never, onConnectionStatusChange, vi.fn(), vi.fn());
 
     socket.fire("connect_error", new Error("server unreachable"));
     socket.fireManager("reconnect_attempt");
@@ -237,5 +293,40 @@ describe("joinInspectorRoom", () => {
 
     socket.fireManager("reconnect_failed");
     expect(onConnectionStatusChange).toHaveBeenLastCalledWith("failed");
+  });
+});
+
+describe("reconnectClientSocket", () => {
+  beforeEach(() => {
+    ioMock.mockClear();
+    vi.resetModules();
+  });
+
+  test("does not create the shared socket", async () => {
+    const { reconnectClientSocket } = await import("utils/clientSocketHelpers");
+    reconnectClientSocket();
+    expect(ioMock).not.toHaveBeenCalled();
+  });
+
+  test("disconnects and then reconnects the shared socket so the handshake reads the new session", async () => {
+    const calls: string[] = [];
+    const sharedSocket = {
+      disconnect: vi.fn(() => {
+        calls.push("disconnect");
+        return sharedSocket;
+      }),
+      connect: vi.fn(() => {
+        calls.push("connect");
+        return sharedSocket;
+      }),
+    };
+    ioMock.mockReturnValueOnce(sharedSocket as never);
+    const { getClientSocket, reconnectClientSocket } = await import("utils/clientSocketHelpers");
+    expect(getClientSocket()).toBe(sharedSocket);
+
+    reconnectClientSocket();
+
+    expect(calls).toEqual(["disconnect", "connect"]);
+    expect(ioMock).toHaveBeenCalledTimes(1);
   });
 });

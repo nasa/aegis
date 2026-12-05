@@ -22,11 +22,15 @@ const fakeIo = {
   }),
 };
 
-const connectFakeSocket = (socketId: string, appUser?: Partial<AppUser>) => {
+/** `session` is the app session read from the handshake cookie; undefined when none was attached. */
+const connectFakeSocket = (
+  socketId: string,
+  session: { appUser?: Partial<AppUser> } | undefined = {}
+) => {
   const handlers = new Map<string, Handler>();
   const socket = {
     id: socketId,
-    request: { session: appUser ? { appUser } : {} },
+    request: { session },
     rooms: new Set<string>(),
     emit: vi.fn(),
     on: (event: string, handler: Handler) => handlers.set(event, handler),
@@ -60,9 +64,9 @@ const homePage: VisitorPageData = {
   permission: null,
 };
 
-const statusEmitsTo = (room: string) =>
+const statusEmitsTo = (missionId: number) =>
   roomEmits
-    .filter((emit) => emit.room === room && emit.event === "statusFromServer")
+    .filter((emit) => emit.room === `mission:${missionId}` && emit.event === "statusFromServer")
     .map((emit) => (emit.payload as StatusFromServer).visitorCounts);
 
 beforeEach(() => {
@@ -119,9 +123,9 @@ describe("default namespace visitors", () => {
     viewer.fire("visitorJoin", joinData("bob"));
     viewer.fire("visitorPageChange", { ...missionPage(4, "viewer"), page: "dashboard" });
 
-    expect([...editor.rooms]).toEqual(["4"]);
-    expect([...viewer.rooms]).toEqual(["4"]);
-    expect(statusEmitsTo("4")).toEqual([
+    expect([...editor.rooms]).toEqual(["mission:4"]);
+    expect([...viewer.rooms]).toEqual(["mission:4"]);
+    expect(statusEmitsTo(4)).toEqual([
       { editors: 1, viewers: 0 },
       { editors: 1, viewers: 1 },
     ]);
@@ -133,12 +137,12 @@ describe("default namespace visitors", () => {
     socket.fire("visitorPageChange", missionPage(4));
     socket.fire("visitorPageChange", missionPage(5));
 
-    expect([...socket.rooms]).toEqual(["5"]);
-    expect(statusEmitsTo("4")).toEqual([
+    expect([...socket.rooms]).toEqual(["mission:5"]);
+    expect(statusEmitsTo(4)).toEqual([
       { editors: 1, viewers: 0 },
       { editors: 0, viewers: 0 },
     ]);
-    expect(statusEmitsTo("5")).toEqual([{ editors: 1, viewers: 0 }]);
+    expect(statusEmitsTo(5)).toEqual([{ editors: 1, viewers: 0 }]);
   });
 
   test("leaving a mission for the home page leaves the room and stops counting the visitor", () => {
@@ -153,7 +157,7 @@ describe("default namespace visitors", () => {
       missionId: null,
       permission: null,
     });
-    expect(statusEmitsTo("4").at(-1)).toEqual({ editors: 0, viewers: 0 });
+    expect(statusEmitsTo(4).at(-1)).toEqual({ editors: 0, viewers: 0 });
   });
 
   test("visitorJoin sent again keeps the reported page, mission and connect time", () => {
@@ -170,7 +174,7 @@ describe("default namespace visitors", () => {
       missionId: 4,
       permission: "editor",
     });
-    expect([...socket.rooms]).toEqual(["4"]);
+    expect([...socket.rooms]).toEqual(["mission:4"]);
   });
 
   test("a page change before visitorJoin is ignored", () => {
@@ -211,7 +215,7 @@ describe("default namespace visitors", () => {
       expect(() => socket.fire("visitorPageChange", { page: "mission" })).not.toThrow();
 
       expect(socket.rooms.size).toBe(0);
-      expect(statusEmitsTo("4").at(-1)).toEqual({ editors: 0, viewers: 0 });
+      expect(statusEmitsTo(4).at(-1)).toEqual({ editors: 0, viewers: 0 });
       expect(() => vi.advanceTimersByTime(10000)).not.toThrow();
       expect(() => socket.fire("disconnect")).not.toThrow();
       expect(serverLogger.error).not.toHaveBeenCalled();
@@ -233,16 +237,55 @@ describe("default namespace visitors", () => {
     expect(globalValues.serverSocketStatus.visitorsData.map((v) => v.socketId)).toEqual([
       "socket-b",
     ]);
-    expect(statusEmitsTo("4").at(-1)).toEqual({ editors: 0, viewers: 1 });
+    expect(statusEmitsTo(4).at(-1)).toEqual({ editors: 0, viewers: 1 });
+  });
+
+  // A missionId is used as a room name, so "inspector" would have joined the inspector room
+  test.each([
+    ["the inspector room name", "inspector"],
+    ["an array", ["inspector"]],
+    ["an object with a toString key", { toString: 123 }],
+    ["a non-integer number", 1.5],
+    ["zero", 0],
+  ])("a page change with a missionId of %s is rejected and changes nothing", (_, missionId) => {
+    vi.useFakeTimers();
+    try {
+      // The heartbeat interval is created on the first connection, so connect under fake timers
+      const socket = connectFakeSocket("socket-a");
+      socket.fire("visitorJoin", joinData("alice"));
+      socket.fire("visitorPageChange", missionPage(4));
+      roomEmits = [];
+      socket.fire("visitorPageChange", { page: "mission", missionId, permission: "editor" });
+
+      expect([...socket.rooms]).toEqual(["mission:4"]);
+      expect(globalValues.serverSocketStatus.visitorsData[0]).toMatchObject({
+        page: "mission",
+        missionId: 4,
+      });
+      expect(roomEmits).toEqual([]);
+      expect(serverLogger.warning).toHaveBeenCalledWith(
+        expect.objectContaining({
+          logId: "socket:visitorPageChange:rejectedPageChangeWithInvalidMissionId",
+        })
+      );
+      expect(() => vi.advanceTimersByTime(10000)).not.toThrow();
+      expect(serverLogger.error).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test.each([
-    ["no app session", undefined],
-    ["a non-super-admin session", { username: "alice", isSuperAdmin: false }],
-  ])("inspectorJoin from a socket with %s does not join or receive visitors", (_, appUser) => {
-    const socket = connectFakeSocket("socket-a", appUser);
-    socket.fire("inspectorJoin");
+    ["no session attached", undefined],
+    ["an empty session", {}],
+    ["a non-super-admin session", { appUser: { username: "alice", isSuperAdmin: false } }],
+    ["an admin session that is not a super admin", { appUser: { username: "bob", isAdmin: true } }],
+  ])("inspectorJoin from a socket with %s does not join or receive visitors", (_, session) => {
+    const socket = connectFakeSocket("socket-a", session);
+    const acknowledge = vi.fn();
+    socket.fire("inspectorJoin", acknowledge);
 
+    expect(acknowledge).toHaveBeenCalledWith(false);
     expect(socket.rooms.has("inspector")).toBe(false);
     expect(roomEmits.filter((e) => e.room === "inspector")).toEqual([]);
     expect(serverLogger.warning).toHaveBeenCalledWith(
@@ -253,9 +296,13 @@ describe("default namespace visitors", () => {
   });
 
   test("inspectorJoin from a super-admin session joins and receives visitors", () => {
-    const socket = connectFakeSocket("socket-a", { username: "root", isSuperAdmin: true });
-    socket.fire("inspectorJoin");
+    const socket = connectFakeSocket("socket-a", {
+      appUser: { username: "root", isSuperAdmin: true },
+    });
+    const acknowledge = vi.fn();
+    socket.fire("inspectorJoin", acknowledge);
 
+    expect(acknowledge).toHaveBeenCalledWith(true);
     expect(socket.rooms.has("inspector")).toBe(true);
     expect(roomEmits).toContainEqual({
       room: "inspector",
@@ -264,8 +311,38 @@ describe("default namespace visitors", () => {
     });
   });
 
+  test("inspectorJoin without an acknowledgement function still joins", () => {
+    const socket = connectFakeSocket("socket-a", {
+      appUser: { username: "root", isSuperAdmin: true },
+    });
+    expect(() => socket.fire("inspectorJoin", "not a function")).not.toThrow();
+    expect(socket.rooms.has("inspector")).toBe(true);
+  });
+
+  test("inspectorJoin logs an error and rejects when reading the session throws", () => {
+    const socket = connectFakeSocket("socket-a");
+    Object.defineProperty(socket.request, "session", {
+      get: () => {
+        throw new TypeError("cookie read failed");
+      },
+    });
+    const acknowledge = vi.fn();
+    expect(() => socket.fire("inspectorJoin", acknowledge)).not.toThrow();
+
+    expect(acknowledge).toHaveBeenCalledWith(false);
+    expect(socket.rooms.has("inspector")).toBe(false);
+    expect(serverLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        logId: "socket:inspectorJoin:unhandledErrorWhileCheckingInspectorSession",
+      }),
+      expect.any(TypeError)
+    );
+  });
+
   test("inspectorLeave leaves the inspector room", () => {
-    const socket = connectFakeSocket("socket-a", { username: "root", isSuperAdmin: true });
+    const socket = connectFakeSocket("socket-a", {
+      appUser: { username: "root", isSuperAdmin: true },
+    });
     socket.fire("inspectorJoin");
     expect(socket.rooms.has("inspector")).toBe(true);
 

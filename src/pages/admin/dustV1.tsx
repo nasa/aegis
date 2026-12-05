@@ -125,28 +125,28 @@ const DustV1: React.FunctionComponent = () => {
 
   // ── Auth check + inspector room setup ────────────────────────────────────
   useEffect(() => {
-    // Join the inspector room synchronously so React can attach a matching
-    // cleanup that actually runs on unmount (returning cleanup from an async
-    // IIFE would be discarded by React).
-    const leaveInspectorRoom = joinInspectorRoom(
-      getClientSocket(),
-      setInspectorConnectionStatus,
-      () => {
-        setLastUpdatedAt(new Date().toISOString());
-      }
-    );
-
+    let cancelled = false;
+    let leaveInspectorRoom: (() => void) | null = null;
     runLoad("Loading missions...", async () => {
       const response = await isLoggedIn();
-      if (response.status === "success") {
-        if (!response.data.isSuperAdmin) {
-          navigate("/");
-        }
-      } else {
+      if (response.status !== "success" || !response.data.isSuperAdmin) {
         navigate("/");
+        return;
       }
+      if (cancelled) return;
+
+      // The cleanup below leaves the room if this page unmounts after joining
+      leaveInspectorRoom = joinInspectorRoom(
+        getClientSocket(),
+        setInspectorConnectionStatus,
+        () => {
+          setLastUpdatedAt(new Date().toISOString());
+        },
+        () => navigate("/")
+      );
 
       const missionsRes = await getMissionHomepageItems();
+      if (cancelled) return;
       if (missionsRes.status === "success" && missionsRes.data) {
         const nameMap = new Map<number, string>();
         missionsRes.data.forEach((m) => nameMap.set(m.id, m.name));
@@ -155,7 +155,8 @@ const DustV1: React.FunctionComponent = () => {
     });
 
     return () => {
-      leaveInspectorRoom();
+      cancelled = true;
+      leaveInspectorRoom?.();
       // Also tear down the DUST socket so navigating away doesn't leave a
       // server-side visitor and doc listener alive.
       if (dustSocket.current) {

@@ -7,6 +7,17 @@ import { globalValues } from "./global";
 import type { Request } from "express";
 import type { DefaultEventsMap, Socket } from "socket.io";
 
+/**
+ * Socket.IO room for a mission. The prefix keeps a mission room from sharing a name with the
+ * inspector room or a socket id room.
+ */
+const missionRoomName = (missionId: number): string => `mission:${missionId}`;
+
+/** True for a mission id a client may report: a positive integer, or null for no mission. */
+const isValidReportedMissionId = (missionId: unknown): missionId is number | null =>
+  missionId === null ||
+  (typeof missionId === "number" && Number.isSafeInteger(missionId) && missionId > 0);
+
 export const setupSocketIO = (): void => {
   const visitorsData: VisitorData[] = globalValues.serverSocketStatus.visitorsData;
   const io = globalValues.socketio;
@@ -78,24 +89,33 @@ export const setupSocketIO = (): void => {
             return;
           }
 
+          // A missing missionId in a malformed payload counts as no mission
+          const reportedMissionId = visitorPageData.missionId ?? null;
+          if (!isValidReportedMissionId(reportedMissionId)) {
+            serverLogger.warning({
+              logId: "socket:visitorPageChange:rejectedPageChangeWithInvalidMissionId",
+              logValue: `SocketIO - visitorPageChange rejected invalid missionId ${JSON.stringify(reportedMissionId)} for socket ${socket.id}`,
+            });
+            return;
+          }
+
           const previousMissionId = visitorData.missionId;
           visitorData.page = visitorPageData.page;
-          visitorData.missionId = visitorPageData.missionId;
+          visitorData.missionId = reportedMissionId;
           visitorData.permission = visitorPageData.permission;
 
           // a socket is in at most one mission room
-          // Loose null checks so a missing missionId in a malformed payload counts as no mission
-          if (previousMissionId != null && previousMissionId !== visitorData.missionId) {
-            socket.leave(previousMissionId.toString());
-            io.to(previousMissionId.toString()).emit(
+          if (previousMissionId !== null && previousMissionId !== visitorData.missionId) {
+            socket.leave(missionRoomName(previousMissionId));
+            io.to(missionRoomName(previousMissionId)).emit(
               "statusFromServer",
               getStatusFromServer(previousMissionId)
             );
           }
-          if (visitorData.missionId != null) {
-            socket.join(visitorData.missionId.toString());
+          if (visitorData.missionId !== null) {
+            socket.join(missionRoomName(visitorData.missionId));
             // emit new status to all clients in this room including this client
-            io.to(visitorData.missionId.toString()).emit(
+            io.to(missionRoomName(visitorData.missionId)).emit(
               "statusFromServer",
               getStatusFromServer(visitorData.missionId)
             );
@@ -114,21 +134,38 @@ export const setupSocketIO = (): void => {
         }
       });
 
-      socket.on("inspectorJoin", () => {
-        // Same check as GET /api/v1/socket/serverSocketStatus (VDP-3656).
-        const { appUser } = (socket.request as Request).session ?? {};
-        if (!appUser?.isSuperAdmin) {
-          serverLogger.warning({
-            logId: "socket:inspectorJoin:rejectedSocketWithoutSuperAdminSession",
-            logValue: `SocketIO - inspectorJoin rejected for socket ${socket.id}`,
-            appUser: appUser?.username,
-          });
-          return;
-        }
-        socket.join("inspector"); // join an inspector room
+      // Answers the optional acknowledgement with whether the socket joined the inspector room
+      socket.on("inspectorJoin", (acknowledge?: unknown) => {
+        const reply = (authorized: boolean) => {
+          if (typeof acknowledge === "function") acknowledge(authorized);
+        };
+        try {
+          // Same check as GET /api/v1/socket/serverSocketStatus (VDP-3656).
+          const { appUser } = (socket.request as Request).session ?? {};
+          if (!appUser?.isSuperAdmin) {
+            serverLogger.warning({
+              logId: "socket:inspectorJoin:rejectedSocketWithoutSuperAdminSession",
+              logValue: `SocketIO - inspectorJoin rejected for socket ${socket.id}`,
+              appUser: appUser?.username,
+            });
+            reply(false);
+            return;
+          }
+          socket.join("inspector"); // join an inspector room
+          reply(true);
 
-        // using io.to will emit to all clients in the inspector room, including this client
-        io.to("inspector").emit("inspectorUpdate", globalValues.serverSocketStatus);
+          // using io.to will emit to all clients in the inspector room, including this client
+          io.to("inspector").emit("inspectorUpdate", globalValues.serverSocketStatus);
+        } catch (error) {
+          serverLogger.error(
+            {
+              logId: "socket:inspectorJoin:unhandledErrorWhileCheckingInspectorSession",
+              logValue: `SocketIO - inspectorJoin for socket ${socket.id}`,
+            },
+            error instanceof Error ? error : new Error(String(error))
+          );
+          reply(false);
+        }
       });
 
       socket.on("inspectorLeave", () => {
@@ -147,10 +184,10 @@ export const setupSocketIO = (): void => {
             });
 
             // emit updated visitor count to all clients in this room
-            if (visitorBeingRemoved.missionId != null) {
+            if (visitorBeingRemoved.missionId !== null) {
               const statusFromServer = getStatusFromServer(visitorBeingRemoved.missionId);
               socket
-                .to(visitorBeingRemoved.missionId.toString())
+                .to(missionRoomName(visitorBeingRemoved.missionId))
                 .emit("statusFromServer", statusFromServer);
             }
           }
@@ -180,7 +217,7 @@ export const setupSocketIO = (): void => {
             );
             for (const missionId of missionIds) {
               const statusFromServer = getStatusFromServer(missionId);
-              io.to(missionId.toString()).emit("statusFromServer", statusFromServer);
+              io.to(missionRoomName(missionId)).emit("statusFromServer", statusFromServer);
             }
           } catch (error) {
             serverLogger.error(

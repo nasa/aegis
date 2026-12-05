@@ -13,7 +13,7 @@ import { Tooltip } from "react-tooltip";
 import aegisTooltipStyles from "styles/aegis-tooltip.module.css";
 import { setAppUser } from "store/user";
 import { deepEqual, useAppSelector } from "utils/useAppSelector";
-import { getClientSocket } from "utils/clientSocketHelpers";
+import { reconnectClientSocket } from "utils/clientSocketHelpers";
 import { clientLogger } from "utils/logging/clientLogger";
 
 const Login = () => {
@@ -29,8 +29,6 @@ const Login = () => {
     } else {
       response = await login(username, password);
     }
-    // Reconnect so the socket handshake carries the new session cookie.
-    getClientSocket().disconnect().connect();
     if (response.status === "success") {
       setErrorMessage("");
       dispatch(
@@ -50,6 +48,9 @@ const Login = () => {
         })
       );
     }
+    // Success and failure both replace the session cookie; an error response leaves it unchanged.
+    // Reconnect after the store update so the reconnect's visitorJoin reports the new user.
+    if (response.status !== "error") reconnectClientSocket();
   };
 
   const handleSubmit: FormEventHandler<HTMLFormElement> = (event) => {
@@ -117,8 +118,6 @@ const Logout = () => {
   const handleLogoutButtonClick = async () => {
     const response = await logout();
     if (response.data) {
-      // Reconnect so the socket drops the logged-out session.
-      getClientSocket().disconnect().connect();
       dispatch(
         setAppUser({
           isLoggedIn: false,
@@ -126,6 +125,8 @@ const Logout = () => {
           missionPerms: null,
         })
       );
+      // Reconnect so the socket drops the logged-out session.
+      reconnectClientSocket();
     } else {
       // handle failing to log out? Not sure how this would happen.
     }

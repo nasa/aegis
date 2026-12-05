@@ -34,6 +34,9 @@ export const createClientSocket = (
     transports: ["websocket"],
     upgrade: true,
     path: "/api/socket",
+    // Own the connection so disconnecting this socket always closes it, and the next handshake
+    // carries the current session cookie, even while another namespace is open on the same origin
+    multiplex: false,
     reconnectionAttempts: isProductionServerURL(serverURL) ? Infinity : 500,
     // Allow disabling for self-signed certs when running load testing locally
     rejectUnauthorized: loadTestOptions?.rejectUnauthorized ?? true,
@@ -45,7 +48,7 @@ let clientSocket: ClientSocket | null = null;
 /**
  * The one default-namespace socket shared by every page in this tab. It is created on first use
  * and stays open for the life of the tab, so callers attach and remove their own handlers and
- * never disconnect it.
+ * never disconnect it. Only login and logout reconnect it, through `reconnectClientSocket`.
  */
 export const getClientSocket = (): ClientSocket => {
   if (!clientSocket) clientSocket = createClientSocket(window.location.origin);
@@ -53,9 +56,19 @@ export const getClientSocket = (): ClientSocket => {
 };
 
 /**
+ * Reconnects the shared socket so the server reads the session cookie that login or logout just
+ * set. The server reads the session once, from the connection handshake. Does nothing if the
+ * socket was never created.
+ */
+export const reconnectClientSocket = (): void => {
+  clientSocket?.disconnect().connect();
+};
+
+/**
  * Joins the inspector room on the shared socket, and joins again after every reconnect since the
- * server forgets rooms on disconnect. Returns a function that leaves the room and removes these
- * listeners.
+ * server forgets rooms on disconnect. Reports "connected" only after the server accepts the join,
+ * and calls `onInspectorJoinRejected` when the connection's session is not a super admin. Returns
+ * a function that leaves the room and removes these listeners.
  *
  * This is on top of the default-namespace socket managed by `getClientSocket`. Additional listeners
  * are attached specifically for the inspector room.
@@ -63,11 +76,16 @@ export const getClientSocket = (): ClientSocket => {
 export const joinInspectorRoom = (
   socket: ClientSocket,
   onConnectionStatusChange: (connectionStatus: ConnectionStatus) => void,
-  onInspectorUpdate: (serverSocketStatus: ServerSocketStatus) => void
+  onInspectorUpdate: (serverSocketStatus: ServerSocketStatus) => void,
+  onInspectorJoinRejected: () => void
 ): (() => void) => {
+  let left = false;
   const handleConnect = () => {
-    socket.emit("inspectorJoin");
-    onConnectionStatusChange("connected");
+    socket.emit("inspectorJoin", (authorized: boolean) => {
+      if (left) return;
+      if (authorized) onConnectionStatusChange("connected");
+      else onInspectorJoinRejected();
+    });
   };
   const handleDisconnect = () => {
     onConnectionStatusChange("disconnected");
@@ -88,6 +106,7 @@ export const joinInspectorRoom = (
   if (socket.connected) handleConnect();
 
   return () => {
+    left = true;
     socket.off("connect", handleConnect);
     socket.off("disconnect", handleDisconnect);
     socket.io.off("reconnect_attempt", handleReconnectAttempt);
