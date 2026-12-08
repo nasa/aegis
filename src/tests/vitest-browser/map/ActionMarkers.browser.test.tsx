@@ -334,6 +334,43 @@ describe("ActionMarkers", () => {
     expect(features[0].getId()).toBe(ACTION_TRAVERSE_UUID);
   });
 
+  it("shows the selected traverse's actions, not a previously selected station's (sectionSelected=evas)", () => {
+    const traverse = {
+      uuid: TRAVERSE_UUID,
+      name: "T",
+      path: [
+        { lat: 0, lng: 0 },
+        { lat: 1, lng: 1 },
+      ],
+      updatedAt: new Date().toISOString(),
+    } as unknown as Traverse;
+    mockMissionDoc.actions = {
+      [ACTION_STATION_UUID]: makeAction(ACTION_STATION_UUID, "stationUuid", STATION_UUID),
+      [ACTION_TRAVERSE_UUID]: makeAction(ACTION_TRAVERSE_UUID, "traverseUuid", TRAVERSE_UUID),
+    } as unknown as Mission["actions"];
+    mockMissionDoc.traverses = {
+      [TRAVERSE_UUID]: traverse,
+    } as unknown as Mission["traverses"];
+
+    // Selecting a traverse in the EVA sequence leaves the earlier station selection in place.
+    store = makeStore({
+      station: { ...stationSlice.getInitialState(), selectedStationUuid: STATION_UUID },
+      eva: {
+        ...evaSlice.getInitialState(),
+        selectedEvaUuid: EVA_UUID,
+        selectedEvaSequenceItemUuid: TRAVERSE_UUID,
+      },
+      interface: {
+        ...interfaceSlice.getInitialState(),
+        sectionSelectedLabel: "evas",
+      },
+    } as PartialPreloadedState);
+
+    renderActionMarkers();
+    const features = actionSource!.getFeatures();
+    expect(features.map((f) => f.getId())).toEqual([ACTION_TRAVERSE_UUID]);
+  });
+
   it("skips actions where enabled=false", () => {
     const enabledAction = makeAction(ACTION_STATION_UUID, "stationUuid", STATION_UUID);
     const disabledAction = makeAction(ACTION_DISABLED_UUID, "stationUuid", STATION_UUID, {
