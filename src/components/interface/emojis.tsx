@@ -2,7 +2,16 @@ import type { FunctionComponent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Picker } from "emoji-mart";
 import emojiPickerData from "@emoji-mart/data";
-import { getCustomEmoji, getFluentEmojiSvg, isUnifiedHex } from "utils/emojis";
+import type { EmojiMartData } from "@emoji-mart/data";
+import {
+  getCustomEmoji,
+  getEmojiMartIdsWithoutFluentEmojiSvg,
+  getFluentEmojiSvg,
+  isUnifiedHex,
+  PICK_AN_ICON,
+  removeSkinTones,
+  warnUnsupportedIcon,
+} from "utils/emojis";
 import { decodeEmoji } from "utils/formatting";
 import globalElementStyles from "./_global-elements.module.css";
 
@@ -10,8 +19,8 @@ import globalElementStyles from "./_global-elements.module.css";
  * Component to render both standard Unicode emojis and custom emoji images
  *
  * Unicode emojis with a Fluent emoji SVG render as that SVG (1em), centered in the space the system
- * font glyph takes; the rest, and any SVG that fails to load, render as text with the system emoji
- * font.
+ * font glyph takes. Any other value renders as `PICK_AN_ICON`. An SVG that fails to load renders as
+ * text with the system emoji font.
  *
  * Image-backed (custom) icons are sized by `customSizeEm` unless `imageClassName` is
  * supplied, in which case the class takes over all sizing/spacing.
@@ -45,7 +54,13 @@ export const EmojiRenderer: FunctionComponent<{
 
   // A Fluent emoji SVG stands in for the system font glyph, so it takes the glyph's size and
   // `textClassName` rather than the image icon sizing.
-  const fluentEmojiSvg = getFluentEmojiSvg(iconValue);
+  let shownIconValue = iconValue;
+  let fluentEmojiSvg = getFluentEmojiSvg(iconValue);
+  if (!fluentEmojiSvg) {
+    warnUnsupportedIcon(iconValue);
+    shownIconValue = PICK_AN_ICON;
+    fluentEmojiSvg = getFluentEmojiSvg(PICK_AN_ICON);
+  }
   if (fluentEmojiSvg && fluentEmojiSvg.src !== failedSvgSrc) {
     // The glyph box reserves the glyph's width and baseline, so the SVG sits where the glyph did.
     const fluentEmojiImage = (
@@ -73,17 +88,25 @@ export const EmojiRenderer: FunctionComponent<{
   }
 
   // Handle standard Unicode emojis; a literal emoji character passes through like on the map.
-  const emoji = isUnifiedHex(iconValue) ? decodeEmoji(iconValue) : iconValue;
+  const emoji = isUnifiedHex(shownIconValue) ? decodeEmoji(shownIconValue) : shownIconValue;
   if (!emoji) return null;
 
   return textClassName ? <span className={textClassName}>{emoji}</span> : <>{emoji}</>;
 };
 
+/** Emojis hidden from the picker because they have no Fluent emoji SVG. */
+const emojiIdsWithoutFluentEmojiSvg = getEmojiMartIdsWithoutFluentEmojiSvg(
+  emojiPickerData as unknown as EmojiMartData
+);
+/** Where emoji-mart keeps the chosen skin tone, which would otherwise override `skin`. */
+const EMOJI_MART_SKIN_STORAGE_KEY = "emoji-mart.skin";
+
 /**
- * Custom emoji picker component with configurable custom emojis
+ * Custom emoji picker component with configurable custom emojis. Offers only emojis with a Fluent
+ * emoji SVG, without skin tones.
  */
 export const EmojiPicker: FunctionComponent<{
-  onEmojiSelect: (emoji: EmojiSelectEvent) => void;
+  onEmojiSelect: (emoji: EmojiSelectEvent, event?: Event) => void;
   emojiButtonSize?: number;
   emojiSize?: number;
   perLine?: number;
@@ -129,13 +152,21 @@ export const EmojiPicker: FunctionComponent<{
     emojiSize,
     perLine,
     darkMode,
-    onEmojiSelect,
+    exceptEmojis: emojiIdsWithoutFluentEmojiSvg,
+    skin: 1,
+    skinTonePosition: "none",
+    onEmojiSelect: (emoji: EmojiSelectEvent, event?: Event) =>
+      onEmojiSelect(
+        emoji.unified ? { ...emoji, unified: removeSkinTones(emoji.unified) } : emoji,
+        event
+      ),
   };
   const containerRef = useRef<HTMLDivElement>(null);
   const pickerRef = useRef<Picker | null>(null);
   const initialOptions = useRef(options);
 
   useEffect(() => {
+    window.localStorage.removeItem(EMOJI_MART_SKIN_STORAGE_KEY);
     const picker = new Picker(initialOptions.current);
     pickerRef.current = picker;
     containerRef.current?.appendChild(picker);

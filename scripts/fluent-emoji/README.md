@@ -2,7 +2,8 @@
 
 Microsoft Fluent Emoji (Color style) SVGs, one per emoji. Any emoji with an SVG is drawn from it
 everywhere icons are shown (lists, panes, dropdowns, map markers, POS markers, the timeline
-measurement marker). Any emoji without one is drawn with the operating system's emoji font.
+measurement marker). Any value without one is drawn as `PICK_AN_ICON` (❔), the same on every
+OS, and the picker does not offer it.
 
 The SVGs are MIT licensed by Microsoft (see `LICENSE` in this folder, which the build copies next
 to them). No visible credit is required in the app.
@@ -33,13 +34,14 @@ Fluent set's naming), for example `1f680.svg`, `2764.svg`, `1f9d1-200d-1f680.svg
 
 ## Coverage
 
-3,139 SVGs, including all five skin tones. Of the picker's 1,870 default emojis, 1,570 have
-a Fluent emoji SVG. Missing, and therefore drawn with the system font:
+3,139 SVGs, including all five skin tones (the picker offers no skin tones). Of the picker's 1,870 default emojis, 1,570 have
+a Fluent emoji SVG; the picker hides the other 300 (`exceptEmojis`). Missing:
 
 - All country flags (Windows 11 shows these as two letters, e.g. "US").
 - Kiss, Couple with Heart, Holding Hands, every Family emoji, and Backhand Index Pointing Right.
 
 ## Known limitation
 
-The emoji picker (emoji-mart) still shows the system font. emoji-mart can only show
+The emoji picker (emoji-mart) still shows the system font, so on Windows 10 some offered emojis
+can look wrong in the picker while rendering correctly after selection. emoji-mart can only show
 non-native emojis from one spritesheet laid out to its own grid, not from individual SVG files.

@@ -35,6 +35,7 @@ import { reconcileFeatures, type FeatureDescriptor } from "../utils/featureRecon
 import { buildActionStyleFunction } from "../utils/styles/markers";
 import { Z_INDEX } from "../utils/zIndex";
 
+import { PICK_AN_ICON } from "utils/emojis";
 export function ActionMarkers(): null {
   const { map, mode } = useMapContext();
   const config = MODE_CONFIGS[mode];
@@ -175,7 +176,7 @@ export function ActionMarkers(): null {
         id: action.uuid,
         geometry: new Point(toMapCoord(action.location)),
         properties: {
-          emoji: action.icon || "2754",
+          emoji: action.icon || PICK_AN_ICON,
           name: getActionDisplayName({ action, mission: actionNaming }),
           mapItemType: "action",
         },

@@ -1,10 +1,15 @@
+import emojiPickerData from "@emoji-mart/data";
+import type { EmojiMartData } from "@emoji-mart/data";
 import {
   buildFluentEmojiSvgIndex,
   emojiToUnified,
   findFluentEmojiSvgUrl,
   getCustomEmoji,
+  getEmojiMartIdsWithoutFluentEmojiSvg,
   getFluentEmojiSvg,
   isUnifiedHex,
+  PICK_AN_ICON,
+  removeSkinTones,
 } from "utils/emojis";
 
 describe("getCustomEmoji", () => {
@@ -93,7 +98,7 @@ describe("findFluentEmojiSvgUrl", () => {
     expect(findFluentEmojiSvgUrl("❤️", svgIndex)).toBe("/fluent/2764.svg");
   });
 
-  it("returns undefined so callers fall back to the system font when no file exists", () => {
+  it("returns undefined so callers show the pick-an-icon icon when no file exists", () => {
     expect(findFluentEmojiSvgUrl("1fae0", svgIndex)).toBeUndefined();
     expect(findFluentEmojiSvgUrl("1f44d-1f3fb", svgIndex)).toBeUndefined();
     expect(findFluentEmojiSvgUrl("", svgIndex)).toBeUndefined();
@@ -117,9 +122,44 @@ describe("getFluentEmojiSvg with the generated Fluent Emoji files", () => {
     expect(getFluentEmojiSvg("1f44d-1f3fb")?.src).toMatch(/1f44d-1f3fb[^/]*\.svg/);
   });
 
-  it("returns undefined for emojis the Fluent set does not include, so they use the system font", () => {
+  it("returns undefined for emojis the Fluent set does not include, so they show the pick-an-icon icon", () => {
     expect(getFluentEmojiSvg("1f1fa-1f1f8")).toBeUndefined(); // US flag
     expect(getFluentEmojiSvg("1f46a")).toBeUndefined(); // Family
-    expect(getFluentEmojiSvg("2800")).toBeUndefined(); // braille blank, used as "no icon"
+    expect(getFluentEmojiSvg("2800")).toBeUndefined(); // braille blank
+  });
+});
+
+describe("PICK_AN_ICON", () => {
+  it("is the white question mark and has a Fluent emoji SVG", () => {
+    expect(getFluentEmojiSvg(PICK_AN_ICON)).toEqual({
+      src: expect.stringMatching(/2754[^/]*\.svg/),
+      alt: "❔",
+    });
+  });
+});
+
+describe("removeSkinTones", () => {
+  it("removes every skin tone modifier and keeps the rest of the sequence", () => {
+    expect(removeSkinTones("1f44d-1f3fb")).toBe("1f44d");
+    expect(removeSkinTones("1f469-1f3fd-200d-1f680")).toBe("1f469-200d-1f680");
+    expect(removeSkinTones("1F44D-1F3FF")).toBe("1F44D");
+    expect(removeSkinTones("1f680")).toBe("1f680");
+  });
+});
+
+describe("getEmojiMartIdsWithoutFluentEmojiSvg", () => {
+  const hiddenIds = new Set(
+    getEmojiMartIdsWithoutFluentEmojiSvg(emojiPickerData as unknown as EmojiMartData)
+  );
+
+  it("hides family emojis and flags, which have no Fluent emoji SVG", () => {
+    expect(hiddenIds.has("family")).toBe(true);
+    expect(hiddenIds.has("us")).toBe(true);
+  });
+
+  it("keeps emojis that have a Fluent emoji SVG", () => {
+    expect(hiddenIds.has("rocket")).toBe(false);
+    expect(hiddenIds.has("busts_in_silhouette")).toBe(false);
+    expect(hiddenIds.has("grey_question")).toBe(false);
   });
 });

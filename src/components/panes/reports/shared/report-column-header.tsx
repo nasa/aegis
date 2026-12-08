@@ -24,6 +24,7 @@ import {
 } from "../../stm-rules/stm-rules-tier-titles";
 import { useReportId } from "../reports-context";
 
+import { PICK_AN_ICON } from "utils/emojis";
 /**
  * The shared column-header band for the column-family reports. Columns are
  * ordered in as-planned EVA families (plan column followed by its REX
@@ -249,7 +250,7 @@ const SequenceHeaderCell: FunctionComponent<{
       <div className={styles.rotatedLabel}>{item.name}</div>
       <div className={styles.sequenceHeaderIcon}>
         {item.type === "station" ? (
-          <EmojiRenderer iconValue={item.icon ? item.icon : "2754"} />
+          <EmojiRenderer iconValue={item.icon ? item.icon : PICK_AN_ICON} />
         ) : item.type === "traverse" ? (
           <div className={styles.sequenceHeaderTraverseIcon} />
         ) : null}

@@ -6,7 +6,7 @@ interface Asset {
   uuid: string;
   /** Trimmed and nonblank; not required to be unique. */
   name: string;
-  /** Emoji code point string from the emoji picker (e.g. "1F534"); null renders "2754" (❔). */
+  /** Emoji code point string from the emoji picker (e.g. "1F534"); null renders `PICK_AN_ICON` (❔). */
   icon: string | null;
   /** Radius fill and emoji background color; null uses the default blue. */
   color: string | null;

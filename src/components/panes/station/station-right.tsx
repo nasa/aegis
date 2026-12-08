@@ -40,6 +40,7 @@ import {
   useRexExecuteEditMode,
 } from "utils/rexExecuteEditMode";
 
+import { PICK_AN_ICON } from "utils/emojis";
 const StationEditorRight: FunctionComponent = () => {
   const dispatch = useAppDispatch();
   const selectedRightNavItem = useAppSelector(
@@ -171,7 +172,7 @@ const StationEditorRight: FunctionComponent = () => {
       <>
         <div className={paneStyles.rightTopTitle}>
           <div className={paneStyles.rightTopTitleIcon}>
-            <EmojiRenderer iconValue={selectedStation.icon ? selectedStation.icon : "2754"} />
+            <EmojiRenderer iconValue={selectedStation.icon ? selectedStation.icon : PICK_AN_ICON} />
           </div>
           {/* Lander copies always render the lander SVG, so their icon is not pickable. */}
           {stationGeneralEditMode && !isLanderXgress && (

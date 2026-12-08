@@ -20,6 +20,7 @@ import type { FeatureLike } from "ol/Feature";
 import { EV_ICON_SRC, type ModeConfig } from "../modeConfig";
 import { renderEmojiToCanvas } from "../emojiRenderer";
 
+import { PICK_AN_ICON } from "utils/emojis";
 /** One posType's contribution to a POS marker, top-to-bottom in stack order. */
 export interface PosMarkerIcon {
   /** Emoji hex code (e.g. "1f535") — used when `isEV` is false. */
@@ -101,7 +102,7 @@ export function buildPosMarkerStyleFunction(
             opacity,
           })
         : new Icon({
-            img: renderEmojiToCanvas(marker.emoji || "2754", iconSize),
+            img: renderEmojiToCanvas(marker.emoji || PICK_AN_ICON, iconSize),
             width: iconSize,
             height: iconSize,
             displacement,

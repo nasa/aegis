@@ -17,6 +17,7 @@ import { useMissionDocSelector } from "utils/useDocSelector";
 import { withMissionChange } from "client/automergeDocHandles";
 import { applyDuplicateActions } from "operations/apply/apply-action";
 
+import { PICK_AN_ICON } from "utils/emojis";
 export const Assoc_POIs: FunctionComponent<{
   stationPoiUuids: string[];
   stationActionUuids: string[];
@@ -195,7 +196,7 @@ const Assoc_POIAction: FunctionComponent<{
           {actionSystemVersion === 1 || !action.stmAction ? (
             <>
               <div className={assocPoisStyles.actionHeadingTitleIcon}>
-                <EmojiRenderer iconValue={action.icon ? action.icon : "2754"} />
+                <EmojiRenderer iconValue={action.icon ? action.icon : PICK_AN_ICON} />
               </div>
               <div className={actionStyles.verticalCenter}>
                 <div className={assocPoisStyles.actionHeadingType}>{action.type}</div>
@@ -222,7 +223,7 @@ const Assoc_POIAction: FunctionComponent<{
           ) : (
             <>
               <div className={assocPoisStyles.actionHeadingTitleIcon}>
-                <EmojiRenderer iconValue={action.icon ? action.icon : "2754"} />
+                <EmojiRenderer iconValue={action.icon ? action.icon : PICK_AN_ICON} />
               </div>
               <div className={actionStyles.actionV2Header}>
                 <ActionDefType

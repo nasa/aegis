@@ -49,6 +49,7 @@ import { useResolvedMissionGrid } from "components/interface/map/hooks/useResolv
 import { UNRESTRICTED_ACTION_EDIT_CAPABILITIES } from "utils/rexExecuteEditMode";
 import { MissionPriorityDropdown } from "./mission/mission-right-missionPriorities";
 
+import { PICK_AN_ICON } from "utils/emojis";
 const RightActionBody: FunctionComponent<{
   editMode: boolean;
   action: Action;
@@ -848,7 +849,7 @@ const RightActionBody: FunctionComponent<{
 
         <div className={paneStyles.panelSectionRow} style={{ marginLeft: "18px" }}>
           <div className={paneStyles.rightTopTitleIcon}>
-            <EmojiRenderer iconValue={action.icon ? action.icon : "2754"} />
+            <EmojiRenderer iconValue={action.icon ? action.icon : PICK_AN_ICON} />
           </div>
           {editMode && (
             <>
@@ -899,7 +900,7 @@ const RightActionBody: FunctionComponent<{
               <div style={{ lineHeight: "1.4em" }}>
                 <span style={{ marginRight: "4px" }}>
                   <EmojiRenderer
-                    iconValue={actionParentPoi?.icon ? actionParentPoi?.icon : "2754"}
+                    iconValue={actionParentPoi?.icon ? actionParentPoi?.icon : PICK_AN_ICON}
                   />
                 </span>
                 <span style={{ color: "var(--grey5)" }}>{actionParentPoi?.name} </span>

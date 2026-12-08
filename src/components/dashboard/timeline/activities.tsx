@@ -6,6 +6,7 @@ import { EmojiRenderer } from "components/interface/emojis";
 import { resolveDisplayedRexStatus } from "utils/component-helpers";
 import styles from "./activities.module.css";
 
+import { PICK_AN_ICON } from "utils/emojis";
 const Activities: FunctionComponent<{
   sequenceItems: EVASequenceItemForTimeline[];
   pixelsPerSecondY: number;
@@ -81,7 +82,9 @@ const Activity: FunctionComponent<{
   const displayNumber = maestroActivityProperties[sequenceItem.uuid]?.number || activityNumber;
   const displayNumberIsNumeric = !isNaN(Number(displayNumber));
 
-  const stationIcon = <EmojiRenderer iconValue={sequenceItem.icon ? sequenceItem.icon : "2754"} />;
+  const stationIcon = (
+    <EmojiRenderer iconValue={sequenceItem.icon ? sequenceItem.icon : PICK_AN_ICON} />
+  );
 
   return (
     <div ref={activityRef} className={styles.activityIndicator}>

@@ -10,6 +10,7 @@ import { setHoverUuidsForSequence } from "store/hover";
 import { thunkSetRightPanelIsOpenIfAuto } from "store/thunk/thunkInterface";
 import { useMissionDocSelector } from "utils/useDocSelector";
 
+import { PICK_AN_ICON } from "utils/emojis";
 const StationItem: FunctionComponent<{
   stationUuid: string;
 }> = ({ stationUuid }) => {
@@ -77,7 +78,7 @@ const StationItem: FunctionComponent<{
     >
       <div className={stationStyles.itemIcon}>
         <EmojiRenderer
-          iconValue={stationPartial?.icon ? stationPartial.icon : "2754"}
+          iconValue={stationPartial?.icon ? stationPartial.icon : PICK_AN_ICON}
           customSizeEm={1.4}
         />
       </div>

@@ -48,6 +48,7 @@ import {
 import { withMissionChange } from "client/automergeDocHandles";
 import { MissionPriorityDropdown } from "./mission-right-missionPriorities";
 
+import { PICK_AN_ICON } from "utils/emojis";
 const ActionTemplates_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
   const actionTemplates = useMissionDocSelector((mission) => mission.actionTemplates, deepEqual);
 
@@ -180,7 +181,9 @@ const ActionTemplateItem: FunctionComponent<{
           >
             <div className={actionStyles.verticalCenter}>
               <div className={actionStyles.actionsHeadingTitleIcon} aria-label="Emoji Display">
-                <EmojiRenderer iconValue={actionTemplate.icon ? actionTemplate.icon : "2754"} />
+                <EmojiRenderer
+                  iconValue={actionTemplate.icon ? actionTemplate.icon : PICK_AN_ICON}
+                />
               </div>
             </div>
             <div className={actionStyles.verticalCenter}>
@@ -193,7 +196,9 @@ const ActionTemplateItem: FunctionComponent<{
           <>
             <div className={actionStyles.verticalCenter}>
               <div className={actionStyles.actionsHeadingTitleIcon}>
-                <EmojiRenderer iconValue={actionTemplate.icon ? actionTemplate.icon : "2754"} />
+                <EmojiRenderer
+                  iconValue={actionTemplate.icon ? actionTemplate.icon : PICK_AN_ICON}
+                />
               </div>
             </div>
             <div className={actionStyles.verticalCenter} style={{ flexGrow: "2" }}>
@@ -528,7 +533,9 @@ const ActionTemplateItem: FunctionComponent<{
 
               <div className={paneStyles.panelSectionRow} style={{ marginLeft: "18px" }}>
                 <div className={paneStyles.rightTopTitleIcon}>
-                  <EmojiRenderer iconValue={actionTemplate.icon ? actionTemplate.icon : "2754"} />
+                  <EmojiRenderer
+                    iconValue={actionTemplate.icon ? actionTemplate.icon : PICK_AN_ICON}
+                  />
                 </div>
                 {editMode && (
                   <>
