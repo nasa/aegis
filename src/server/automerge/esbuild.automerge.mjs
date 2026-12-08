@@ -71,6 +71,16 @@ const missionValidatorCtx = await esbuild.context({
   outfile: "./.local/automerge/dist/missionValidator.js",
 });
 
+/** Build the standalone emoji scan runner */
+const emojiScanCtx = await esbuild.context({
+  ...sharedOptions,
+  entryPoints: ["src/server/automerge/emojiScan.ts"],
+  outfile: "./.local/automerge/dist/emojiScan.js",
+});
+
+await emojiScanCtx.rebuild();
+await emojiScanCtx.dispose();
+
 await migrationCtx.rebuild();
 await migrationCtx.dispose();
 
