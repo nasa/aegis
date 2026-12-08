@@ -135,6 +135,10 @@ export function ActionMarkers(): null {
             (((a.stationUuid ?? null) !== null && parentSet.has(a.stationUuid!)) ||
               ((a.traverseUuid ?? null) !== null && parentSet.has(a.traverseUuid!)))
         );
+      } else if (sectionSelected === "evas" && selectedTraverseUuid) {
+        // Checked before the station: selecting a traverse in the EVA sequence
+        // leaves the previously selected station uuid in Redux.
+        result = actions.filter((a) => a.traverseUuid === selectedTraverseUuid && a.enabled);
       } else if (
         (sectionSelected === "station" || sectionSelected === "evas") &&
         selectedStationUuid
@@ -142,8 +146,6 @@ export function ActionMarkers(): null {
         result = actions.filter((a) => a.stationUuid === selectedStationUuid && a.enabled);
       } else if (sectionSelected === "poi" && selectedPoiUuid) {
         result = actions.filter((a) => a.poiUuid === selectedPoiUuid && a.enabled);
-      } else if (sectionSelected === "evas" && selectedTraverseUuid) {
-        result = actions.filter((a) => a.traverseUuid === selectedTraverseUuid && a.enabled);
       }
     }
 
