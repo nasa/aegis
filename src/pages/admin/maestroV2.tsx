@@ -331,12 +331,36 @@ const MaestroV2: React.FunctionComponent = () => {
 
         {/* ── Maegistro v2 Mission Visitors ─────────────────────────────── */}
         <section className={adminCommon.section}>
-          <h2>Maegistro v2 Visitors</h2>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <h2 style={{ margin: 0 }}>Maegistro v2 Visitors</h2>
+            <button
+              className={adminCommon.button}
+              onClick={refreshDebugInfo}
+              disabled={!!loading.pending || !!action.pending}
+              title="Refresh"
+              aria-label="Refresh Maestro connections and subscriptions"
+            >
+              <FontAwesomeIcon icon={faRotateRight} />
+            </button>
+          </div>
+          <p>
+            Disconnect a Maestro client using its Disconnect button below. This severs its socket
+            connection across all joined missions.
+          </p>
           <div className={adminCommon.details}>
             {!debugInfo && (loading.pending || action.pending) ? (
               <AsyncStatus pending="Loading visitor information..." />
             ) : !debugInfo?.visitors || Object.keys(debugInfo.visitors).length === 0 ? (
-              <div className={adminCommon.emptyState}>No Maegistro v2 visitors connected.</div>
+              <div className={adminCommon.emptyState}>
+                <p>No Maegistro v2 visitors connected.</p>
+                <button className={adminCommon.buttonDanger} disabled>
+                  Disconnect Maestro client
+                </button>
+                <p>
+                  Disconnect is available when a Maestro client joins a mission. Refresh to check
+                  for clients.
+                </p>
+              </div>
             ) : (
               <PrintMaestroVisitors
                 visitors={debugInfo.visitors}
@@ -350,18 +374,7 @@ const MaestroV2: React.FunctionComponent = () => {
 
         {/* ── Subscriptions And Automerge Listeners ──────────────────────── */}
         <section className={adminCommon.section}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <h2 style={{ margin: 0 }}>Subscriptions And Automerge Listeners</h2>
-            <button
-              className={adminCommon.button}
-              onClick={refreshDebugInfo}
-              disabled={!!loading.pending || !!action.pending}
-              title="Refresh"
-              aria-label="Refresh Maestro connections and subscriptions"
-            >
-              <FontAwesomeIcon icon={faRotateRight} />
-            </button>
-          </div>
+          <h2>Subscriptions And Automerge Listeners</h2>
           <div className={adminCommon.details}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
               <div>

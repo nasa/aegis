@@ -55,6 +55,9 @@ it("disconnects a listed client without connecting a monitor socket or entering 
   await expect.element(disconnect).toBeEnabled();
   await disconnect.click();
   await expect.element(page.getByText("No Maegistro v2 visitors connected.")).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Disconnect Maestro client", exact: true }))
+    .toBeDisabled();
   expect(disconnectMaestroClient).toHaveBeenCalledExactlyOnceWith("client-1");
 });
 
