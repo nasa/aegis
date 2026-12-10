@@ -3,11 +3,8 @@ import { createServer } from "node:http";
 import express from "express";
 import supertest from "supertest";
 import { Repo } from "@automerge/automerge-repo/slim";
-import type {
-  DocHandle,
-  StorageAdapterInterface,
-  StorageKey,
-} from "@automerge/automerge-repo/slim";
+import type { DocHandle } from "@automerge/automerge-repo/slim";
+import { MemoryStorage } from "../helpers/memoryStorage";
 import {
   BrowserWebSocketClientAdapter,
   NodeWSServerAdapter,
@@ -18,6 +15,7 @@ import { io as connectSocket, type Socket } from "socket.io-client";
 import { archiveMission } from "server/automerge/archiveMission";
 import { missionAccess } from "server/automerge/missionAccess";
 import { refreshMissionCatalog } from "server/automerge/missionCatalogRuntime";
+import { releaseMissionDocument } from "server/automerge/releaseMissionDocument";
 import { globalValues } from "server/express/global";
 import { setupSocketIO } from "server/express/sockets";
 import missionRouter from "server/express/routes/missionAutomerge";
@@ -28,7 +26,8 @@ import { generateBlankRex } from "store/storeUtils/rex";
 
 const mocks = vi.hoisted(() => ({ listings: vi.fn() }));
 vi.mock("server/express/routes/docListing", () => ({ getAutomergeDocListing: mocks.listings }));
-vi.mock("server/automerge/missionCatalogRuntime", () => ({
+vi.mock(import("server/automerge/missionCatalogRuntime"), async (importOriginal) => ({
+  ...(await importOriginal()),
   refreshMissionCatalog: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("utils/permissions", () => ({
@@ -36,28 +35,6 @@ vi.mock("utils/permissions", () => ({
   emssTokenIsValid: () => true,
   dustTokenIsValid: () => true,
 }));
-
-class MemoryStorage implements StorageAdapterInterface {
-  private data = new Map<string, Uint8Array>();
-  async load(key: StorageKey) {
-    return this.data.get(JSON.stringify(key));
-  }
-  async save(key: StorageKey, value: Uint8Array) {
-    this.data.set(JSON.stringify(key), value);
-  }
-  async remove(key: StorageKey) {
-    this.data.delete(JSON.stringify(key));
-  }
-  async loadRange(prefix: StorageKey) {
-    return [...this.data.entries()].flatMap(([encoded, data]) => {
-      const key: StorageKey = JSON.parse(encoded);
-      return prefix.every((part, index) => key[index] === part) ? [{ key, data }] : [];
-    });
-  }
-  async removeRange(prefix: StorageKey) {
-    for (const { key } of await this.loadRange(prefix)) await this.remove(key);
-  }
-}
 
 let repo: Repo;
 let storage: MemoryStorage;
@@ -103,10 +80,6 @@ beforeEach(async () => {
   io = new Server(server);
   wss = new WebSocketServer({ server, path: "/automerge" });
   const adapter = new NodeWSServerAdapter(wss);
-  adapter.on("message", (message) => {
-    if (message.type === "request" || message.type === "sync")
-      missionAccess.recordSyncPeer(message.senderId, message.documentId);
-  });
   storage = new MemoryStorage();
   repo = new Repo({
     storage,
@@ -116,7 +89,6 @@ beforeEach(async () => {
       access: (_peerId, documentId) => missionAccess.canSync(documentId),
     },
   });
-  repo.networkSubsystem.on("peer-disconnected", ({ peerId }) => missionAccess.forgetPeer(peerId));
   globalValues.automergeRepo = repo;
   globalValues.socketio = io;
   globalValues.appVersion = { version: "test", gitCommit: "test", serverEpochUuid: "test" };
@@ -171,6 +143,8 @@ test("archiving severs mission clients, releases running documents and preserves
     connectedAt: Date.now(),
   });
   browser.emit("visitorPageChange", { page: "mission", missionId: 42, permission: "editor" });
+  const rooms = io.of("/").adapter.rooms;
+  await vi.waitFor(() => expect(rooms.get("42")?.has(browser.id)).toBe(true));
   const maestro = await socketClient("/maestro/v2");
   const dust = await socketClient("/dust/v1");
   for (const socket of [maestro, dust]) {
@@ -190,10 +164,16 @@ test("archiving severs mission clients, releases running documents and preserves
   expect(repo.handles[other.documentId]).toBe(other);
   await vi.waitFor(() => {
     expect(first.adapter.socket?.readyState).toBe(3);
-    expect(browser.connected).toBe(false);
     expect(maestro.connected).toBe(false);
     expect(dust.connected).toBe(false);
   });
+  expect(rooms.has("42")).toBe(false);
+  const visitor = globalValues.serverSocketStatus.visitorsData.find(
+    (v) => v.socketId === browser.id
+  );
+  expect(visitor).toMatchObject({ missionId: null, permission: null });
+  browser.emit("visitorPageChange", { page: "mission", missionId: 43, permission: "viewer" });
+  await vi.waitFor(() => expect(rooms.get("43")?.has(browser.id)).toBe(true));
   expect(second.adapter.socket?.readyState).toBe(1);
   expect(globalValues.maestroV2.docHandles.has(42)).toBe(false);
   expect(globalValues.dustV1.docHandles.has(42)).toBe(false);
@@ -214,6 +194,19 @@ test("archiving severs mission clients, releases running documents and preserves
     archivedAt: expect.any(Number),
   });
   expect(saved.doc().rexes[rex.uuid].isRunning).toBe(true);
+});
+
+test("evicted documents no longer count towards a peer's active syncs", async () => {
+  const { client } = await syncClient();
+  await client.find(handle.url);
+  const active = await client.find<Mission>(other.url);
+  await repo.flush([handle.documentId]);
+  await releaseMissionDocument(repo, handle.documentId);
+  missionAccess.disconnectDocument(repo, handle.documentId);
+  other.change((mission) => {
+    mission.name = "Still syncing";
+  });
+  await vi.waitFor(() => expect(active.doc().name).toBe("Still syncing"));
 });
 
 test("archived missions deny reconnects without loading, and unarchiving restores access", async () => {
@@ -239,8 +232,20 @@ test("archived missions deny reconnects without loading, and unarchiving restore
     await vi.waitFor(() => expect(resync.connected).toBe(false));
   }
   const browser = await socketClient();
-  browser.emit("visitorPageChange", { page: "mission", missionId: 42 });
-  await vi.waitFor(() => expect(browser.connected).toBe(false));
+  browser.emit("visitorJoin", {
+    clientAppVersion: globalValues.appVersion,
+    connectedAt: Date.now(),
+  });
+  browser.emit("visitorPageChange", { page: "mission", missionId: 42, permission: "viewer" });
+  await vi.waitFor(() =>
+    expect(globalValues.serverSocketStatus.visitorsData[0]).toMatchObject({
+      socketId: browser.id,
+      page: "mission",
+      missionId: null,
+      permission: null,
+    })
+  );
+  expect(io.of("/").adapter.rooms.has("42")).toBe(false);
   expect(find).not.toHaveBeenCalled();
 
   await archiveMission(42, false);

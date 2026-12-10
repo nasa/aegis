@@ -336,11 +336,6 @@ function startMainThreadStallDiagnostics(repo: Repo): void {
 
   // hook up the network (socket server) and storage to a new automerge repo
   const networkAdapter = new NodeWSServerAdapter(wss);
-  networkAdapter.on("message", (message) => {
-    if (message.type === "sync" || message.type === "request") {
-      missionAccess.recordSyncPeer(message.senderId, message.documentId);
-    }
-  });
   const storageAdapter = new PostgresStorageAdapter("automerge_native_db", dbConfig);
   // store the automerge repo in global so we can access it later on the server
   const missionRepo = new Repo({
@@ -387,7 +382,6 @@ function startMainThreadStallDiagnostics(repo: Repo): void {
     });
   });
   globalValues.automergeRepo.networkSubsystem.on("peer-disconnected", (peerPayload) => {
-    missionAccess.forgetPeer(peerPayload.peerId);
     serverLogger.debug({
       logId: "server:automergeNetworkSubsystem:automergePeerDisconnected",
       logValue: "automerge peer disconnected: " + peerPayload.peerId,

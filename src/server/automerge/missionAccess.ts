@@ -4,9 +4,8 @@ import { NodeWSServerAdapter } from "@automerge/automerge-repo-network-websocket
 
 /** Retain connection metadata only; archived missions must not require loading a document. */
 class MissionAccess {
-  private archivedMissions = new Map<number, DocumentId>();
+  private archivedMissions = new Set<number>();
   private archivedDocuments = new Set<DocumentId>();
-  private peerDocuments = new Map<PeerId, Set<DocumentId>>();
 
   restoreArchives(listings: AutomergeDocListing[]): void {
     this.archivedMissions.clear();
@@ -26,7 +25,7 @@ class MissionAccess {
 
   setArchived(missionId: number, documentId: DocumentId, archived: boolean): void {
     if (archived) {
-      this.archivedMissions.set(missionId, documentId);
+      this.archivedMissions.add(missionId);
       this.archivedDocuments.add(documentId);
     } else {
       this.archivedMissions.delete(missionId);
@@ -38,20 +37,9 @@ class MissionAccess {
     return !this.archivedDocuments.has(documentId);
   }
 
-  recordSyncPeer(peerId: PeerId, documentId: DocumentId): void {
-    if (this.archivedDocuments.has(documentId)) return;
-    const documents = this.peerDocuments.get(peerId) ?? new Set<DocumentId>();
-    documents.add(documentId);
-    this.peerDocuments.set(peerId, documents);
-  }
-
-  forgetPeer(peerId: PeerId): void {
-    this.peerDocuments.delete(peerId);
-  }
-
   disconnectDocument(repo: Repo, documentId: DocumentId): void {
-    for (const [peerId, documents] of this.peerDocuments) {
-      if (!documents.has(documentId)) continue;
+    const peers: PeerId[] = repo.metrics().documents[documentId]?.peers ?? [];
+    for (const peerId of peers) {
       for (const adapter of repo.networkSubsystem.adapters) {
         if (!(adapter instanceof NodeWSServerAdapter)) continue;
         const socket = adapter.sockets[peerId];
@@ -61,7 +49,6 @@ class MissionAccess {
         adapter.emit("peer-disconnected", { peerId });
         socket.close(1008, "Mission archived");
       }
-      this.forgetPeer(peerId);
     }
   }
 }

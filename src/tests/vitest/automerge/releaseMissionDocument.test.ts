@@ -1,29 +1,7 @@
 // @vitest-environment node
 import { Repo } from "@automerge/automerge-repo/slim";
-import type { StorageAdapterInterface, StorageKey } from "@automerge/automerge-repo/slim";
+import { MemoryStorage } from "../helpers/memoryStorage";
 import { releaseMissionDocument } from "server/automerge/releaseMissionDocument";
-
-class MemoryStorage implements StorageAdapterInterface {
-  private data = new Map<string, Uint8Array>();
-  async load(key: StorageKey) {
-    return this.data.get(JSON.stringify(key));
-  }
-  async save(key: StorageKey, value: Uint8Array) {
-    this.data.set(JSON.stringify(key), value);
-  }
-  async remove(key: StorageKey) {
-    this.data.delete(JSON.stringify(key));
-  }
-  async loadRange(prefix: StorageKey) {
-    return [...this.data.entries()].flatMap(([encoded, data]) => {
-      const key: StorageKey = JSON.parse(encoded);
-      return prefix.every((p, i) => key[i] === p) ? [{ key, data }] : [];
-    });
-  }
-  async removeRange(prefix: StorageKey) {
-    for (const { key } of await this.loadRange(prefix)) await this.remove(key);
-  }
-}
 
 test("eviction preserves storage after delayed saves and a fresh repository reload", async () => {
   const storage = new MemoryStorage();

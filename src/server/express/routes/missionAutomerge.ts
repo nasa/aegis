@@ -125,7 +125,7 @@ router.post("/archive", async (req: Request, res: Response) => {
     return;
   }
   try {
-    if (!(await archiveMission(missionId, archive))) {
+    if (!(await archiveMission(missionId, archive, res.locals.releaseMissionDocuments))) {
       res.status(404).json({ status: "failure", message: "Mission not found" });
       return;
     }

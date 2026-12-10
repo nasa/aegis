@@ -168,31 +168,24 @@ const discardDustSetupState = (missionId: number): void => {
  * joined to a mission that will never receive updates.
  */
 export const addDustDocListenerForMission = async (missionId: number): Promise<void> => {
-  if (globalValues.dustV1.docListeners.has(missionId)) return; // Already listening, exit
+  const listeners = globalValues.dustV1.docListeners;
+  if (missionAccess.isArchived(missionId) || listeners.has(missionId)) return;
 
   // Set a placeholder immediately (before any awaits) to prevent two concurrent
   // calls from attaching duplicate listeners because this one was still processing
-  globalValues.dustV1.docListeners.set(missionId, () => {});
+  const reservation = () => {};
+  listeners.set(missionId, reservation);
 
   try {
     // Get automerge doc handle
     const automergeListing = (await getAutomergeDocListing([missionId]))[0];
-    if (missionAccess.isArchived(missionId)) return;
+    if (listeners.get(missionId) !== reservation) return;
     const missionDocHandle = await globalValues.automergeRepo.find<Mission>(
       automergeListing.automergeUrl as DocumentId
     );
 
-    // The last visitor may have disconnected while the lookups above were awaiting.
-    // Installing now would orphan the listener.
-    if (!((globalValues.dustV1.visitorData[missionId]?.length ?? 0) > 0)) {
-      discardDustSetupState(missionId);
-      serverLogger.debug({
-        logId:
-          "socket-dust-v1:addDustDocListenerForMission:abandonedListenerSetupBecauseNoDustVisitorsRemain",
-        logValue: `addDustDocListenerForMission - Abandoned dust doc listener setup for mission ${missionId}, no visitors remain`,
-      });
-      return;
-    }
+    // A disconnect or archive may have cancelled this reservation while the document loaded.
+    if (listeners.get(missionId) !== reservation) return;
 
     // Save the reference to the handle so we can access the document faster without having to find it.
     globalValues.dustV1.docHandles.set(missionId, missionDocHandle);
@@ -215,7 +208,7 @@ export const addDustDocListenerForMission = async (missionId: number): Promise<v
     );
 
     missionDocHandle.on("change", throttledListener);
-    globalValues.dustV1.docListeners.set(missionId, () => {
+    listeners.set(missionId, () => {
       // Drop any queued trailing invocation so it can't run after cleanup.
       throttledListener.cancel();
       missionDocHandle.off("change", throttledListener);
@@ -226,6 +219,7 @@ export const addDustDocListenerForMission = async (missionId: number): Promise<v
       logValue: `addDustDocListenerForMission - Added dust automerge doc listener for mission ${missionId}`,
     });
   } catch (error) {
+    if (listeners.get(missionId) !== reservation) return;
     discardDustSetupState(missionId);
     serverLogger.error(
       {

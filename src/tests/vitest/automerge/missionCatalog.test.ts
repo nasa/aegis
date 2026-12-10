@@ -433,6 +433,34 @@ test("archive endpoint enforces permissions and publishes its summary before res
   expect(missionAccess.isArchived(ids[0])).toBe(false);
 });
 
+test("archiving keeps a running mission's handle until an in-flight write finishes", async () => {
+  const rex = generateBlankRex({ isRunning: true, evaUuid: "eva" });
+  const handle = await createMission({ rexes: { [rex.uuid]: rex } });
+  const runtime = startMissionCatalogRuntime(repo, storage);
+  const release = retainMissionDocuments();
+  try {
+    await supertest(app)
+      .post("/api/v1/missionAutomerge/archive")
+      .set("emss-token", process.env.EMSS_TOKEN)
+      .send({ missionId: ids[0], archive: true })
+      .expect(200);
+    expect(await missionAccess.canSync(handle.documentId)).toBe(false);
+    await runtime.refresh();
+    expect(repo.handles[handle.documentId]).toBe(handle);
+    handle.change((mission) => {
+      mission.name = "Last in-flight write";
+    });
+    release();
+    await runtime.refresh();
+    expect(repo.handles[handle.documentId]).toBeUndefined();
+    expect((await repo.find<Mission>(handle.url)).doc().name).toBe("Last in-flight write");
+    expect((await getMissionSummaries(ids, true))[0].name).toBe("Last in-flight write");
+  } finally {
+    release();
+    await runtime.stop();
+  }
+});
+
 test("one-time population resumes missing summaries and repeated startup loads no documents", async () => {
   const first = await createMission();
   const second = await createMission();

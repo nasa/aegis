@@ -7,6 +7,18 @@ import { globalValues } from "./global";
 import type { DefaultEventsMap, Socket } from "socket.io";
 import { missionAccess } from "server/automerge/missionAccess";
 
+export function clearMissionPresence(missionId: number): void {
+  const io = globalValues.socketio;
+  io?.in(String(missionId)).socketsLeave(String(missionId));
+  for (const visitor of globalValues.serverSocketStatus.visitorsData) {
+    if (visitor.missionId === missionId) {
+      visitor.missionId = null;
+      visitor.permission = null;
+    }
+  }
+  io?.to("inspector").emit("inspectorUpdate", globalValues.serverSocketStatus);
+}
+
 export const setupSocketIO = (): void => {
   const visitorsData: VisitorData[] = globalValues.serverSocketStatus.visitorsData;
   const io = globalValues.socketio;
@@ -69,10 +81,6 @@ export const setupSocketIO = (): void => {
       // Records which page the visitor is on and moves the socket into that page's mission room
       socket.on("visitorPageChange", (visitorPageData: VisitorPageData) => {
         try {
-          if (missionAccess.isArchived(visitorPageData.missionId)) {
-            socket.disconnect();
-            return;
-          }
           const visitorData = find(visitorsData, { socketId: socket.id });
           if (!visitorData) {
             serverLogger.warning({
@@ -84,8 +92,9 @@ export const setupSocketIO = (): void => {
 
           const previousMissionId = visitorData.missionId;
           visitorData.page = visitorPageData.page;
-          visitorData.missionId = visitorPageData.missionId;
-          visitorData.permission = visitorPageData.permission;
+          const archived = missionAccess.isArchived(visitorPageData.missionId);
+          visitorData.missionId = archived ? null : visitorPageData.missionId;
+          visitorData.permission = archived ? null : visitorPageData.permission;
 
           // a socket is in at most one mission room
           // Loose null checks so a missing missionId in a malformed payload counts as no mission

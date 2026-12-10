@@ -32,6 +32,10 @@ export function retainMissionDocuments(): () => void {
   };
 }
 
+export function missionDocumentsAreRetained(): boolean {
+  return activeRequests > 0;
+}
+
 /**
  * Save/open notifications debounce checks of each document's indexed fields. Unrelated edits
  * never reach the database. No database polling or durable queue.
@@ -57,7 +61,7 @@ export function startMissionCatalogRuntime(
   const inUse = (handle: DocHandle<Mission>) => {
     const mission = handle.doc();
     return (
-      Object.values(mission.rexes ?? {}).some((rex) => rex.isRunning) ||
+      (!mission.archivedAt && Object.values(mission.rexes ?? {}).some((rex) => rex.isRunning)) ||
       globalValues.serverSocketStatus.visitorsData.some(
         (visitor) => visitor.missionId === mission.id
       ) ||
@@ -174,8 +178,12 @@ export function startMissionCatalogRuntime(
       // side of keeping the document a little longer.
       if (!unusedSince.has(id)) unusedSince.set(id, Date.now());
       const idleStarted = unusedSince.get(id);
-      if (Date.now() - idleStarted < idleMs || activeRequests > 0) continue;
       const document = handle.doc();
+      if (
+        missionDocumentsAreRetained() ||
+        (!document.archivedAt && Date.now() - idleStarted < idleMs)
+      )
+        continue;
       // Unrelated edits skip summary creation, but their source document still needs saving.
       await repo.flush([handle.documentId]);
       await refreshMissionCatalog(repo, handle);
@@ -183,7 +191,11 @@ export function startMissionCatalogRuntime(
         unusedSince.delete(id);
         continue;
       }
-      if (activeRequests > 0 || handle.doc() !== document || unusedSince.get(id) !== idleStarted)
+      if (
+        missionDocumentsAreRetained() ||
+        handle.doc() !== document ||
+        unusedSince.get(id) !== idleStarted
+      )
         continue;
       await releaseMissionDocument(repo, id);
       unusedSince.delete(id);

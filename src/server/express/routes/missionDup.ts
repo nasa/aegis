@@ -202,6 +202,7 @@ export const createMissionCopy = async (
     const newMission: Mission = {
       ...sourceMission,
       id: null, // Let the database assign a new ID
+      archivedAt: null,
       name: `${sourceMission.name} - ${options.nameSuffix}`,
       createdAt: getAccurateNow().getTime(),
       updatedAt: getAccurateNow().getTime(),

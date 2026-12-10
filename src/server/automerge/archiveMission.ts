@@ -6,15 +6,22 @@ import { getMaestroSocketRoomName } from "server/maestro/v2/sockets-maestro";
 import { cleanupDust } from "server/dust/v1/sockets-dust-emitters";
 import { getDustSocketRoomName } from "server/dust/v1/sockets-dust";
 import { missionAccess } from "./missionAccess";
-import { refreshMissionCatalog } from "./missionCatalogRuntime";
+import { refreshMissionCatalog, missionDocumentsAreRetained } from "./missionCatalogRuntime";
 import { releaseMissionDocument } from "./releaseMissionDocument";
+import { clearMissionPresence } from "server/express/sockets";
 
 const archiveRequests = new Map<number, Promise<boolean>>();
 
 /** Serialize archive/unarchive requests, including handle lookup after a previous eviction. */
-export async function archiveMission(missionId: number, archive: boolean): Promise<boolean> {
+export async function archiveMission(
+  missionId: number,
+  archive: boolean,
+  releaseRequest?: () => void
+): Promise<boolean> {
   const previous = archiveRequests.get(missionId) ?? Promise.resolve();
-  const request = previous.catch(() => {}).then(() => updateArchive(missionId, archive));
+  const request = previous
+    .catch(() => {})
+    .then(() => updateArchive(missionId, archive, releaseRequest));
   archiveRequests.set(missionId, request);
   try {
     return await request;
@@ -23,7 +30,11 @@ export async function archiveMission(missionId: number, archive: boolean): Promi
   }
 }
 
-async function updateArchive(missionId: number, archive: boolean): Promise<boolean> {
+async function updateArchive(
+  missionId: number,
+  archive: boolean,
+  releaseRequest?: () => void
+): Promise<boolean> {
   const repo = globalValues.automergeRepo;
   const listing = (await getAutomergeDocListing([missionId]))[0];
   if (!listing) return false;
@@ -32,7 +43,7 @@ async function updateArchive(missionId: number, archive: boolean): Promise<boole
     // Close the gate before saving so connected clients cannot race the archive change.
     missionAccess.setArchived(missionId, handle.documentId, true);
     missionAccess.disconnectDocument(repo, handle.documentId);
-    globalValues.socketio?.in(missionId.toString()).disconnectSockets();
+    clearMissionPresence(missionId);
     globalValues.maestroV2.socketio?.in(getMaestroSocketRoomName(missionId)).disconnectSockets();
     globalValues.dustV1.socketio?.in(getDustSocketRoomName(missionId)).disconnectSockets();
 
@@ -55,10 +66,15 @@ async function updateArchive(missionId: number, archive: boolean): Promise<boole
   handle.change((mission) => {
     mission.archivedAt = archive ? Date.now() : null;
   });
+  const document = handle.doc();
   await refreshMissionCatalog(repo, handle);
   if (archive) {
     await repo.flush([handle.documentId]);
-    await releaseMissionDocument(repo, handle.documentId);
+    releaseRequest?.();
+    // The maintenance sweep retries if another request still holds or changed the document.
+    if (!missionDocumentsAreRetained() && handle.doc() === document) {
+      await releaseMissionDocument(repo, handle.documentId);
+    }
   } else {
     // Reopen access only after the enabled state has been persisted and indexed.
     missionAccess.setArchived(missionId, handle.documentId, false);
