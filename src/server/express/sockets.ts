@@ -5,6 +5,7 @@ import find from "lodash/find";
 import isEqual from "lodash/isEqual";
 import { globalValues } from "./global";
 import type { DefaultEventsMap, Socket } from "socket.io";
+import { missionAccess } from "server/automerge/missionAccess";
 
 export const setupSocketIO = (): void => {
   const visitorsData: VisitorData[] = globalValues.serverSocketStatus.visitorsData;
@@ -68,6 +69,10 @@ export const setupSocketIO = (): void => {
       // Records which page the visitor is on and moves the socket into that page's mission room
       socket.on("visitorPageChange", (visitorPageData: VisitorPageData) => {
         try {
+          if (missionAccess.isArchived(visitorPageData.missionId)) {
+            socket.disconnect();
+            return;
+          }
           const visitorData = find(visitorsData, { socketId: socket.id });
           if (!visitorData) {
             serverLogger.warning({

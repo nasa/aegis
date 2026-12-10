@@ -24,6 +24,7 @@ import { generateBlankRex, generateBlankPosEntry } from "store/storeUtils/rex";
 import { getRexesByEva } from "server/maestro/v2/routes/getRexesByEva";
 import * as Automerge from "@automerge/automerge";
 import { populateMissionCatalogOnce } from "server/automerge/populateMissionCatalogOnce";
+import { missionAccess } from "server/automerge/missionAccess";
 import {
   Doc_Listing_db,
   Mission_Catalog_db,
@@ -49,6 +50,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  missionAccess.restoreArchives([]);
   repo = new Repo({ storage });
   globalValues.automergeRepo = repo;
   handles = [];
@@ -396,7 +398,7 @@ test("a failed summary creation is not remembered as indexed and retries on the 
 });
 
 test("archive endpoint enforces permissions and publishes its summary before responding", async () => {
-  await createMission();
+  const handle = await createMission();
   const request = () => supertest(app).post("/api/v1/missionAutomerge/archive");
   expect((await request().send({ missionId: ids[0], archive: true })).statusCode).toBe(401);
   expect(
@@ -414,6 +416,12 @@ test("archive endpoint enforces permissions and publishes its summary before res
     ).statusCode
   ).toBe(200);
   expect(await getMissionSummaries(ids)).toEqual([]);
+  expect(repo.handles[handle.documentId]).toBeUndefined();
+  expect(missionAccess.isArchived(ids[0])).toBe(true);
+  expect(await missionCatalog.getArchivedMissionListings()).toContainEqual({
+    missionId: ids[0],
+    automergeUrl: handle.url,
+  });
   expect(
     (
       await request()
@@ -422,6 +430,7 @@ test("archive endpoint enforces permissions and publishes its summary before res
     ).statusCode
   ).toBe(200);
   expect(await getMissionSummaries(ids)).toHaveLength(1);
+  expect(missionAccess.isArchived(ids[0])).toBe(false);
 });
 
 test("one-time population resumes missing summaries and repeated startup loads no documents", async () => {
@@ -623,6 +632,7 @@ test("startup preloads running REX missions, including paused PET clocks, from t
   const rex = generateBlankRex({ evaUuid: "retention-eva", isRunning: true, petRunning: false });
   const active = await createMission({ rexes: { [rex.uuid]: rex } });
   const idle = await createMission();
+  const archived = await createMission({ archivedAt: 123, rexes: { [rex.uuid]: rex } });
   const runningListings = (await missionCatalog.getRunningMissionListings()).filter((m) =>
     ids.includes(m.missionId)
   );
@@ -635,6 +645,7 @@ test("startup preloads running REX missions, including paused PET clocks, from t
   await loadRunningMissionDocuments(repo);
   expect(repo.handles[active.documentId]?.isReady()).toBe(true);
   expect(repo.handles[idle.documentId]).toBeUndefined();
+  expect(repo.handles[archived.documentId]).toBeUndefined();
 });
 
 test.each(["request", "edit"] as const)(

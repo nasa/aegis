@@ -4,6 +4,8 @@ import { v4 as uuidv4 } from "uuid";
 import { WebSocketServer } from "isomorphic-ws"; // included in automerge repo network websocket
 import { Repo } from "@automerge/automerge-repo/slim";
 import { populateMissionCatalogOnce } from "server/automerge/populateMissionCatalogOnce";
+import { getArchivedMissionListings } from "server/automerge/missionCatalog";
+import { missionAccess } from "server/automerge/missionAccess";
 import {
   loadRunningMissionDocuments,
   startMissionCatalogRuntime,
@@ -334,6 +336,11 @@ function startMainThreadStallDiagnostics(repo: Repo): void {
 
   // hook up the network (socket server) and storage to a new automerge repo
   const networkAdapter = new NodeWSServerAdapter(wss);
+  networkAdapter.on("message", (message) => {
+    if (message.type === "sync" || message.type === "request") {
+      missionAccess.recordSyncPeer(message.senderId, message.documentId);
+    }
+  });
   const storageAdapter = new PostgresStorageAdapter("automerge_native_db", dbConfig);
   // store the automerge repo in global so we can access it later on the server
   const missionRepo = new Repo({
@@ -341,7 +348,10 @@ function startMainThreadStallDiagnostics(repo: Repo): void {
     storage: storageAdapter,
     /** @ts-expect-error @type {(import("@automerge/automerge-repo").PeerId)}  */
     peerId: `storage-server`,
-    sharePolicy: async () => false,
+    shareConfig: {
+      announce: async () => false,
+      access: (_peerId, documentId) => missionAccess.canSync(documentId),
+    },
   });
   globalValues.automergeRepo = missionRepo;
   // Start before documents load so slow loads during startup are also recorded.
@@ -350,6 +360,7 @@ function startMainThreadStallDiagnostics(repo: Repo): void {
   // Observe storage loads before catalog population and running missions load documents.
   const missionCatalog = startMissionCatalogRuntime(missionRepo, storageAdapter);
   await populateMissionCatalogOnce(missionRepo);
+  missionAccess.restoreArchives(await getArchivedMissionListings());
   // Repo 2.5.6 reports document loads/saves through metrics; it no longer emits "document".
   missionRepo.on("doc-metrics", ({ type, documentId }) => {
     if (type !== "doc-loaded" && type !== "doc-saved" && type !== "doc-compacted") return;
@@ -376,6 +387,7 @@ function startMainThreadStallDiagnostics(repo: Repo): void {
     });
   });
   globalValues.automergeRepo.networkSubsystem.on("peer-disconnected", (peerPayload) => {
+    missionAccess.forgetPeer(peerPayload.peerId);
     serverLogger.debug({
       logId: "server:automergeNetworkSubsystem:automergePeerDisconnected",
       logValue: "automerge peer disconnected: " + peerPayload.peerId,

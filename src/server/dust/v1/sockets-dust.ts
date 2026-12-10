@@ -10,6 +10,7 @@ import remove from "lodash/remove";
 import { RequestContext } from "@mikro-orm/postgresql";
 import type { DefaultEventsMap, Server } from "socket.io";
 import { globalValues } from "../../express/global";
+import { missionAccess } from "server/automerge/missionAccess";
 import { dustTokenIsValid, emssTokenIsValid } from "utils/permissions";
 import {
   addDustDocListenerForMission,
@@ -64,6 +65,12 @@ export const setupDustNamespace = (
           logValue: `missionJoin - invalid missionId ${missionId}`,
         });
         callback?.({ status: "error", message: `Invalid missionId ${missionId}` });
+        return;
+      }
+
+      if (missionAccess.isArchived(missionId)) {
+        callback?.({ status: "error", message: "Mission is archived" });
+        socket.disconnect();
         return;
       }
 
@@ -130,6 +137,11 @@ export const setupDustNamespace = (
       }
 
       try {
+        if (missionAccess.isArchived(missionId)) {
+          callback({ status: "error", message: "Mission is archived" });
+          socket.disconnect();
+          return;
+        }
         const data = await RequestContext.create(globalValues.orm.em, () =>
           getEverythingForDust(missionId)
         );

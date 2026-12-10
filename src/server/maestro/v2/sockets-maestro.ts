@@ -28,6 +28,7 @@ import type {
   MaestroVisitor,
 } from "./types/socketioMaestro";
 import type { MDAU } from "./types/mdau";
+import { missionAccess } from "server/automerge/missionAccess";
 
 /**
  * Disconnects that were requested by the client or the server. Every other reason
@@ -113,6 +114,12 @@ export const setupMaestroNamespace = (
               logValue: `missionJoin - invalid missionId ${missionId}`,
             });
             callback?.({ status: "error", message: `Invalid missionId ${missionId}` });
+            return;
+          }
+
+          if (missionAccess.isArchived(missionId)) {
+            callback?.({ status: "error", message: "Mission is archived" });
+            socket.disconnect();
             return;
           }
 
@@ -230,6 +237,11 @@ export const setupMaestroNamespace = (
           return;
         }
         try {
+          if (missionAccess.isArchived(missionId)) {
+            callback({ status: "error", message: "Mission is archived" });
+            socket.disconnect();
+            return;
+          }
           const data = await RequestContext.create(globalValues.orm.em, () =>
             buildAegisSliceForMaestro(missionId)
           );

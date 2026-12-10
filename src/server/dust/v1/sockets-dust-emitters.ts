@@ -6,6 +6,7 @@ import { getAsPlannedEvaFromRefUuid } from "store/selectors";
 import { getDustSocketRoomName } from "./sockets-dust";
 import type { DustPosEntriesUpdate, DustReadablePosEntry } from "./types/socketioDust";
 import { getAutomergeDocListing } from "server/express/routes/docListing";
+import { missionAccess } from "server/automerge/missionAccess";
 
 type DustMissionSnapshot = {
   [rexUuid: string]: {
@@ -176,6 +177,7 @@ export const addDustDocListenerForMission = async (missionId: number): Promise<v
   try {
     // Get automerge doc handle
     const automergeListing = (await getAutomergeDocListing([missionId]))[0];
+    if (missionAccess.isArchived(missionId)) return;
     const missionDocHandle = await globalValues.automergeRepo.find<Mission>(
       automergeListing.automergeUrl as DocumentId
     );

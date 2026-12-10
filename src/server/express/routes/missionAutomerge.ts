@@ -13,7 +13,7 @@ import type { RequiredEntityData } from "@mikro-orm/core";
 import { deleteFile } from "server/file/file";
 import { missionFieldsValidator } from "utils/validateSchemaServer";
 import { createMissionSummary } from "server/automerge/missionCatalog";
-import { refreshMissionCatalog } from "server/automerge/missionCatalogRuntime";
+import { archiveMission } from "server/automerge/archiveMission";
 import { listMissionDems, readMissionDem } from "server/raster/missionDems";
 import { applyMissionPlanet } from "operations/apply/apply-mission";
 import { supportsUploadedGrid } from "utils/planets";
@@ -125,15 +125,10 @@ router.post("/archive", async (req: Request, res: Response) => {
     return;
   }
   try {
-    const handle = await getAutomergeMissionHandle(missionId);
-    if (!handle) {
+    if (!(await archiveMission(missionId, archive))) {
       res.status(404).json({ status: "failure", message: "Mission not found" });
       return;
     }
-    handle.change((mission) => {
-      mission.archivedAt = archive ? Date.now() : null;
-    });
-    await refreshMissionCatalog(globalValues.automergeRepo, handle);
     res.json({ status: "success", message: "Mission archive status updated" });
   } catch (error) {
     serverLogger.error(

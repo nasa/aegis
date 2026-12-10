@@ -129,11 +129,25 @@ export async function getRunningMissionListings(): Promise<AutomergeDocListing[]
   const runningMissions = em
     .createQueryBuilder(Mission_Catalog_db)
     .select("missionId")
-    .where({ summary: { runningRex: { $ne: null } } });
+    .where({ ...activeMissionFilter, summary: { runningRex: { $ne: null } } });
   return em.find(
     Doc_Listing_db,
     { missionId: { $in: runningMissions } },
     { fields: ["missionId", "automergeUrl"], orderBy: { missionId: "asc" } }
+  );
+}
+
+/** Restore archive access rules from metadata without materializing historical documents. */
+export async function getArchivedMissionListings(): Promise<AutomergeDocListing[]> {
+  const em = globalValues.orm.em.fork();
+  const archivedMissions = em
+    .createQueryBuilder(Mission_Catalog_db)
+    .select("missionId")
+    .where({ $not: activeMissionFilter });
+  return em.find(
+    Doc_Listing_db,
+    { missionId: { $in: archivedMissions } },
+    { fields: ["missionId", "automergeUrl"] }
   );
 }
 
