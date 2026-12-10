@@ -2,6 +2,31 @@ import type {
   MaestroCreateDocRequest,
   MaestroCreateDocResponse,
 } from "server/maestro/v2/types/clientTypesMaestro";
+import type { MaestroVersionDebugInfo } from "server/maestro/v2/types/socketioMaestro";
+
+/** Super-admin controls authenticated with the AEGIS session. */
+async function maestroSocketRequest(socketId?: string): Promise<MaestroVersionDebugInfo> {
+  const res = await fetch(
+    `/api/v1/socket/maestroV2${socketId === undefined ? "" : "/disconnect"}`,
+    {
+      method: socketId === undefined ? "GET" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: socketId === undefined ? undefined : JSON.stringify({ socketId }),
+    }
+  );
+  if (!res.ok) {
+    const error = await res.json();
+    throw new Error(error.message || `Maestro request failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export const getMaestroSocketStatus = (): Promise<MaestroVersionDebugInfo> =>
+  maestroSocketRequest();
+
+export const disconnectMaestroClient = (socketId: string): Promise<MaestroVersionDebugInfo> =>
+  maestroSocketRequest(socketId);
+
 /**
  * Maegistro v2
  * Creates a new Maestro document.

@@ -14,6 +14,7 @@ import { faPlug, faRotateRight } from "@fortawesome/free-solid-svg-icons";
 import adminCommon from "./adminCommon.module.css";
 import type { MDAU } from "server/maestro/v2/types/mdau";
 import type { MaestroVersionDebugInfo } from "server/maestro/v2/types/socketioMaestro";
+import { disconnectMaestroClient, getMaestroSocketStatus } from "http-client/maestro";
 
 // ─── Maegistro v2 namespace connection ────────────────────────────────────────
 // v2 lives on the new /api/socket server under the /maestro/v2 namespace.
@@ -116,15 +117,18 @@ const MaestroV2: React.FunctionComponent = () => {
   const [executeUuidsRexUuid, setExecuteUuidsRexUuid] = useState<string>("");
 
   // ── Maegistro v2 debug info (visitors, listeners, subscriptions) ─────────
-  // Fetched via the v2 /maestro/v2 namespace's `getDebugInfo` event — requires
-  // an EMSS-authenticated maestro socket, i.e. after "Connect & Join" has run.
+  // Admin monitoring uses the AEGIS session and does not require an EMSS token.
   const [debugInfo, setDebugInfo] = useState<MaestroVersionDebugInfo | null>(null);
 
   const refreshDebugInfo = () => {
-    if (!maestroSocket.current?.connected) return;
     action.run("Loading debug information...", async () => {
-      const data = await maestroSocket.current.timeout(15000).emitWithAck("getDebugInfo");
-      setDebugInfo(data);
+      setDebugInfo(await getMaestroSocketStatus());
+    });
+  };
+
+  const disconnectClient = (socketId: string) => {
+    action.run("Disconnecting Maestro client...", async () => {
+      setDebugInfo(await disconnectMaestroClient(socketId));
     });
   };
 
@@ -146,9 +150,11 @@ const MaestroV2: React.FunctionComponent = () => {
       if (response.status === "success") {
         if (!response.data.isSuperAdmin) {
           navigate("/");
+          return;
         }
       } else {
         navigate("/");
+        return;
       }
 
       const missionsRes = await getMissionHomepageItems();
@@ -157,6 +163,7 @@ const MaestroV2: React.FunctionComponent = () => {
         missionsRes.data.forEach((m) => nameMap.set(m.id, m.name));
         setMissionNames(nameMap);
       }
+      setDebugInfo(await getMaestroSocketStatus());
     });
 
     return () => {
@@ -211,6 +218,8 @@ const MaestroV2: React.FunctionComponent = () => {
     sock.on("disconnect", (reason) => {
       console.log("[maestro v2 socket] disconnected:", reason);
       setMaestroConnectionStatus("disconnected");
+      setMaestroSocketId(null);
+      setJoinResponseMessage(null);
     });
 
     sock.connect();
@@ -224,9 +233,8 @@ const MaestroV2: React.FunctionComponent = () => {
       maestroSocket.current = null;
       setMaestroConnectionStatus("disconnected");
       setMaestroSocketId(null);
-      // Debug info came from the maestro socket — clear it when we disconnect.
-      setDebugInfo(null);
       setJoinResponseMessage(null);
+      refreshDebugInfo();
     }
   };
 
@@ -325,16 +333,17 @@ const MaestroV2: React.FunctionComponent = () => {
         <section className={adminCommon.section}>
           <h2>Maegistro v2 Visitors</h2>
           <div className={adminCommon.details}>
-            {!debugInfo && action.pending ? (
+            {!debugInfo && (loading.pending || action.pending) ? (
               <AsyncStatus pending="Loading visitor information..." />
             ) : !debugInfo?.visitors || Object.keys(debugInfo.visitors).length === 0 ? (
-              <div className={adminCommon.emptyState}>
-                {isMaestroConnected
-                  ? "No Maegistro v2 visitors connected."
-                  : "Connect via 'Connect & Join' below to load debug info."}
-              </div>
+              <div className={adminCommon.emptyState}>No Maegistro v2 visitors connected.</div>
             ) : (
-              <PrintMaestroVisitors visitors={debugInfo.visitors} missionNames={missionNames} />
+              <PrintMaestroVisitors
+                visitors={debugInfo.visitors}
+                missionNames={missionNames}
+                onDisconnect={disconnectClient}
+                disabled={!!action.pending}
+              />
             )}
           </div>
         </section>
@@ -346,12 +355,9 @@ const MaestroV2: React.FunctionComponent = () => {
             <button
               className={adminCommon.button}
               onClick={refreshDebugInfo}
-              disabled={!!action.pending || !isMaestroConnected}
-              title={
-                isMaestroConnected
-                  ? "Refresh"
-                  : "Connect to the v2 maestro namespace to enable refresh"
-              }
+              disabled={!!loading.pending || !!action.pending}
+              title="Refresh"
+              aria-label="Refresh Maestro connections and subscriptions"
             >
               <FontAwesomeIcon icon={faRotateRight} />
             </button>
@@ -723,13 +729,15 @@ const MaestroV2: React.FunctionComponent = () => {
 const PrintMaestroVisitors: FunctionComponent<{
   visitors: MaestroVersionDebugInfo["visitors"];
   missionNames: Map<number, string>;
-}> = ({ visitors, missionNames }) => {
+  onDisconnect: (socketId: string) => void;
+  disabled: boolean;
+}> = ({ visitors, missionNames, onDisconnect, disabled }) => {
   const rows = Object.entries(visitors)
     .sort(([a], [b]) => Number(a) - Number(b))
     .flatMap(([missionId, visitorList]) => {
       const missionIdNum = Number(missionId);
       const missionLabel = missionNames.get(missionIdNum) ?? `Mission ${missionId}`;
-      return (visitorList ?? []).map((visitor) => ({ missionLabel, visitor }));
+      return (visitorList ?? []).map((visitor) => ({ missionId, missionLabel, visitor }));
     });
 
   if (!rows.length)
@@ -743,15 +751,27 @@ const PrintMaestroVisitors: FunctionComponent<{
           <th>Name</th>
           <th>Socket ID</th>
           <th>Connected At</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map(({ missionLabel, visitor }) => (
-          <tr key={visitor.socketId || "undefined"}>
+        {rows.map(({ missionId, missionLabel, visitor }) => (
+          <tr key={`${missionId}-${visitor.socketId}`}>
             <td>{missionLabel}</td>
             <td>{visitor.name}</td>
             <td>{visitor.socketId}</td>
             <td>{new Date(visitor.connectedAt).toUTCString()}</td>
+            <td>
+              <button
+                className={adminCommon.buttonDanger}
+                disabled={disabled}
+                onClick={() => onDisconnect(visitor.socketId)}
+                aria-label={`Disconnect ${visitor.name} (${visitor.socketId})`}
+                title="Disconnect this client from all missions on the Maestro v2 socket"
+              >
+                Disconnect
+              </button>
+            </td>
           </tr>
         ))}
       </tbody>

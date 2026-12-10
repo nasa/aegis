@@ -30,6 +30,7 @@ import docCreateV2 from "../maestro/v2/routes/docCreate";
 import enableEmssApi from "./routes/emss/enableEmssApi";
 
 import serverSocketStatus from "./routes/socket/serverSocketStatus";
+import maestroV2Sockets from "./routes/socket/maestroV2";
 
 import boxDownloadFileRoute from "./routes/file/boxDownloadFile";
 import boxGetFolderItems from "./routes/file/boxGetFolderItems";
@@ -79,6 +80,7 @@ app.use("/static", express.static(path.resolve(__dirname, "../../../..", process
 
 // socket stuff
 app.use("/api/v1/socket/serverSocketStatus", serverSocketStatus);
+app.use("/api/v1/socket/maestroV2", maestroV2Sockets);
 
 // Mikro-ORM RequestContext should be last middleware before routes
 // <https://mikro-orm.io/docs/identity-map#request-context>
