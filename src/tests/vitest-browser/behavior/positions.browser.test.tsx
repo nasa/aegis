@@ -40,7 +40,7 @@ async function openPositions(page: Page, mission: BrowserMission): Promise<Locat
   await mission.open();
   await selectExecution(page, "Survey Bravo", mission.ids.rexEvaB);
   const menu = page.getByTestId("positions-menu");
-  await expect.element(menu).toMatchTextContent("Survey Bravo - Active Bravo");
+  await expect.element(menu).toMatchTextContent("Survey Bravo/Active Bravo");
   // The application defaults to Task/Crew sources; these cases also use Rover.
   await page.getByTestId("map-menu-launcher").click();
   const visibility = page.getByTestId("map-menu-floating-panel");
@@ -469,7 +469,7 @@ test.describe("Execution position contracts", () => {
       await sourceRow.getByText("All", { exact: true }).click();
     });
     await selectExecution(page, "Survey Alpha", mission.ids.rexEvaA);
-    await expect.element(menu).toMatchTextContent("Survey Alpha - Stopped Alpha");
+    await expect.element(menu).toMatchTextContent("Survey Alpha/Stopped Alpha");
     await expectPositionMarker(
       page,
       mission.ids.posA,

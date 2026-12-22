@@ -41,7 +41,7 @@ async function openPositions(page: Page, mission: BehavioralMission): Promise<Lo
   await mission.open(page);
   await selectExecution(page, "Survey Bravo", mission.ids.rexEvaB);
   const menu = page.getByTestId("positions-menu");
-  await expect(menu).toContainText("Survey Bravo - Active Bravo");
+  await expect(menu).toContainText("Survey Bravo/Active Bravo");
   // The application defaults to Task/Crew sources; these cases also use Rover.
   await page.getByTestId("map-menu-launcher").click();
   const visibility = page.getByTestId("map-menu-floating-panel");

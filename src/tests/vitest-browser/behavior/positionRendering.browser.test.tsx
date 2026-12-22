@@ -22,7 +22,7 @@ async function openPositions(page: Page, mission: BrowserMission): Promise<Locat
   await mission.open();
   await selectExecution(page, "Survey Bravo", mission.ids.rexEvaB);
   const menu = page.getByTestId("positions-menu");
-  await expect.element(menu).toMatchTextContent("Survey Bravo - Active Bravo");
+  await expect.element(menu).toMatchTextContent("Survey Bravo/Active Bravo");
   await page.getByTestId("map-menu-launcher").click();
   const visibility = page.getByTestId("map-menu-floating-panel");
   for (const section of ["Sources", "Markers", "Labels", "Paths"]) {
@@ -241,7 +241,7 @@ test("marker types, source paths and PET ages remain scoped to active, historica
   await setSource(page, "All");
 
   await selectExecution(page, "Survey Alpha", mission.ids.rexEvaA);
-  await expect.element(menu).toMatchTextContent("Survey Alpha - Stopped Alpha");
+  await expect.element(menu).toMatchTextContent("Survey Alpha/Stopped Alpha");
   await expect
     .poll(async () =>
       (await positionFeatures())
