@@ -148,7 +148,7 @@ describe("DustV1 admin monitor", () => {
   it("joins the inspector room on an already connected app socket and leaves it on unmount", async () => {
     inspectorSocket.connected = true;
     await renderPage();
-    expect(inspectorSocket.emit).toHaveBeenCalledWith("inspectorJoin");
+    expect(inspectorSocket.emit).toHaveBeenCalledWith("inspectorJoin", expect.any(Function));
 
     await act(async () => {
       root.unmount();
@@ -157,6 +157,31 @@ describe("DustV1 admin monitor", () => {
     expect(inspectorSocket.emit).toHaveBeenCalledWith("inspectorLeave");
     expect(inspectorSocket.off).toHaveBeenCalledWith("inspectorUpdate", expect.any(Function));
     expect(inspectorSocket.disconnect).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a user who is not a super admin", { status: "success", data: { isSuperAdmin: false } }],
+    ["a logged-out user", { status: "failure", message: "Not logged in" }],
+  ])("redirects %s home without asking to join the inspector room", async (_, loginResponse) => {
+    inspectorSocket.connected = true;
+    mockIsLoggedIn.mockResolvedValue(loginResponse);
+    await renderPage();
+
+    expect(mockNavigate).toHaveBeenCalledWith("/");
+    expect(inspectorSocket.emit).not.toHaveBeenCalledWith("inspectorJoin", expect.anything());
+    expect(mockGetMissionHomepageItems).not.toHaveBeenCalled();
+  });
+
+  it("redirects home when the server rejects the inspector join", async () => {
+    inspectorSocket.connected = true;
+    await renderPage();
+    const [, acknowledge] = inspectorSocket.emit.mock.calls.find(
+      ([event]) => event === "inspectorJoin"
+    ) as [string, (authorized: boolean) => void];
+
+    await act(async () => acknowledge(false));
+
+    expect(mockNavigate).toHaveBeenCalledWith("/");
   });
 
   it("does not throw on unmount when no DUST socket was ever created", async () => {

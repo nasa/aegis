@@ -13,6 +13,7 @@ import { Tooltip } from "react-tooltip";
 import aegisTooltipStyles from "styles/aegis-tooltip.module.css";
 import { setAppUser } from "store/user";
 import { deepEqual, useAppSelector } from "utils/useAppSelector";
+import { reconnectClientSocket } from "utils/clientSocketHelpers";
 import { clientLogger } from "utils/logging/clientLogger";
 
 const Login = () => {
@@ -47,6 +48,9 @@ const Login = () => {
         })
       );
     }
+    // Success and failure both replace the session cookie; an error response leaves it unchanged.
+    // Reconnect after the store update so the reconnect's visitorJoin reports the new user.
+    if (response.status !== "error") reconnectClientSocket();
   };
 
   const handleSubmit: FormEventHandler<HTMLFormElement> = (event) => {
@@ -121,6 +125,8 @@ const Logout = () => {
           missionPerms: null,
         })
       );
+      // Reconnect so the socket drops the logged-out session.
+      reconnectClientSocket();
     } else {
       // handle failing to log out? Not sure how this would happen.
     }

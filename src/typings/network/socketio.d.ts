@@ -12,7 +12,8 @@ interface ServerToClientEvents {
 interface ClientToServerEvents {
   visitorJoin: (visitorJoinData: VisitorJoinData) => void; // who the visitor is; sent on every connect
   visitorPageChange: (visitorPageData: VisitorPageData) => void; // which page the visitor is on
-  inspectorJoin: () => void;
+  /** Joins the inspector room; the acknowledgement reports whether the session was a super admin */
+  inspectorJoin: (acknowledge?: (authorized: boolean) => void) => void;
   inspectorLeave: () => void;
 }
 

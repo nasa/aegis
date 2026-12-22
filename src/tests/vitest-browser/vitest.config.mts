@@ -11,6 +11,7 @@
 import { defineConfig } from "vitest/config";
 import { mergeConfig } from "vite";
 import { playwright } from "@vitest/browser-playwright";
+import { availableParallelism } from "node:os";
 import path from "path";
 import dotenv from "dotenv";
 import { aliases, config as viteConfig } from "../../../vite.config.mts";
@@ -68,8 +69,8 @@ export default defineConfig(
       globals: true,
       /** Keep the browser API outside ports commonly reserved by Windows Hyper-V. */
       api: { port: Number(process.env.VITEST_BROWSER_PORT ?? 15315) },
-      /** Local default; CI uses one worker in each coverage shard and parity job. */
-      maxWorkers: 3,
+      /** Leave CPU time for Vite and browser subprocesses. CI sets --maxWorkers=1. */
+      maxWorkers: Math.max(1, Math.min(8, Math.floor(availableParallelism() / 2))),
       browser: {
         enabled: true,
         commands: mapPointerCommands,
