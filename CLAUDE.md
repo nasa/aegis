@@ -137,6 +137,10 @@ Log through `clientLogger` (`utils/logging/clientLogger`) in browser code and `s
   - `server:garbageCollectionObserver:longGarbageCollectionPauseOnMainThread` (warning, ≥ 500 ms).
   - `server:automergeDocMetrics:automergeUsedSignificantMainThreadTimeInOneMinute` (notice): Automerge operations used ≥ 2 s of main-thread time in a minute, with per-type counts, totals, and maximums.
 
+## Dev Server CI Jobs
+
+Dev server runner tags, sudo password variables, environments and resource groups come from the `.<server>-deploy` / `.<server>-access` templates in `emss/gitlab-templates` (`/jobs/emss-shared-dev.gitlab-ci.yml`). Both includes of that project (root `.gitlab-ci.yml` and `run-on-commits.gitlab-ci.yml`) must use the same `ref`. Each dev server has `deploy:<server>`, `z:db-import:<server>`, `z:db-export:<server>`, `z:logs:<server>`, `z:restart-containers:<server>`, `setup-load-test:<server>` and `run-load-test:<server>` jobs. Servers on `fit.nasa.gov` are `<server>-emss-dev.fit.nasa.gov`. The AWS EC2 servers (tin, uranium, xenon, zinc) are `<server>.xi-emss.jsc.nasa.gov`, so their deploy jobs replace the whole `INSERT_SUBDOMAIN.fit.nasa.gov` host in `.env`. Load-test jobs take the full host in `SERVER_HOST`.
+
 ## Before Finishing a Merge Request
 
 Run affected tests in their appropriate runner locally during development. Every pipeline runs the full Playwright suite automatically. Keep the MR in Draft until all four Playwright shards, all six `test-vitest:browser:chromium` shards, `test-vitest:browser:nonChromium` and the other required checks pass for the latest MR commit:

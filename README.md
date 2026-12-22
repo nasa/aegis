@@ -160,6 +160,10 @@ EMSS dev servers all have element names, and are:
 - https://neon-emss-dev.fit.nasa.gov
 - https://oxygen-emss-dev.fit.nasa.gov
 - https://silver-emss-dev.fit.nasa.gov
+- https://tin.xi-emss.jsc.nasa.gov
+- https://uranium.xi-emss.jsc.nasa.gov
+- https://xenon.xi-emss.jsc.nasa.gov
+- https://zinc.xi-emss.jsc.nasa.gov
 
 We need to setup the local environment before spinning up the app.
 

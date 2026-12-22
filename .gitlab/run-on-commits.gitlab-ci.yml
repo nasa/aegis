@@ -3,7 +3,7 @@ include:
   # - template: "Verify/Accessibility.gitlab-ci.yml"
 
   - project: "emss/gitlab-templates"
-    ref: 2.10.0
+    ref: 2.11.0
     file:
       # Run standard FIT developer-ecosystem/ci-job-templates with emss
       # stageless overrides.
@@ -672,6 +672,50 @@ deploy:silver:
     # This is currently our hack to change out a necessary var for Launchpad Auth
     - sed -i "s/INSERT_SUBDOMAIN/silver-emss-dev/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/silver/g" .env
+
+deploy:tin:
+  extends:
+    - .deploy-template:dev
+    - .tin-deploy
+  when: manual
+  before_script:
+    # This is currently our hack to change out a necessary var for Launchpad Auth.
+    # AWS EC2 dev servers are hosted under xi-emss.jsc.nasa.gov instead of fit.nasa.gov.
+    - sed -i "s/INSERT_SUBDOMAIN\.fit\.nasa\.gov/tin.xi-emss.jsc.nasa.gov/g" .env
+    - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/tin/g" .env
+
+deploy:uranium:
+  extends:
+    - .deploy-template:dev
+    - .uranium-deploy
+  when: manual
+  before_script:
+    # This is currently our hack to change out a necessary var for Launchpad Auth.
+    # AWS EC2 dev servers are hosted under xi-emss.jsc.nasa.gov instead of fit.nasa.gov.
+    - sed -i "s/INSERT_SUBDOMAIN\.fit\.nasa\.gov/uranium.xi-emss.jsc.nasa.gov/g" .env
+    - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/uranium/g" .env
+
+deploy:xenon:
+  extends:
+    - .deploy-template:dev
+    - .xenon-deploy
+  when: manual
+  before_script:
+    # This is currently our hack to change out a necessary var for Launchpad Auth.
+    # AWS EC2 dev servers are hosted under xi-emss.jsc.nasa.gov instead of fit.nasa.gov.
+    - sed -i "s/INSERT_SUBDOMAIN\.fit\.nasa\.gov/xenon.xi-emss.jsc.nasa.gov/g" .env
+    - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/xenon/g" .env
+
+deploy:zinc:
+  extends:
+    - .deploy-template:dev
+    - .zinc-deploy
+  when: manual
+  before_script:
+    # This is currently our hack to change out a necessary var for Launchpad Auth.
+    # AWS EC2 dev servers are hosted under xi-emss.jsc.nasa.gov instead of fit.nasa.gov.
+    - sed -i "s/INSERT_SUBDOMAIN\.fit\.nasa\.gov/zinc.xi-emss.jsc.nasa.gov/g" .env
+    - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/zinc/g" .env
 
 deploy:int:
   extends: .deploy-template
