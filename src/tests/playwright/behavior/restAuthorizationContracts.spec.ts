@@ -163,12 +163,20 @@ test("REST mission routes enforce grants and return their declared validation an
     expect(anonymousList.status()).toBe(401);
     expect(await anonymousList.json()).toMatchObject({ status: "failure" });
 
-    const readableMission = await viewer.request.get(`/api/v1/missionCatalog/${mission.id}`);
-    expect(readableMission.status()).toBe(200);
-    expect(await readableMission.json()).toMatchObject({
-      status: "success",
-      data: { id: mission.id, name: mission.name },
-    });
+    // The catalog is written a few seconds after the document is saved, so it can still hold
+    // the blank name from before the fixture seeded the mission.
+    await expect
+      .poll(
+        async () => {
+          const readableMission = await viewer.request.get(`/api/v1/missionCatalog/${mission.id}`);
+          return { httpStatus: readableMission.status(), body: await readableMission.json() };
+        },
+        { message: "Wait for the mission catalog to record the seeded mission name" }
+      )
+      .toMatchObject({
+        httpStatus: 200,
+        body: { status: "success", data: { id: mission.id, name: mission.name } },
+      });
     for (const invalidId of ["0", "nope"]) {
       const invalidMission = await request.get(`/api/v1/missionCatalog/${invalidId}`);
       expect(invalidMission.status()).toBe(400);
