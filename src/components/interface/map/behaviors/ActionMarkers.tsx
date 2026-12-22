@@ -60,11 +60,14 @@ export function ActionMarkers(): null {
   // --- Redux state ---
   const selectedStationUuid = useAppSelector((s) => s.station.selectedStationUuid, refEqual);
   const selectedPoiUuid = useAppSelector((s) => s.poi.selectedPoiUuid, refEqual);
+  const selectedEvaUuid = useAppSelector((s) => s.eva.selectedEvaUuid, refEqual);
   const selectedSeqItemUuid = useAppSelector((s) => s.eva.selectedEvaSequenceItemUuid, refEqual);
-  const selectedTraverseUuid = useMissionDocSelector((m) => {
-    if (!selectedSeqItemUuid) return null;
-    return m.traverses?.[selectedSeqItemUuid] ? selectedSeqItemUuid : null;
-  }, refEqual);
+  // The station or traverse row selected in the left panel's EVA sequence.
+  const selectedSequenceItem = useMissionDocSelector((m): EvaSequenceItem | null => {
+    if (!selectedEvaUuid || !selectedSeqItemUuid) return null;
+    const item = m.evas?.[selectedEvaUuid]?.sequence?.find((s) => s.uuid === selectedSeqItemUuid);
+    return item ? { type: item.type, uuid: item.uuid } : null;
+  }, deepEqual);
 
   // Dashboard has no marker selection, so actions can't be gated on a selected
   // parent. Instead, gate on the running REX's per-activity status: show actions
@@ -135,14 +138,15 @@ export function ActionMarkers(): null {
             (((a.stationUuid ?? null) !== null && parentSet.has(a.stationUuid!)) ||
               ((a.traverseUuid ?? null) !== null && parentSet.has(a.traverseUuid!)))
         );
-      } else if (sectionSelected === "evas" && selectedTraverseUuid) {
-        // Checked before the station: selecting a traverse in the EVA sequence
-        // leaves the previously selected station uuid in Redux.
-        result = actions.filter((a) => a.traverseUuid === selectedTraverseUuid && a.enabled);
-      } else if (
-        (sectionSelected === "station" || sectionSelected === "evas") &&
-        selectedStationUuid
-      ) {
+      } else if (sectionSelected === "evas") {
+        // The EVA section follows the sequence selection only: selectedStationUuid
+        // keeps the last station after a traverse or the EVA itself is selected.
+        if (selectedSequenceItem?.type === "station") {
+          result = actions.filter((a) => a.stationUuid === selectedSequenceItem.uuid && a.enabled);
+        } else if (selectedSequenceItem?.type === "traverse") {
+          result = actions.filter((a) => a.traverseUuid === selectedSequenceItem.uuid && a.enabled);
+        }
+      } else if (sectionSelected === "station" && selectedStationUuid) {
         result = actions.filter((a) => a.stationUuid === selectedStationUuid && a.enabled);
       } else if (sectionSelected === "poi" && selectedPoiUuid) {
         result = actions.filter((a) => a.poiUuid === selectedPoiUuid && a.enabled);
@@ -163,7 +167,7 @@ export function ActionMarkers(): null {
     dashboardActionParentUuids,
     selectedStationUuid,
     selectedPoiUuid,
-    selectedTraverseUuid,
+    selectedSequenceItem,
     sectionSelected,
   ]);
 

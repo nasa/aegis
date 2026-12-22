@@ -152,10 +152,12 @@ export function MarkerLabels(): null {
     deepEqual
   );
 
-  const selectedTraverseUuid = useMissionDocSelector((m) => {
+  // The station or traverse row selected in the left panel's EVA sequence.
+  const selectedSequenceItem = useMemo((): EvaSequenceItem | null => {
     if (!selectedSeqItemUuid) return null;
-    return m.traverses?.[selectedSeqItemUuid] ? selectedSeqItemUuid : null;
-  }, refEqual);
+    const item = selectedEva?.sequence?.find((s) => s.uuid === selectedSeqItemUuid);
+    return item ? { type: item.type, uuid: item.uuid } : null;
+  }, [selectedEva, selectedSeqItemUuid]);
 
   // Dashboard action-label gating — mirrors ActionMarkers: with no marker
   // selection, show labels only for the station/traverse (and egress/ingress
@@ -398,17 +400,22 @@ export function MarkerLabels(): null {
             (((a.stationUuid ?? null) !== null && parentSet.has(a.stationUuid!)) ||
               ((a.traverseUuid ?? null) !== null && parentSet.has(a.traverseUuid!)))
         );
-      } else if (sectionSelected === "evas" && selectedTraverseUuid) {
-        // Checked before the station: selecting a traverse in the EVA sequence
-        // leaves the previously selected station uuid in Redux.
-        visibleActions = actions.filter((a) => a.traverseUuid === selectedTraverseUuid);
-      } else if (
-        (sectionSelected === "station" || sectionSelected === "evas") &&
-        selectedStationUuid
-      ) {
-        visibleActions = actions.filter((a) => a.stationUuid === selectedStationUuid);
+      } else if (sectionSelected === "evas") {
+        // The EVA section follows the sequence selection only: selectedStationUuid
+        // keeps the last station after a traverse or the EVA itself is selected.
+        if (selectedSequenceItem?.type === "station") {
+          visibleActions = actions.filter(
+            (a) => a.stationUuid === selectedSequenceItem.uuid && a.enabled
+          );
+        } else if (selectedSequenceItem?.type === "traverse") {
+          visibleActions = actions.filter(
+            (a) => a.traverseUuid === selectedSequenceItem.uuid && a.enabled
+          );
+        }
+      } else if (sectionSelected === "station" && selectedStationUuid) {
+        visibleActions = actions.filter((a) => a.stationUuid === selectedStationUuid && a.enabled);
       } else if (sectionSelected === "poi" && selectedPoiUuid) {
-        visibleActions = actions.filter((a) => a.poiUuid === selectedPoiUuid);
+        visibleActions = actions.filter((a) => a.poiUuid === selectedPoiUuid && a.enabled);
       }
 
       for (const action of visibleActions) {
@@ -634,7 +641,7 @@ export function MarkerLabels(): null {
     selectedPoiUuid,
     actionsFromDoc,
     actionNaming,
-    selectedTraverseUuid,
+    selectedSequenceItem,
     dashboardActionParentUuids,
     folders,
     toMapCoord,

@@ -14,7 +14,8 @@
  *  - No features when no parent (station/poi/traverse) is selected
  *  - Renders actions belonging to selected station (sectionSelected=station)
  *  - Renders actions belonging to selected POI (sectionSelected=poi)
- *  - Renders actions belonging to selected traverse (sectionSelected=evas + selectedTraverseUuid)
+ *  - EVA section: renders enabled actions of the station or traverse selected in the
+ *    EVA sequence, and ignores a leftover selectedStationUuid
  *  - Skips actions where enabled=false
  *  - Skips actions with missing location
  *  - Display toggle off (mapDisplayActions.show=false) hides all actions
@@ -101,6 +102,19 @@ function makeAction(
     [parentField]: parentUuid,
     updatedAt: new Date().toISOString(),
   } as unknown as Action;
+}
+
+/** Puts EVA_UUID in the mock doc with a station → traverse sequence. */
+function setEvaSequence(): void {
+  mockMissionDoc.evas = {
+    [EVA_UUID]: {
+      uuid: EVA_UUID,
+      sequence: [
+        { type: "station", uuid: STATION_UUID },
+        { type: "traverse", uuid: TRAVERSE_UUID },
+      ],
+    },
+  } as unknown as Mission["evas"];
 }
 
 // ---------------------------------------------------------------------------
@@ -315,6 +329,7 @@ describe("ActionMarkers", () => {
     mockMissionDoc.traverses = {
       [TRAVERSE_UUID]: traverse,
     } as unknown as Mission["traverses"];
+    setEvaSequence();
 
     store = makeStore({
       eva: {
@@ -351,6 +366,7 @@ describe("ActionMarkers", () => {
     mockMissionDoc.traverses = {
       [TRAVERSE_UUID]: traverse,
     } as unknown as Mission["traverses"];
+    setEvaSequence();
 
     // Selecting a traverse in the EVA sequence leaves the earlier station selection in place.
     store = makeStore({
@@ -369,6 +385,57 @@ describe("ActionMarkers", () => {
     renderActionMarkers();
     const features = actionSource!.getFeatures();
     expect(features.map((f) => f.getId())).toEqual([ACTION_TRAVERSE_UUID]);
+  });
+
+  it("renders enabled actions of the station selected in the EVA sequence (sectionSelected=evas)", () => {
+    mockMissionDoc.actions = {
+      [ACTION_STATION_UUID]: makeAction(ACTION_STATION_UUID, "stationUuid", STATION_UUID),
+      [ACTION_DISABLED_UUID]: makeAction(ACTION_DISABLED_UUID, "stationUuid", STATION_UUID, {
+        enabled: false,
+      }),
+      [ACTION_TRAVERSE_UUID]: makeAction(ACTION_TRAVERSE_UUID, "traverseUuid", TRAVERSE_UUID),
+    } as unknown as Mission["actions"];
+    setEvaSequence();
+
+    store = makeStore({
+      eva: {
+        ...evaSlice.getInitialState(),
+        selectedEvaUuid: EVA_UUID,
+        selectedEvaSequenceItemUuid: STATION_UUID,
+      },
+      interface: {
+        ...interfaceSlice.getInitialState(),
+        sectionSelectedLabel: "evas",
+      },
+    } as PartialPreloadedState);
+
+    renderActionMarkers();
+    const features = actionSource!.getFeatures();
+    expect(features.map((f) => f.getId())).toEqual([ACTION_STATION_UUID]);
+  });
+
+  it("ignores a leftover station selection when no EVA sequence item is selected (sectionSelected=evas)", () => {
+    mockMissionDoc.actions = {
+      [ACTION_STATION_UUID]: makeAction(ACTION_STATION_UUID, "stationUuid", STATION_UUID),
+    } as unknown as Mission["actions"];
+    setEvaSequence();
+
+    // Deselecting the sequence row or clicking the EVA title clears only the sequence item.
+    store = makeStore({
+      station: { ...stationSlice.getInitialState(), selectedStationUuid: STATION_UUID },
+      eva: {
+        ...evaSlice.getInitialState(),
+        selectedEvaUuid: EVA_UUID,
+        selectedEvaSequenceItemUuid: null,
+      },
+      interface: {
+        ...interfaceSlice.getInitialState(),
+        sectionSelectedLabel: "evas",
+      },
+    } as PartialPreloadedState);
+
+    renderActionMarkers();
+    expect(actionSource!.getFeatures()).toHaveLength(0);
   });
 
   it("skips actions where enabled=false", () => {
