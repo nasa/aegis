@@ -62,9 +62,9 @@ export const EmojiRenderer: FunctionComponent<{
     fluentEmojiSvg = getFluentEmojiSvg(PICK_AN_ICON);
   }
   if (fluentEmojiSvg && fluentEmojiSvg.src !== failedSvgSrc) {
-    // The glyph box reserves the glyph's width and baseline, so the SVG sits where the glyph did.
+    // The glyph box reserves a single emoji glyph's width and baseline, so the SVG sits where a glyph did.
     const fluentEmojiImage = (
-      <span className={globalElementStyles.fluentEmojiGlyphBox} data-glyph={fluentEmojiSvg.alt}>
+      <span className={globalElementStyles.fluentEmojiGlyphBox}>
         <img
           src={fluentEmojiSvg.src}
           alt={fluentEmojiSvg.alt}

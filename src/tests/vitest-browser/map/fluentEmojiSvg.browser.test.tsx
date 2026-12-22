@@ -24,6 +24,7 @@ import {
 import { createReactHarness, type ReactHarness } from "./helpers/reactBrowserHarness";
 
 const SVG_UNIFIED = "1f9d1-200d-1f680";
+const SPLIT_GLYPH_SVG_UNIFIED = "1f9d1-1f680";
 const MISSING_SVG_UNIFIED = "1f6f8";
 const PICK_AN_ICON_SVG_SRC = "/images/lander.svg";
 
@@ -33,6 +34,7 @@ vi.mock("utils/emojis", async (importOriginal) => {
     ...original,
     getFluentEmojiSvg: (iconValue: string) => {
       if (iconValue === "1f9d1-200d-1f680") return { src: "/images/station.svg", alt: "🧑‍🚀" };
+      if (iconValue === "1f9d1-1f680") return { src: "/images/station.svg", alt: "🧑🚀" };
       if (iconValue === "1f6f8") return { src: "/images/missing-fluent-emoji.svg", alt: "🛸" };
       if (iconValue === "2754") return { src: "/images/lander.svg", alt: "❔" };
       return undefined;
@@ -211,14 +213,14 @@ describe("EmojiRenderer with Fluent emoji SVGs", () => {
     expect(image.getBoundingClientRect().width).toBe(20);
   });
 
-  it("centers the SVG in the space the system font glyph takes", () => {
+  it("centers the SVG in a single emoji glyph box even when the system font splits the glyph", () => {
     harness.render(
       <div style={{ fontSize: "20px" }}>
         <div style={{ display: "flex", width: "40px" }}>
-          <span data-testid="systemGlyph">🧑‍🚀</span>
+          <span data-testid="systemGlyph">🚀</span>
         </div>
         <div style={{ display: "flex", width: "40px" }}>
-          <EmojiRenderer iconValue={SVG_UNIFIED} />
+          <EmojiRenderer iconValue={SPLIT_GLYPH_SVG_UNIFIED} />
         </div>
       </div>
     );
