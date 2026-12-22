@@ -10,11 +10,12 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
   uses `multiplex: false`, so it owns its connection and is not shared with the Maestro or DUST
   namespace sockets that the admin pages open on the same origin.
 - The server reads the `aegis-session` cookie once, from the connection handshake. Login and
-  logout on the home page therefore call `reconnectClientSocket()` (alongside
-  `reconnectAutomergeSocket()` for the Automerge WebSocket) after updating the store, which
-  disconnects and reconnects the socket so the next handshake carries the new cookie. Login
-  reconnects on success and on a rejected login (the server clears the session), not on an error
-  response. Other tabs keep the session their socket connected with until they reconnect.
+  logout on the home page therefore call `reconnectClientSocket()` after updating the store, which
+  disconnects and reconnects the socket so the next handshake carries the new cookie. For the
+  Automerge WebSocket, successful login calls `reconnectAutomergeSocket()`, while logout and a
+  rejected login call `disconnectAutomergeSocket()` so logged-out tabs do not retry 401 upgrades.
+  An error response leaves both sockets unchanged. Other tabs keep the session their socket
+  connected with until they reconnect.
 - Apart from `reconnectClientSocket`, every consumer attaches named handlers and removes only those
   handlers on unmount. Never call `socket.off(event)` without a handler, `removeAllListeners()`,
   or `disconnect()` on this socket.

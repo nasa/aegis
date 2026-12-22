@@ -13,7 +13,10 @@ import { Tooltip } from "react-tooltip";
 import aegisTooltipStyles from "styles/aegis-tooltip.module.css";
 import { setAppUser } from "store/user";
 import { deepEqual, useAppSelector } from "utils/useAppSelector";
-import { reconnectAutomergeSocket } from "client/automerge-network-adapter";
+import {
+  disconnectAutomergeSocket,
+  reconnectAutomergeSocket,
+} from "client/automerge-network-adapter";
 import { reconnectClientSocket } from "utils/clientSocketHelpers";
 import { clientLogger } from "utils/logging/clientLogger";
 
@@ -50,10 +53,14 @@ const Login = () => {
       );
     }
     // Success and failure both replace the session cookie; an error response leaves it unchanged.
-    // Reconnect after the store update so the reconnect's visitorJoin reports the new user.
-    if (response.status !== "error") {
+    // Update the sockets after the store update so the reconnect's visitorJoin reports the new user.
+    // A rejected login clears the session, so pause the Automerge socket instead of retrying 401s.
+    if (response.status === "success") {
       reconnectClientSocket();
       reconnectAutomergeSocket();
+    } else if (response.status === "failure") {
+      reconnectClientSocket();
+      disconnectAutomergeSocket();
     }
   };
 
@@ -129,9 +136,10 @@ const Logout = () => {
           missionPerms: null,
         })
       );
-      // Reconnect so the Socket.IO and Automerge sockets drop the logged-out session.
+      // Reconnect Socket.IO so it drops the logged-out session, and pause the Automerge socket so
+      // a logged-out tab does not retry 401 upgrades every 5 seconds.
       reconnectClientSocket();
-      reconnectAutomergeSocket();
+      disconnectAutomergeSocket();
     } else {
       // handle failing to log out? Not sure how this would happen.
     }

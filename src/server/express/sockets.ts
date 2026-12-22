@@ -25,12 +25,23 @@ const isValidReportedMissionId = (missionId: unknown): missionId is number | nul
  */
 const inspectorSockets = new Map<string, { userId: number; leaveInspectorRoom: () => void }>();
 
+/** Monotonic counter bumped on every user revocation so in-flight inspector joins detect concurrent edits. */
+let inspectorRevocationGeneration = 0;
+/** Latest revocation generation recorded per user id. */
+const userInspectorRevocationGeneration = new Map<number, number>();
+
 /**
  * Removes from the inspector room every socket of the given users that is no longer a persisted
  * super admin. Called after users are edited or deleted, because room membership is checked only
  * when a socket joins. Returns the number of sockets removed.
  */
 export const removeRevokedUsersFromInspectorRoom = async (userIds: number[]): Promise<number> => {
+  if (userIds.length > 0) {
+    inspectorRevocationGeneration += 1;
+    for (const userId of userIds) {
+      userInspectorRevocationGeneration.set(userId, inspectorRevocationGeneration);
+    }
+  }
   const affectedUserIds = new Set(userIds);
   const em = globalValues.orm.em.fork();
   const superAdminByUserId = new Map<number, boolean>();
@@ -171,8 +182,14 @@ export const setupSocketIO = (): void => {
         }
       });
 
+      // Bumped on every inspectorJoin, inspectorLeave, and disconnect so a leave that arrives while
+      // an earlier join's database lookup is in flight cannot be undone when the lookup resolves.
+      let inspectorGeneration = 0;
+
       // Answers the optional acknowledgement with whether the socket joined the inspector room
       socket.on("inspectorJoin", async (acknowledge?: unknown) => {
+        const joinGeneration = ++inspectorGeneration;
+        const revocationGenerationBeforeLookup = inspectorRevocationGeneration;
         const reply = (authorized: boolean) => {
           if (typeof acknowledge === "function") acknowledge(authorized);
         };
@@ -193,7 +210,15 @@ export const setupSocketIO = (): void => {
             reply(false);
             return;
           }
-          if (!socket.connected) return;
+          if (
+            !socket.connected ||
+            joinGeneration !== inspectorGeneration ||
+            (userInspectorRevocationGeneration.get(persistedUser.id) ?? 0) >
+              revocationGenerationBeforeLookup
+          ) {
+            reply(false);
+            return;
+          }
           socket.join("inspector"); // join an inspector room
           inspectorSockets.set(socket.id, {
             userId: persistedUser.id,
@@ -216,11 +241,13 @@ export const setupSocketIO = (): void => {
       });
 
       socket.on("inspectorLeave", () => {
+        inspectorGeneration += 1;
         socket.leave("inspector");
         inspectorSockets.delete(socket.id);
       });
 
       socket.on("disconnect", () => {
+        inspectorGeneration += 1;
         inspectorSockets.delete(socket.id);
         try {
           // remove this socket if it's a regular visitor

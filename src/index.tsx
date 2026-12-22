@@ -23,6 +23,7 @@ import "./styles/fonts.css";
 import { CookiesProvider } from "react-cookie";
 import { setupFetchFns } from "packages/fetchFns";
 import { getCurrentUser } from "packages/getCurrentUser";
+import { isLoggedIn } from "http-client/login";
 import { clearAllEditing } from "store/crossActions";
 import { clientLogger } from "utils/logging/clientLogger";
 
@@ -103,9 +104,16 @@ clientLogger.info({
   version: `AEGIS Client Version: ${clientAppVersion.version}, Git Commit: ${clientAppVersion.gitCommit}, Server Epoch: ${clientAppVersion.serverEpochUuid}`,
 });
 
+// Check login state before opening the Automerge socket so logged-out tabs do not retry 401
+// upgrades every 5 seconds.
+const initiallyAuthenticated = await isLoggedIn()
+  .then((res) => res.status === "success")
+  .catch(() => false);
+
 const automergeNetworkAdapter = new VersionGatedNetworkAdapter({
   url: `${window.location.protocol}//${window.location.hostname}:${window.location.port}/api/automergeSocket/`,
   serverEpochUuid: serverAppVersion.serverEpochUuid,
+  initiallyAuthenticated,
   onConnectionStatusChange: (status) => {
     store.dispatch(setAutomergeConnectionStatus(status));
     if (status === "disconnected") {

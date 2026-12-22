@@ -413,6 +413,71 @@ describe("default namespace visitors", () => {
     expect(await removeRevokedUsersFromInspectorRoom([6])).toBe(0);
   });
 
+  test("inspectorLeave during inspectorJoin lookup prevents the socket from joining", async () => {
+    let releaseLookup: () => void = () => {};
+    const originalFindOne = globalValues.orm.em.fork().findOne;
+    globalValues.orm = {
+      em: {
+        fork: () => ({
+          findOne: () =>
+            new Promise((resolve) => {
+              releaseLookup = () => resolve({ ...persistedUsers[1] });
+            }),
+        }),
+      },
+    } as unknown as GlobalValues["orm"];
+
+    const socket = connectFakeSocket("socket-race-leave", {
+      appUser: { id: 1, username: "root", isSuperAdmin: true },
+    });
+    const acknowledge = vi.fn();
+    const joinPromise = socket.fire("inspectorJoin", acknowledge);
+    socket.fire("inspectorLeave");
+    releaseLookup();
+    await joinPromise;
+
+    expect(acknowledge).toHaveBeenCalledWith(false);
+    expect(socket.rooms.has("inspector")).toBe(false);
+    expect(originalFindOne).toBeDefined();
+  });
+
+  test("revoking a super admin during inspectorJoin lookup prevents the socket from joining", async () => {
+    persistedUsers[7] = { id: 7, username: "frank", isSuperAdmin: true };
+    let releaseLookup: () => void = () => {};
+    let lookupStartedResolve: () => void = () => {};
+    const lookupStarted = new Promise<void>((resolve) => {
+      lookupStartedResolve = resolve;
+    });
+    globalValues.orm = {
+      em: {
+        fork: () => ({
+          findOne: (_model: unknown, where: { id?: number }) => {
+            if (where.id === 7) {
+              lookupStartedResolve();
+              return new Promise((resolve) => {
+                releaseLookup = () => resolve({ id: 7, username: "frank", isSuperAdmin: true });
+              });
+            }
+            return Promise.resolve(null);
+          },
+        }),
+      },
+    } as unknown as GlobalValues["orm"];
+
+    const socket = connectFakeSocket("socket-race-revoke", {
+      appUser: { id: 7, username: "frank", isSuperAdmin: true },
+    });
+    const acknowledge = vi.fn();
+    const joinPromise = socket.fire("inspectorJoin", acknowledge);
+    await lookupStarted;
+    await removeRevokedUsersFromInspectorRoom([7]);
+    releaseLookup();
+    await joinPromise;
+
+    expect(acknowledge).toHaveBeenCalledWith(false);
+    expect(socket.rooms.has("inspector")).toBe(false);
+  });
+
   test("inspectorLeave leaves the inspector room", async () => {
     const socket = connectFakeSocket("socket-a", {
       appUser: { id: 1, username: "root", isSuperAdmin: true },

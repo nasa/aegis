@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { EventEmitter } from "node:events";
-import { createServer, IncomingMessage } from "node:http";
+import { IncomingMessage, type Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Socket } from "node:net";
 import express, { type Request } from "express";
@@ -10,6 +10,7 @@ import WebSocket from "isomorphic-ws";
 import * as Automerge from "@automerge/automerge";
 import { cbor } from "@automerge/automerge-repo/slim";
 import type { DocumentId, PeerId } from "@automerge/automerge-repo/slim";
+import { createHttpServerWithSocketIo } from "server/express/httpServer";
 import { appSession } from "server/express/appSession";
 import { globalValues } from "server/express/global";
 import {
@@ -438,13 +439,6 @@ describe("AuthorizedNetworkAdapter", () => {
     expect(messageSpy).not.toHaveBeenCalled();
   });
 
-  it("does not track EMSS master key connections, which have no persisted user", async () => {
-    const socket = connectSocket({ ...editor, id: 0, username: "emss-token", isSuperAdmin: true });
-    await join(socket, "emss-peer");
-    expect(adapter.closeSocketsForUsers([0])).toBe(0);
-    expect(socket.close).not.toHaveBeenCalled();
-  });
-
   it("hits the database only once per socket per document", async () => {
     const socket = connectSocket(viewer);
     await join(socket, "viewer-peer");
@@ -541,19 +535,13 @@ describe("authenticateAutomergeUpgrade", () => {
     });
   });
 
-  it("returns a super admin snapshot for a valid EMSS token header", async () => {
+  it("returns null for an EMSS token header without a session cookie", async () => {
     const originalEmssToken = process.env.EMSS_TOKEN;
     process.env.EMSS_TOKEN = "test-emss-token";
     try {
       expect(
         await authenticateAutomergeUpgrade(upgradeRequest({ "emss-token": "test-emss-token" }))
-      ).toEqual({
-        id: 0,
-        username: "emss-token",
-        isAdmin: true,
-        isSuperAdmin: true,
-        permissionList: [],
-      });
+      ).toBeNull();
     } finally {
       if (originalEmssToken === undefined) delete process.env.EMSS_TOKEN;
       else process.env.EMSS_TOKEN = originalEmssToken;
@@ -564,12 +552,15 @@ describe("authenticateAutomergeUpgrade", () => {
 describe("attachAutomergeUpgradeHandler", () => {
   const SERVER_EPOCH = "test-server-epoch";
   let userRows: Record<number, PersistedUserRow>;
+  let findOneImpl: (where: { id?: number }) => Promise<PersistedUserRow | null>;
   let baseUrl: string;
   let wsUrl: string;
+  let adapter: AuthorizedNetworkAdapter;
+  let httpServer: HttpServer;
   let closeServer: () => Promise<void>;
 
   beforeAll(async () => {
-    const server = createServer((req, res) => {
+    const created = createHttpServerWithSocketIo((req, res) => {
       if (req.url === "/health") {
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ status: "ok" }));
@@ -578,18 +569,19 @@ describe("attachAutomergeUpgradeHandler", () => {
       res.writeHead(404);
       res.end();
     });
+    httpServer = created.server;
     const wss = new WebSocketServer({ noServer: true });
-    const adapter = new AuthorizedNetworkAdapter(wss);
+    adapter = new AuthorizedNetworkAdapter(wss);
     adapter.connect(SERVER_PEER);
-    attachAutomergeUpgradeHandler(server, wss, adapter, SERVER_EPOCH);
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const port = (server.address() as AddressInfo).port;
+    attachAutomergeUpgradeHandler(httpServer, wss, adapter, SERVER_EPOCH);
+    await new Promise<void>((resolve) => httpServer.listen(0, "127.0.0.1", resolve));
+    const port = (httpServer.address() as AddressInfo).port;
     baseUrl = `http://127.0.0.1:${port}`;
     wsUrl = `ws://127.0.0.1:${port}/api/automergeSocket/?serverEpochUuid=${SERVER_EPOCH}`;
     closeServer = async () => {
       wss.emit("close");
       await new Promise<void>((resolve) => wss.close(() => resolve()));
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await new Promise<void>((resolve) => created.socketio.close(() => resolve()));
     };
   });
 
@@ -603,13 +595,14 @@ describe("attachAutomergeUpgradeHandler", () => {
         permissionList: [],
       },
     };
+    findOneImpl = async (where: { id?: number }) => {
+      const row = where.id !== undefined ? userRows[where.id] : undefined;
+      return row ? { ...row } : null;
+    };
     globalValues.orm = {
       em: {
         fork: () => ({
-          findOne: async (_model: unknown, where: { id?: number }) => {
-            const row = where.id !== undefined ? userRows[where.id] : undefined;
-            return row ? { ...row } : null;
-          },
+          findOne: (_model: unknown, where: { id?: number }) => findOneImpl(where),
         }),
       },
     } as unknown as GlobalValues["orm"];
@@ -671,5 +664,87 @@ describe("attachAutomergeUpgradeHandler", () => {
   it("accepts a validly signed session for a persisted user", async () => {
     const cookie = await signedSessionCookies({ id: 1, username: "root", isSuperAdmin: true });
     expect(await attemptUpgrade(cookie)).toBe(101);
+  });
+
+  it("survives an async authentication lookup slower than Engine.IO's 1s default timeout", async () => {
+    const cookie = await signedSessionCookies({ id: 1, username: "root", isSuperAdmin: true });
+    findOneImpl = async (where) => {
+      await new Promise((resolve) => setTimeout(resolve, 1150));
+      const row = where.id !== undefined ? userRows[where.id] : undefined;
+      return row ? { ...row } : null;
+    };
+    expect(await attemptUpgrade(cookie)).toBe(101);
+  });
+
+  it("handles a socket error during async authentication without crashing the server", async () => {
+    const cookie = await signedSessionCookies({ id: 1, username: "root", isSuperAdmin: true });
+    let releaseLookup: () => void = () => {};
+    let lookupStartedResolve: () => void = () => {};
+    const lookupStarted = new Promise<void>((resolve) => {
+      lookupStartedResolve = resolve;
+    });
+    findOneImpl = () =>
+      new Promise((resolve) => {
+        lookupStartedResolve();
+        releaseLookup = () => resolve({ ...userRows[1] });
+      });
+
+    const fakeSocket = Object.assign(new EventEmitter(), {
+      destroyed: false,
+      writable: true,
+      remoteAddress: "127.0.0.1",
+      write: vi.fn(),
+      destroy() {
+        this.destroyed = true;
+        this.writable = false;
+      },
+    });
+    const fakeRequest = new IncomingMessage(fakeSocket as unknown as Socket);
+    fakeRequest.url = `/api/automergeSocket/?serverEpochUuid=${SERVER_EPOCH}`;
+    fakeRequest.headers = { cookie };
+
+    httpServer.emit("upgrade", fakeRequest, fakeSocket, Buffer.alloc(0));
+    await lookupStarted;
+    // Emitting an error on the raw socket while auth awaits Postgres must not throw uncaught.
+    expect(() => fakeSocket.emit("error", new Error("ECONNRESET"))).not.toThrow();
+    expect(fakeSocket.destroyed).toBe(true);
+    releaseLookup();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const healthResponse = await fetch(`${baseUrl}/health`);
+    expect(healthResponse.status).toBe(200);
+  });
+
+  it("closes an in-flight upgrade with 1008 when closeSocketsForUsers runs during auth", async () => {
+    const cookie = await signedSessionCookies({ id: 1, username: "root", isSuperAdmin: true });
+    let releaseLookup: () => void = () => {};
+    let lookupStartedResolve: () => void = () => {};
+    const lookupStarted = new Promise<void>((resolve) => {
+      lookupStartedResolve = resolve;
+    });
+    findOneImpl = () =>
+      new Promise((resolve) => {
+        lookupStartedResolve();
+        releaseLookup = () => resolve({ ...userRows[1] });
+      });
+
+    const ws = new WebSocket(wsUrl, { headers: { cookie } });
+    const closeCode = new Promise<number>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        ws.terminate();
+        reject(new Error("Expected socket to close with 1008"));
+      }, 5000);
+      ws.on("close", (code) => {
+        clearTimeout(timeout);
+        resolve(code);
+      });
+      ws.on("error", () => undefined);
+    });
+
+    await lookupStarted;
+    adapter.closeSocketsForUsers([1]);
+    releaseLookup();
+
+    expect(await closeCode).toBe(1008);
   });
 });

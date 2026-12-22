@@ -21,9 +21,11 @@ export const withRevalidationParam = (url: string): string => {
 
 const VersionCheck: React.FunctionComponent = () => {
   const [searchParams] = useSearchParams();
+  const reason = searchParams.get("reason");
+  const isPermissionsReload = reason === "permissions";
   const [serverVersion, setServerVersion] = useState<AppVersion | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [countdown, setCountdown] = useState(10);
+  const [countdown, setCountdown] = useState(isPermissionsReload ? 3 : 10);
 
   // The epoch is not a build-time constant: it is whatever the server reported
   // when this page was loaded, seeded into the store during bootstrap.
@@ -132,10 +134,11 @@ const VersionCheck: React.FunctionComponent = () => {
           flexDirection: "column",
         }}
       >
-        <h1>✓ Version Updated</h1>
+        <h1>{isPermissionsReload ? "Permissions Updated" : "✓ Version Updated"}</h1>
         <p>
-          An updated version of AEGIS has been loaded. Redirecting you back in {countdown}{" "}
-          seconds...
+          {isPermissionsReload
+            ? `Your AEGIS permissions changed. Reloading your session in ${countdown} seconds...`
+            : `An updated version of AEGIS has been loaded. Redirecting you back in ${countdown} seconds...`}
         </p>
 
         <div>
