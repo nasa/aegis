@@ -538,7 +538,7 @@ const AssetRow: FunctionComponent<{
         <td>
           {placed
             ? formatCoordinateEntry(asset.location, { ...coordinateContext, dynamicLgrs: false })
-            : "Not placed"}
+            : "-"}
         </td>
         <td
           className={styles.notesCell}

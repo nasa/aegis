@@ -661,7 +661,7 @@ describe("MapAssetsMenu", () => {
         rootName.children[0].getBoundingClientRect().right
     ).toBe(3);
     expect(harness.container.querySelectorAll("[aria-label='Asset actions']")).toHaveLength(3);
-    expect(q(`[data-testid='asset-row-${zed.uuid}']`)?.textContent).toContain("Not placed");
+    expect(q(`[data-testid='asset-row-${zed.uuid}']`)?.textContent).toContain("-");
   });
 
   it.each([0, 5])("shows chosen or default blue emoji backgrounds at radius %s", (radius) => {
