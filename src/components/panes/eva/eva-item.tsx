@@ -30,20 +30,12 @@ import { EvaSequence } from "./eva-item-sequence";
 import { useMissionDocSelector } from "utils/useDocSelector";
 
 const EvaItemMenu: FunctionComponent<{
-  selectedEvaUuid: string;
   asPlannedEvaUuid: string;
   dropdownEvaUuid: string;
-}> = ({ selectedEvaUuid, asPlannedEvaUuid, dropdownEvaUuid }) => {
+}> = ({ asPlannedEvaUuid, dropdownEvaUuid }) => {
   const dispatch = useAppDispatch();
   const dialogRef = useRef(null);
   const menuRef = useRef(null);
-  const isSelectedEvaUuidARex = useMissionDocSelector(
-    (mission) =>
-      mission.rexes
-        ? Object.values(mission.rexes).some((rex) => rex.evaUuid === selectedEvaUuid)
-        : false,
-    refEqual
-  );
   const isDropdownEvaUuidARex = useMissionDocSelector(
     (mission) =>
       mission.rexes
@@ -63,7 +55,7 @@ const EvaItemMenu: FunctionComponent<{
     menuRef.current.style.top = `${e.clientY}px`;
   };
 
-  // enabled: !isDropdownEvaUuidARex && !isSelectedEvaUuidARex
+  // enabled: !isDropdownEvaUuidARex
   const handleDuplicateEVA = async () => {
     if (asPlannedEvaUuid) {
       setShowOverlay({ showOverlay: true, message: "Duplicating EVA..." });
@@ -145,7 +137,7 @@ const EvaItemMenu: FunctionComponent<{
               </div>
               <div className={evaStyles.menuItemText}>Add REX</div>
             </div>
-            {!isDropdownEvaUuidARex && !isSelectedEvaUuidARex && (
+            {!isDropdownEvaUuidARex && (
               <>
                 <div
                   className={evaStyles.menuItem}
@@ -370,11 +362,7 @@ const EvaItem: FunctionComponent<{ asPlannedEvaUuid: string; first?: boolean }> 
               />
             )}
             {showEvaMenu && (
-              <EvaItemMenu
-                selectedEvaUuid={selectedEvaUuid}
-                asPlannedEvaUuid={asPlannedEva.uuid}
-                dropdownEvaUuid={dropdownEvaUuid}
-              />
+              <EvaItemMenu asPlannedEvaUuid={asPlannedEva.uuid} dropdownEvaUuid={dropdownEvaUuid} />
             )}
           </div>
           <div className={evaStyles.nameBottomRow}>
