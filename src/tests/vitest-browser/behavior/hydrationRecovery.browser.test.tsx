@@ -1,6 +1,6 @@
 import { test as base, expect } from "./missionHarness";
 
-for (const path of ["/api/v1/all", "/api/v1/docListing"]) {
+for (const path of ["/api/v1/docListing"]) {
   const handlers: Record<string, BrowserRequestHandler> = {};
   const test = base.extend<{ requestHandlers: Record<string, BrowserRequestHandler> }>({
     requestHandlers: handlers,
@@ -91,20 +91,22 @@ gatedTest(
     const next = await mission.addMission("Hydration target");
     const before = await mission.read();
     const nextBefore = await next.read();
+    const missionListing = await (await fetch(`/api/v1/docListing?missionId=${mission.id}`)).json();
+    const nextListing = await (await fetch(`/api/v1/docListing?missionId=${next.id}`)).json();
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
     let requested = false;
     let completed = false;
-    handlers["/api/v1/all"] = async (url) => {
+    handlers["/api/v1/docListing"] = async (url) => {
       if (url.searchParams.get("missionId") === String(mission.id)) {
         requested = true;
         await gate;
         completed = true;
-        return Response.json({ status: "success", data: { mission: before } });
+        return Response.json(missionListing);
       }
-      return Response.json({ status: "success", data: { mission: nextBefore } });
+      return Response.json(nextListing);
     };
     try {
       await mission.open({ waitForReady: false });
@@ -134,7 +136,7 @@ gatedTest(
       expect(await next.read()).toEqual(nextBefore);
     } finally {
       release();
-      delete handlers["/api/v1/all"];
+      delete handlers["/api/v1/docListing"];
     }
   }
 );

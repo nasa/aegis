@@ -1,6 +1,5 @@
 import { populateTerrainProfiles } from "store/thunk/thunkTerrainProfile";
 import { initialState as wholeStoreInitialState } from "store/index";
-import { getAll } from "http-client/all";
 import cloneDeep from "lodash/cloneDeep";
 import Cookies from "js-cookie";
 import { auditActionDefinitions, auditActions, auditMissionGrid } from "./audits";
@@ -32,15 +31,6 @@ export const populateStore = async (params: {
   automergeRepo: Repo;
 }): Promise<WholeStoreState> => {
   const { missionId, runAudit, loadTestOptions, automergeRepo } = params;
-  // Get all data for a mission from a single endpoint
-  const allDataRes: WrappedResponse<OneMissionToRuleThemAll> = await getAll(
-    missionId,
-    loadTestOptions
-  );
-  if (allDataRes.status !== "success" || !allDataRes.data) {
-    return;
-  } // Gracefully handle an error if no data is returned?
-
   const wholeStoreState: WholeStoreState = cloneDeep(wholeStoreInitialState);
 
   // Get automerge URL and mission doc handle

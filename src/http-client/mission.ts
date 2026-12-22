@@ -11,6 +11,14 @@ export async function getMissionSummaries(): Promise<WrappedResponse<MissionSumm
   return res.json();
 }
 
+/** Get one mission's catalog summary without loading the mission document. */
+export async function getMissionSummary(
+  missionId: number
+): Promise<WrappedResponse<MissionSummary>> {
+  const res = await fetch(`/api/v1/missionCatalog/${missionId}`);
+  return res.json();
+}
+
 export async function setMissionArchived(missionId: number, archive: boolean): Promise<void> {
   const res = await fetch("/api/v1/missionAutomerge/archive", {
     method: "POST",

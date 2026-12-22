@@ -11,6 +11,7 @@ import aegisTooltipStyles from "styles/aegis-tooltip.module.css";
 import { setAppUser } from "store/user";
 import { Tooltip } from "react-tooltip";
 import { isLoggedIn } from "http-client/login";
+import { getMissionSummary } from "http-client/mission";
 import { useNavigate } from "react-router";
 
 import DashboardHeader from "components/dashboard/header";
@@ -29,6 +30,7 @@ import { useMissionDocSelector } from "utils/useDocSelector";
 import { useRepo } from "@automerge/automerge-repo-react-hooks";
 import { clientLogger } from "utils/logging/clientLogger";
 import { LoadingOverlay } from "components/interface/_global-elements";
+import { ArchivedMissionMessage } from "components/page/archivedMissionMessage";
 
 type RouteParams = {
   id: string;
@@ -61,6 +63,8 @@ const Main = (): JSX.Element => {
   }, deepEqual);
 
   const [missionPerms, setMissionPerms] = useState(null);
+  // Read from the mission catalog so an archived mission's document is never loaded
+  const [isArchived, setIsArchived] = useState(false);
   const [storeIsPopulated, setStoreIsPopulated] = useState(false);
 
   const params = useParams<RouteParams>();
@@ -70,9 +74,24 @@ const Main = (): JSX.Element => {
   useEffect(() => {
     if (!intMissionId) return;
     (async () => {
-      // Get permissions
+      // Get permissions and the catalog archive status in parallel. If the catalog cannot be
+      // read, the dashboard loads normally.
       let missionPerms: Permission = null;
-      const response = await isLoggedIn();
+      const [response, missionIsArchived] = await Promise.all([
+        isLoggedIn(),
+        getMissionSummary(intMissionId).then(
+          (summaryResponse) =>
+            Boolean(summaryResponse.status === "success" && summaryResponse.data?.archivedAt),
+          (error): boolean => {
+            clientLogger.warning({
+              logId: "dashboardPage:loadMissionCatalogSummary:couldNotReadArchiveStatusFromCatalog",
+              missionId: intMissionId,
+              error: error instanceof Error ? error.message : String(error),
+            });
+            return false;
+          }
+        ),
+      ]);
       if (response.status !== "success") {
         navigate("/"); // Kick user out back to homepage
         return;
@@ -100,6 +119,7 @@ const Main = (): JSX.Element => {
         page: "dashboard",
       });
 
+      setIsArchived(missionIsArchived);
       setMissionPerms(missionPerms);
     })();
   }, [navigate, intMissionId, dispatch]);
@@ -107,7 +127,7 @@ const Main = (): JSX.Element => {
   // Populate the store only after permission check is done AND serverVersion is available.
   // This is to ensure we have the latest app before data is retrieved
   useEffect(() => {
-    if (!missionPerms || !isVersionChecked || !automergeRepo) return;
+    if (!missionPerms || isArchived || !isVersionChecked || !automergeRepo) return;
 
     (async () => {
       const wholeStoreState = await populateStore({
@@ -120,7 +140,7 @@ const Main = (): JSX.Element => {
 
       setStoreIsPopulated(true);
     })();
-  }, [automergeRepo, dispatch, intMissionId, missionPerms, isVersionChecked]);
+  }, [automergeRepo, dispatch, intMissionId, missionPerms, isArchived, isVersionChecked]);
 
   useEffect(() => {
     // update session storage information. File requests read the mission id from here
@@ -167,6 +187,9 @@ const Main = (): JSX.Element => {
     dispatch(setSelectedRexUuid(runningRexUuid));
     dispatch(setSelectedEvaUuid(runningRexEvaUuid));
   }, [dispatch, storeIsPopulated, runningRexUuid, runningRexEvaUuid]);
+
+  // Archived missions show only the message, without the dashboard header and background
+  if (missionPerms && isArchived) return <ArchivedMissionMessage />;
 
   return (
     <>

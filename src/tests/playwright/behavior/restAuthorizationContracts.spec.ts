@@ -163,21 +163,21 @@ test("REST mission routes enforce grants and return their declared validation an
     expect(anonymousList.status()).toBe(401);
     expect(await anonymousList.json()).toMatchObject({ status: "failure" });
 
-    const readableMission = await viewer.request.get(`/api/v1/all?missionId=${mission.id}`);
+    const readableMission = await viewer.request.get(`/api/v1/missionCatalog/${mission.id}`);
     expect(readableMission.status()).toBe(200);
     expect(await readableMission.json()).toMatchObject({
       status: "success",
-      data: { mission: { id: mission.id, name: mission.name } },
+      data: { id: mission.id, name: mission.name },
     });
     for (const invalidId of ["0", "nope"]) {
-      const invalidMission = await request.get(`/api/v1/all?missionId=${invalidId}`);
+      const invalidMission = await request.get(`/api/v1/missionCatalog/${invalidId}`);
       expect(invalidMission.status()).toBe(400);
       expect(await invalidMission.json()).toMatchObject({
-        status: "error",
+        status: "failure",
         message: "Invalid mission ID",
       });
     }
-    const hiddenMission = await viewer.request.get("/api/v1/all?missionId=2147483647");
+    const hiddenMission = await viewer.request.get("/api/v1/missionCatalog/2147483647");
     expect(hiddenMission.status()).toBe(401);
     expect(await hiddenMission.json()).toMatchObject({
       status: "failure",

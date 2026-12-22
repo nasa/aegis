@@ -5,6 +5,7 @@ import styles from "./mission.module.css";
 import { setAppUser } from "store/user";
 import { Tooltip } from "react-tooltip";
 import { isLoggedIn } from "http-client/login";
+import { getMissionSummary } from "http-client/mission";
 import { useNavigate } from "react-router";
 import Header from "components/interface/header";
 import { NavGutter } from "components/interface/side-controls";
@@ -23,6 +24,7 @@ import { useMissionDocSelector } from "utils/useDocSelector";
 import { useRepo } from "@automerge/automerge-repo-react-hooks";
 import { useEffect, useState } from "react";
 import { LoadingOverlay } from "components/interface/_global-elements";
+import { ArchivedMissionMessage } from "components/page/archivedMissionMessage";
 import aegisTooltipStyles from "styles/aegis-tooltip.module.css";
 import type { LastEditedInfoLine } from "components/interface/_global-elements";
 
@@ -45,6 +47,8 @@ const Main: React.FunctionComponent = () => {
   );
 
   const [missionPerms, setMissionPerms] = useState(null);
+  // Read from the mission catalog so an archived mission's document is never loaded
+  const [isArchived, setIsArchived] = useState(false);
   const [storeIsPopulated, setStoreIsPopulated] = useState(false);
   const [hydrationError, setHydrationError] = useState<string | null>(null);
   const [hydrationAttempt, setHydrationAttempt] = useState(0);
@@ -73,9 +77,24 @@ const Main: React.FunctionComponent = () => {
   useEffect(() => {
     if (!intMissionId) return;
     (async () => {
-      // Get permissions
+      // Get permissions and the catalog archive status in parallel. If the catalog cannot be
+      // read, the mission loads normally and the document's archivedAt is checked instead.
       let missionPerms: Permission = null;
-      const response = await isLoggedIn();
+      const [response, missionIsArchived] = await Promise.all([
+        isLoggedIn(),
+        getMissionSummary(intMissionId).then(
+          (summaryResponse) =>
+            Boolean(summaryResponse.status === "success" && summaryResponse.data?.archivedAt),
+          (error): boolean => {
+            clientLogger.warning({
+              logId: "missionPage:loadMissionCatalogSummary:couldNotReadArchiveStatusFromCatalog",
+              missionId: intMissionId,
+              error: error instanceof Error ? error.message : String(error),
+            });
+            return false;
+          }
+        ),
+      ]);
       if (response.status !== "success") {
         navigate("/"); // Kick user out back to homepage
         return;
@@ -102,6 +121,7 @@ const Main: React.FunctionComponent = () => {
         page: "mission",
       });
 
+      setIsArchived(missionIsArchived);
       setMissionPerms(missionPerms);
     })();
   }, [dispatch, intMissionId, navigate]);
@@ -109,7 +129,7 @@ const Main: React.FunctionComponent = () => {
   // Populate the store only after permission check is done AND serverVersion is available.
   // This is to ensure we have the latest app before any audits are made or data is retrieved
   useEffect(() => {
-    if (!missionPerms || !isVersionChecked || !automergeRepo) return;
+    if (!missionPerms || isArchived || !isVersionChecked || !automergeRepo) return;
 
     let isCurrentHydration = true;
     (async () => {
@@ -158,6 +178,7 @@ const Main: React.FunctionComponent = () => {
     isVersionChecked,
     automergeRepo,
     missionPerms,
+    isArchived,
     dispatch,
     intMissionId,
     evaRefUuid,
@@ -200,7 +221,9 @@ const Main: React.FunctionComponent = () => {
 
   return (
     <>
-      {hydrationError && !storeIsPopulated ? (
+      {missionPerms && isArchived ? (
+        <ArchivedMissionMessage />
+      ) : hydrationError && !storeIsPopulated ? (
         <div
           role="alert"
           style={{ display: "grid", justifyItems: "center", gap: "1rem", padding: "2rem" }}
@@ -219,12 +242,7 @@ const Main: React.FunctionComponent = () => {
       ) : missionPerms && partialMission && storeIsPopulated ? (
         <>
           {partialMission.archivedAt ? (
-            <div className={styles.archivedBody}>
-              This mission has been archived. Please contact the EMSS team if you need to access it.
-              <div style={{ marginTop: "3rem" }}>
-                <img src="/images/EMSS.svg" alt="EMSS Logo" className={styles.emssLogo} />
-              </div>
-            </div>
+            <ArchivedMissionMessage />
           ) : (
             <div className={styles.page}>
               {/* Standard tooltip for displaying plain string content */}
