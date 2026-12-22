@@ -72,7 +72,8 @@ const ServerSocketStatus: React.FunctionComponent = () => {
         (data: ServerSocketStatus) => {
           setServerSocketStatus(data);
           setLastUpdatedAt(new Date().toISOString());
-        }
+        },
+        () => navigate("/")
       );
     });
     return () => {
