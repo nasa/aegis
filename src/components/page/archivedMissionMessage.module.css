@@ -1,0 +1,24 @@
+/* Fills the page height so the message and logo shrink to fit small windows instead of overflowing */
+.archivedBody {
+  box-sizing: border-box;
+  color: #ffffff;
+  font-size: clamp(1rem, 5vmin, 2rem);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(1rem, 6vmin, 3rem);
+  height: 100%;
+  text-align: center;
+  overflow: auto;
+}
+
+/* Shrinks with the remaining space and keeps its aspect ratio, up to 500px tall */
+.emssLogo {
+  flex: 0 1 auto;
+  height: 500px;
+  min-height: 0;
+  max-width: 100%;
+  object-fit: contain;
+}

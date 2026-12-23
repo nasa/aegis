@@ -101,7 +101,7 @@ for (const failVersion of [false, true]) {
 
     if (!failVersion) {
       // HTTP and Socket.IO stay live during the isolated document-transport failure.
-      expect((await page.request.get(`/api/v1/all?missionId=${mission.id}`)).ok()).toBe(true);
+      expect((await page.request.get(`/api/v1/missionCatalog/${mission.id}`)).ok()).toBe(true);
       const framesBefore = socketIoFrames;
       await expect.poll(() => socketIoFrames).toBeGreaterThan(framesBefore);
     }

@@ -41,22 +41,3 @@
      the viewport — let inner panes scroll instead */
   min-width: 0;
 }
-
-.archivedBody {
-  color: #ffffff;
-  font-size: 1.2rem;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-  text-align: center;
-  overflow-y: auto;
-}
-
-.emssLogo {
-  padding-top: 30px;
-  height: auto;
-  max-height: 500px;
-}
