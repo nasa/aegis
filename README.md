@@ -232,7 +232,7 @@ This is for doing local development when you don't have Docker installed on your
 This is for previewing AEGIS in a full docker setup as it would be configured on the pipeline
 
 1. Run Docker for production preview. This will start the service containers plus additional containers: `npm run docker:preview`
-2. Open [https://aegis-local.fit.nasa.gov](https://aegis-local.fit.nasa.gov) with your browser.
+2. Open [https://aegis-local.fit.nasa.gov](https://aegis-local.fit.nasa.gov) with your browser. nginx sends you to the shared EMSS auth service (`AUTH_HOST` in `env.config.ts`) to sign in with Launchpad, so this needs network access to that host.
 3. Due to an HSTS policy, the browser will display a security issue and will not let the page load. In chrome, type "thisisunsafe" on the page like a cheat code.
 
 To stop, run `sh appcompose preview down`.

@@ -494,6 +494,10 @@ deploy:artifactize-committed-files:
     - deploy:artifactize-committed-files
   stage: stageless
   timeout: 10 minutes
+  script:
+    - !reference [.emss-fitdock-deploy, script]
+    # Delete the data directory of the Redis container that AEGIS no longer runs.
+    - sudo rm -rf /d1/aegis/redis
 
 # Used by dev envs — does NOT require tests to pass (via docker:retag:dev)
 .deploy-template:dev:
@@ -504,6 +508,8 @@ deploy:artifactize-committed-files:
     - deploy:artifactize-committed-files
   stage: stageless
   timeout: 10 minutes
+  script:
+    - !reference [.deploy-template, script]
 
 deploy:argon:
   extends:
@@ -511,8 +517,6 @@ deploy:argon:
     - .argon-deploy
   when: manual
   before_script:
-    # This is currently our hack to change out a necessary var for Launchpad Auth
-    - sed -i "s/INSERT_SUBDOMAIN/argon-emss-dev/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/argon/g" .env
 
 deploy:carbon:
@@ -521,8 +525,6 @@ deploy:carbon:
     - .carbon-deploy
   when: manual
   before_script:
-    # This is currently our hack to change out a necessary var for Launchpad Auth
-    - sed -i "s/INSERT_SUBDOMAIN/carbon-emss-dev/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/carbon/g" .env
 
 deploy:gold:
@@ -531,8 +533,6 @@ deploy:gold:
     - .gold-deploy
   when: manual
   before_script:
-    # This is currently our hack to change out a necessary var for Launchpad Auth
-    - sed -i "s/INSERT_SUBDOMAIN/gold-emss-dev/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/gold/g" .env
 
 deploy:helium:
@@ -541,8 +541,6 @@ deploy:helium:
     - .helium-deploy
   when: manual
   before_script:
-    # This is currently our hack to change out a necessary var for Launchpad Auth
-    - sed -i "s/INSERT_SUBDOMAIN/helium-emss-dev/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/helium/g" .env
 
 deploy:iron:
@@ -551,8 +549,6 @@ deploy:iron:
     - .iron-deploy
   when: manual
   before_script:
-    # This is currently our hack to change out a necessary var for Launchpad Auth
-    - sed -i "s/INSERT_SUBDOMAIN/iron-emss-dev/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/iron/g" .env
 
 deploy:neon:
@@ -561,8 +557,6 @@ deploy:neon:
     - .neon-deploy
   when: manual
   before_script:
-    # This is currently our hack to change out a necessary var for Launchpad Auth
-    - sed -i "s/INSERT_SUBDOMAIN/neon-emss-dev/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/neon/g" .env
 
 deploy:oxygen:
@@ -571,8 +565,6 @@ deploy:oxygen:
     - .oxygen-deploy
   when: manual
   before_script:
-    # This is currently our hack to change out a necessary var for Launchpad Auth
-    - sed -i "s/INSERT_SUBDOMAIN/oxygen-emss-dev/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/oxygen/g" .env
 
 deploy:silver:
@@ -581,8 +573,6 @@ deploy:silver:
     - .silver-deploy
   when: manual
   before_script:
-    # This is currently our hack to change out a necessary var for Launchpad Auth
-    - sed -i "s/INSERT_SUBDOMAIN/silver-emss-dev/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/silver/g" .env
 
 deploy:tin:
@@ -593,9 +583,6 @@ deploy:tin:
   allow_failure: true
   when: manual
   before_script:
-    # This is currently our hack to change out a necessary var for Launchpad Auth.
-    # AWS EC2 dev servers are hosted under xi-emss.jsc.nasa.gov instead of fit.nasa.gov.
-    - sed -i "s/INSERT_SUBDOMAIN\.fit\.nasa\.gov/tin.xi-emss.jsc.nasa.gov/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/tin/g" .env
 
 deploy:uranium:
@@ -606,9 +593,6 @@ deploy:uranium:
   allow_failure: true
   when: manual
   before_script:
-    # This is currently our hack to change out a necessary var for Launchpad Auth.
-    # AWS EC2 dev servers are hosted under xi-emss.jsc.nasa.gov instead of fit.nasa.gov.
-    - sed -i "s/INSERT_SUBDOMAIN\.fit\.nasa\.gov/uranium.xi-emss.jsc.nasa.gov/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/uranium/g" .env
 
 deploy:xenon:
@@ -619,9 +603,6 @@ deploy:xenon:
   allow_failure: true
   when: manual
   before_script:
-    # This is currently our hack to change out a necessary var for Launchpad Auth.
-    # AWS EC2 dev servers are hosted under xi-emss.jsc.nasa.gov instead of fit.nasa.gov.
-    - sed -i "s/INSERT_SUBDOMAIN\.fit\.nasa\.gov/xenon.xi-emss.jsc.nasa.gov/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/xenon/g" .env
 
 deploy:zinc:
@@ -632,9 +613,6 @@ deploy:zinc:
   allow_failure: true
   when: manual
   before_script:
-    # This is currently our hack to change out a necessary var for Launchpad Auth.
-    # AWS EC2 dev servers are hosted under xi-emss.jsc.nasa.gov instead of fit.nasa.gov.
-    - sed -i "s/INSERT_SUBDOMAIN\.fit\.nasa\.gov/zinc.xi-emss.jsc.nasa.gov/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/zinc/g" .env
 
 deploy:int:
@@ -656,7 +634,6 @@ deploy:int:
   before_script:
     - chmod +x ./scripts/upgrade-db.sh
     - ./scripts/upgrade-db.sh
-    - sed -i "s/INSERT_SUBDOMAIN/aegis-int/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/int/g" .env
 
 # test-db-upgrade:gold:
@@ -671,7 +648,6 @@ deploy:int:
 #     - chmod +x ./scripts/upgrade-db.sh
 #     - ./scripts/upgrade-db.sh
 #   before_script:
-#     - sed -i "s/INSERT_SUBDOMAIN/gold-emss-dev/g" .env
 #     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/gold/g" .env
 
 deploy:prod:
@@ -694,5 +670,4 @@ deploy:prod:
   before_script:
     - chmod +x ./scripts/upgrade-db.sh
     - ./scripts/upgrade-db.sh
-    - sed -i "s/INSERT_SUBDOMAIN/aegis/g" .env
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/prod/g" .env

@@ -162,6 +162,8 @@ export default [
       "**/*.egg-info/**",
       // Vendored `@emss/*` stand-ins that emulate third-party packages; see emss-fallback/README.md.
       "emss-fallback/**",
+      // Files copied into the nginx image, including the njs script that runs inside nginx.
+      "docker/nginx/root/**",
     ],
   },
   ...fixupConfigRules(compat.extends("prettier", "plugin:react-hooks/recommended")),

@@ -58,7 +58,7 @@ test("health, version, time, and permitted diagnostics follow their service poli
   const metrics = await authorizedMetrics.text();
   expect(metrics).toContain("# HELP process_cpu_user_seconds_total");
   expect(metrics).not.toContain(emssToken as string);
-  expect(metrics).not.toMatch(/(?:SESSION_PASSWORD|DB_PASS|OAUTH2_PROXY_CLIENT_SECRET)=/);
+  expect(metrics).not.toMatch(/(?:SESSION_PASSWORD|DB_PASS)=/);
 
   const permittedDiagnostics = await request.get("/api/v1/socket/serverSocketStatus");
   expect(permittedDiagnostics.status()).toBe(200);
@@ -66,9 +66,7 @@ test("health, version, time, and permitted diagnostics follow their service poli
     visitorsData: unknown[];
   };
   expect(diagnosticBody.visitorsData).toEqual(expect.any(Array));
-  expect(JSON.stringify(diagnosticBody)).not.toMatch(
-    /(?:SESSION_PASSWORD|DB_PASS|OAUTH2_PROXY_CLIENT_SECRET)=/
-  );
+  expect(JSON.stringify(diagnosticBody)).not.toMatch(/(?:SESSION_PASSWORD|DB_PASS)=/);
 
   const anonymousContext = await browser.newContext({
     baseURL: "http://localhost:4000",

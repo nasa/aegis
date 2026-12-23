@@ -45,9 +45,8 @@ RUN rm -rf /usr/share/nginx/html/*
 # Copy built files to nginx root
 COPY --from=build /clientsrc/.local/vite/dist /usr/share/nginx/html
 
-# Nginx config files, auth setup, and static files
-COPY /docker/nginx/*.conf /etc/nginx/
-COPY ./docker/nginx/*.html /usr/share/nginx/html/
+# Nginx config files, auth setup templates, and static files, laid out by image destination
+COPY docker/nginx/root/ /
 
 # COG byte-range slice cache directory
 RUN mkdir -p /var/cache/nginx/cog && chown nginx:nginx /var/cache/nginx/cog

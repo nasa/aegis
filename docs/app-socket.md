@@ -64,7 +64,7 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
   Express throws `ERR_HTTP_HEADERS_SENT` and the API process exits. This crashed prod and gold on
   2026-11-24.
 - nginx rejects any `/api/socket/` request without `Upgrade: websocket` with a 400, as a second
-  layer of protection (`docker/nginx/nginx.conf`).
+  layer of protection (`docker/nginx/root/etc/nginx/nginx.conf`).
 - The default namespace runs the same `appSession` cookie-session middleware as the REST API
   (`server/express/appSession.ts`) as Socket.IO namespace middleware, so handlers can read
   `socket.request.session`. The Maestro and DUST namespaces use tokens and do not run it. The

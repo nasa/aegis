@@ -139,7 +139,7 @@ Log through `clientLogger` (`utils/logging/clientLogger`) in browser code and `s
 
 ## Dev Server CI Jobs
 
-Dev server runner tags, sudo password variables, environments and resource groups come from the `.<server>-deploy` / `.<server>-access` templates in `emss/gitlab-templates` (`/jobs/emss-shared-dev.gitlab-ci.yml`). Both includes of that project (root `.gitlab-ci.yml` and `run-on-commits.gitlab-ci.yml`) must use the same `ref`. Each dev server has `deploy:<server>`, `z:db-import:<server>`, `z:db-export:<server>`, `z:logs:<server>`, `z:restart-containers:<server>`, `setup-load-test:<server>` and `run-load-test:<server>` jobs. Servers on `fit.nasa.gov` are `<server>-emss-dev.fit.nasa.gov`. The AWS EC2 servers (tin, uranium, xenon, zinc) are `<server>.xi-emss.jsc.nasa.gov`, so their deploy jobs replace the whole `INSERT_SUBDOMAIN.fit.nasa.gov` host in `.env`. Load-test jobs take the full host in `SERVER_HOST`. The AWS `.<server>-deploy` templates (from `2.11.0`) set `allow_failure: exit_codes: [35]`, which replaces the `allow_failure: true` default for manual jobs and leaves the pipeline blocked, so the `deploy`, `z:db-import` and `setup-load-test` jobs for those servers set `allow_failure: true`.
+Dev server runner tags, sudo password variables, environments and resource groups come from the `.<server>-deploy` / `.<server>-access` templates in `emss/gitlab-templates` (`/jobs/emss-shared-dev.gitlab-ci.yml`). Both includes of that project (root `.gitlab-ci.yml` and `run-on-commits.gitlab-ci.yml`) must use the same `ref`. Each dev server has `deploy:<server>`, `z:db-import:<server>`, `z:db-export:<server>`, `z:logs:<server>`, `z:restart-containers:<server>`, `setup-load-test:<server>` and `run-load-test:<server>` jobs. Servers on `fit.nasa.gov` are `<server>-emss-dev.fit.nasa.gov`; the AWS EC2 servers (tin, uranium, xenon, zinc) are `<server>.xi-emss.jsc.nasa.gov`. Load-test jobs take the full host in `SERVER_HOST`. The AWS `.<server>-deploy` templates (from `2.11.0`) set `allow_failure: exit_codes: [35]`, which replaces the `allow_failure: true` default for manual jobs and leaves the pipeline blocked, so the `deploy`, `z:db-import` and `setup-load-test` jobs for those servers set `allow_failure: true`.
 
 ## Before Finishing a Merge Request
 
@@ -247,6 +247,17 @@ The following type declaration files define the contract between AEGIS and the e
 
 - **Automerge repo** network adapter mounts at `/api/automergeSocket/` via WebSocket upgrade, using a custom `PostgresStorageAdapter` to persist documents to PostgreSQL.
 - **Authentication** is delegated to `@emss/oauth2-proxy-backend`; secrets and environment config come from `env.secret.ts` (gitignored) and dotenv.
+
+### Shared Authentication (Launchpad)
+
+AEGIS does not run its own oauth2-proxy. nginx sends every `auth_request` to the shared EMSS oauth2-proxy (`emss/auth`) at `https://${AUTH_HOST}`, which owns the Launchpad login for all EMSS apps (CODA and Talkybot use the same service).
+
+- **Configuration** — `AUTH_HOST` (`emss-auth.fit.nasa.gov`) and `AUTH_COOKIE_NAME` (`EMSS_SESSION`) are set in `env.config.ts` and passed to the nginx container by `docker-compose.yml`. Every environment uses the production auth service, so dev servers and int sign in with production Launchpad identities.
+- **nginx files** — `docker/nginx/root/` mirrors the image filesystem and is copied to `/` by the nginx Dockerfile. `etc/nginx/templates/setup-auth.conf.template` (the `/oauth2/*`, `/login`, `/logout`, `/is-logged-in` routes) and `route-require-auth.conf.template` (included by every protected location) are rendered into `/etc/nginx/conf.d/` at container start by the nginx image entrypoint, which substitutes only environment variables that are set. Include the rendered `/etc/nginx/conf.d/*.conf` paths from `nginx.conf`, not the templates.
+- **Sign-in redirect** — a protected request without a session returns 401 from the shared proxy; `@error401` in `nginx.conf` redirects to `/oauth2/sign_in?rd=<full request URL>`. The URL is percent-encoded by the njs function in `etc/nginx/rd.js` so a query string containing `&` is not cut short. Launchpad redirects back to the shared proxy only, which then returns the browser to the `rd` URL, so new AEGIS hosts need no Launchpad registration. The shared proxy accepts `rd` hosts under `*.fit.nasa.gov` and `*.xi-emss.jsc.nasa.gov`.
+- **Session cookie** — `EMSS_SESSION` is set on `.nasa.gov`, so one login covers every EMSS app. It is separate from the AEGIS app login cookie (`aegis-session`).
+- **User identity** — for locations that include `route-require-auth.conf`, nginx forwards the Launchpad JWT to the API as `X-Access-Token`; `getUser` (`src/packages/getUser.ts`) decodes it with `getUserFromJWT`. Only `/api/v1/user/current` and `/api/v1/log/from-client` receive it; the rest of `/api/v1/` is not behind nginx auth and uses the AEGIS app session or tokens.
+- **Local development** — `npm run dev` does not use nginx; `MOCK_USER=true` supplies a mock Launchpad user. `npm run docker:preview` uses the shared proxy, so it needs network access to `AUTH_HOST` and a real Launchpad login.
 
 ### Automerge Socket Epoch Gate (`serverEpochUuid`)
 
