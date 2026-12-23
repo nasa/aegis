@@ -58,6 +58,7 @@ const app: Application = express();
 
 app.use((_req, res, next) => {
   const release = retainMissionDocuments();
+  res.locals.releaseMissionDocuments = release;
   res.once("finish", release);
   res.once("close", release);
   next();

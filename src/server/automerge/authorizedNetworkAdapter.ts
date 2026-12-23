@@ -3,11 +3,12 @@ import WebSocket, { type WebSocketServer } from "isomorphic-ws";
 import type { IncomingMessage, Server as HttpServer } from "http";
 import type { Request, Response } from "express";
 import { cbor } from "@automerge/automerge-repo/slim";
-import type { DocumentId, Message } from "@automerge/automerge-repo/slim";
+import type { DocHandle, DocumentId, Message, PeerId } from "@automerge/automerge-repo/slim";
 import { decodeSyncMessage } from "@automerge/automerge/slim";
 import { App_User_db, Doc_Listing_db } from "server/database/models/_allModels";
 import { appSession } from "server/express/appSession";
 import { globalValues } from "server/express/global";
+import { missionIsArchivedInCatalog } from "server/automerge/missionCatalog";
 import { hasPerms } from "utils/permissions";
 import { serverLogger } from "utils/logging/serverLogger";
 
@@ -159,15 +160,16 @@ export const attachAutomergeUpgradeHandler = (
  * sync socket. Each connection is bound to an authenticated {@link AppUser} snapshot (see
  * {@link AuthorizedNetworkAdapter.authorize}) and every message carrying a `documentId` is checked
  * against the mission's permissions in `Doc_Listing_db`. Users without view permission receive
- * `doc-unavailable`; view-only users may read and sync but cannot push changes (their socket is
- * closed with 1008) and cannot publish ephemeral messages. Editing or deleting a user closes that
- * user's sockets so a revoked permission does not outlive the change.
+ * `doc-unavailable`, as do messages for archived missions; view-only users may read and sync but
+ * cannot push changes (their socket is closed with 1008) and cannot publish ephemeral messages.
+ * Editing or deleting a user closes that user's sockets so a revoked permission does not outlive
+ * the change.
  */
 export class AuthorizedNetworkAdapter extends NodeWSServerAdapter {
   /** The authenticated user for each socket, fixed for the connection's lifetime. */
   #authorizedUsers = new WeakMap<WebSocket, AppUser>();
-  /** Per-socket cache of per-document permission lookups; the database is hit at most once per document per socket. */
-  #permissionCaches = new WeakMap<WebSocket, Map<string, Promise<Permission["permissions"]>>>();
+  /** Per-socket cache of per-document permission lookups (null for an unknown document); the database is hit at most once per document per socket. */
+  #permissionCaches = new WeakMap<WebSocket, Map<string, Promise<Permission | null>>>();
   /** Per-socket promise queue serializing message processing so messages stay in the order they arrived. */
   #messageQueues = new WeakMap<WebSocket, Promise<void>>();
   /** Open sockets of each persisted user, so editing or deleting the user can close them. */
@@ -332,16 +334,8 @@ export class AuthorizedNetworkAdapter extends NodeWSServerAdapter {
     const permission = await this.#permissionFor(socket, documentId, appUser);
     // The socket may have been closed during the lookup, for example because the user was edited.
     if (socket.readyState !== WebSocket.OPEN) return;
-    if (!permission.view) {
-      const senderId = this.peerId;
-      if (senderId) {
-        this.send({
-          type: "doc-unavailable",
-          documentId,
-          senderId,
-          targetId: message.senderId,
-        });
-      }
+    if (!permission?.permissions.view) {
+      this.#sendDocUnavailable(documentId, message.senderId);
       serverLogger.warning({
         logId: "server:authorizedNetworkAdapter:refusedDocumentMessageMissingViewPermission",
         logValue: `Refused access to document ${documentId} for peer ${message.senderId}: no view permission for the associated mission, or the document is unknown.`,
@@ -350,7 +344,20 @@ export class AuthorizedNetworkAdapter extends NodeWSServerAdapter {
       return;
     }
 
-    if (!permission.edit) {
+    if (await this.#documentIsArchived(documentId, permission.missionId)) {
+      // The socket may have been closed during the catalog lookup.
+      if (socket.readyState !== WebSocket.OPEN) return;
+      this.#sendDocUnavailable(documentId, message.senderId);
+      serverLogger.info({
+        logId: "server:authorizedNetworkAdapter:refusedDocumentMessageForArchivedMission",
+        logValue: `Refused access to document ${documentId} for peer ${message.senderId}: the mission is archived.`,
+        appUsername: appUser.username,
+        missionId: permission.missionId,
+      });
+      return;
+    }
+
+    if (!permission.permissions.edit) {
       if (message.type === "sync" || message.type === "request") {
         const decoded = decodeSyncMessage(message.data as Uint8Array);
         if (decoded.changes.length > 0) {
@@ -372,11 +379,30 @@ export class AuthorizedNetworkAdapter extends NodeWSServerAdapter {
     super.receiveMessage(messageBytes, socket);
   }
 
+  /** Tells the peer the server will not sync this document. */
+  #sendDocUnavailable(documentId: DocumentId, targetId: PeerId): void {
+    const senderId = this.peerId;
+    if (!senderId) return;
+    this.send({ type: "doc-unavailable", documentId, senderId, targetId });
+  }
+
+  /**
+   * Reads the archive status from the loaded document when there is one, since it changes there
+   * first, and otherwise from the catalog. Not cached, so archiving or unarchiving takes effect on
+   * the next message without invalidating anything.
+   */
+  async #documentIsArchived(documentId: DocumentId, missionId: number): Promise<boolean> {
+    const handle = globalValues.automergeRepo?.handles[documentId] as
+      DocHandle<Mission> | undefined;
+    if (handle?.isReady()) return Boolean(handle.doc().archivedAt);
+    return missionIsArchivedInCatalog(missionId);
+  }
+
   async #permissionFor(
     socket: WebSocket,
     documentId: DocumentId,
     appUser: AppUser
-  ): Promise<Permission["permissions"]> {
+  ): Promise<Permission | null> {
     let cache = this.#permissionCaches.get(socket);
     if (!cache) {
       cache = new Map();
@@ -390,20 +416,20 @@ export class AuthorizedNetworkAdapter extends NodeWSServerAdapter {
     return cached;
   }
 
-  async #lookupPermission(
-    documentId: DocumentId,
-    appUser: AppUser
-  ): Promise<Permission["permissions"]> {
+  async #lookupPermission(documentId: DocumentId, appUser: AppUser): Promise<Permission | null> {
     // A document id that is not in the listing is treated as no permission.
     const listing = await globalValues.orm.em
       .fork()
       .findOne(Doc_Listing_db, { automergeUrl: `automerge:${documentId}` });
     if (!listing) {
-      return { view: false, edit: false };
+      return null;
     }
     return {
-      view: hasPerms({ missionId: listing.missionId, permission: "view", appUser }),
-      edit: hasPerms({ missionId: listing.missionId, permission: "edit", appUser }),
+      missionId: listing.missionId,
+      permissions: {
+        view: hasPerms({ missionId: listing.missionId, permission: "view", appUser }),
+        edit: hasPerms({ missionId: listing.missionId, permission: "edit", appUser }),
+      },
     };
   }
 }

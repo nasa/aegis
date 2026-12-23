@@ -6,15 +6,11 @@ import {
   reconnectAutomergeSocket,
 } from "client/automerge-network-adapter";
 import type * as automergeNetworkAdapter from "client/automerge-network-adapter";
+// The mission harness replaces this with a mock.
 import { reconnectClientSocket } from "utils/clientSocketHelpers";
-import type * as clientSocketHelpers from "utils/clientSocketHelpers";
 
 // Both socket servers read the session once, from the handshake, so login reconnects both sockets
 // and logout/rejected login pause the Automerge socket so logged-out tabs do not retry 401s.
-vi.mock("utils/clientSocketHelpers", async (importOriginal) => ({
-  ...(await importOriginal<typeof clientSocketHelpers>()),
-  reconnectClientSocket: vi.fn(),
-}));
 vi.mock("client/automerge-network-adapter", async (importOriginal) => ({
   ...(await importOriginal<typeof automergeNetworkAdapter>()),
   reconnectAutomergeSocket: vi.fn(),

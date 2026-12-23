@@ -174,6 +174,10 @@ const upgradeRequest = (headers: Record<string, string>): IncomingMessage => {
 
 describe("AuthorizedNetworkAdapter", () => {
   let findOne: ReturnType<typeof vi.fn>;
+  /** Mission ids whose catalog row is archived. */
+  let archivedInCatalog: Set<number>;
+  /** Documents the server repo has loaded, with their archive timestamp. */
+  let loadedDocuments: Record<string, { archivedAt: number | null }>;
   let wss: WebSocketServer;
   let adapter: AuthorizedNetworkAdapter;
 
@@ -191,13 +195,32 @@ describe("AuthorizedNetworkAdapter", () => {
   };
 
   beforeEach(() => {
-    findOne = vi.fn(async (_model: unknown, where: { automergeUrl?: string }) => {
-      const listing = DOC_LISTINGS[where.automergeUrl ?? ""];
-      return listing ? { ...listing } : null;
-    });
+    archivedInCatalog = new Set();
+    loadedDocuments = {};
+    findOne = vi.fn(
+      async (_model: unknown, where: { automergeUrl?: string; missionId?: number }) => {
+        // Catalog lookups query by mission id; listing lookups query by automerge url.
+        if (where.missionId !== undefined) {
+          return { summary: { archivedAt: archivedInCatalog.has(where.missionId) ? 1 : null } };
+        }
+        const listing = DOC_LISTINGS[where.automergeUrl ?? ""];
+        return listing ? { ...listing } : null;
+      }
+    );
     globalValues.orm = {
       em: { fork: () => ({ findOne }) },
     } as unknown as GlobalValues["orm"];
+    globalValues.automergeRepo = {
+      handles: new Proxy(
+        {},
+        {
+          get: (_target, documentId: string) =>
+            loadedDocuments[documentId]
+              ? { isReady: () => true, doc: () => loadedDocuments[documentId] }
+              : undefined,
+        }
+      ),
+    } as unknown as GlobalValues["automergeRepo"];
     wss = new WebSocketServer({ noServer: true });
     adapter = new AuthorizedNetworkAdapter(wss);
     adapter.connect(SERVER_PEER);
@@ -309,8 +332,9 @@ describe("AuthorizedNetworkAdapter", () => {
       documentMessageBytes("ephemeral", "viewer-peer", VIEW_ONLY_DOC, new Uint8Array([1, 2, 3])),
       socket
     );
-    // Give the queue a chance to process before asserting nothing was forwarded.
-    await vi.waitFor(() => expect(findOne).toHaveBeenCalledTimes(1));
+    // Give the queue a chance to process (listing, then catalog lookup) before asserting nothing
+    // was forwarded.
+    await vi.waitFor(() => expect(findOne).toHaveBeenCalledTimes(2));
     expect(messageSpy).not.toHaveBeenCalled();
     expect(socket.close).not.toHaveBeenCalled();
   });
@@ -439,7 +463,8 @@ describe("AuthorizedNetworkAdapter", () => {
     expect(messageSpy).not.toHaveBeenCalled();
   });
 
-  it("hits the database only once per socket per document", async () => {
+  it("hits the database only once per socket per document while the document is loaded", async () => {
+    loadedDocuments[VIEW_ONLY_DOC] = { archivedAt: null };
     const socket = connectSocket(viewer);
     await join(socket, "viewer-peer");
     for (const type of ["sync", "sync", "request"] as const) {
@@ -450,6 +475,74 @@ describe("AuthorizedNetworkAdapter", () => {
     }
     await vi.waitFor(() => expect(findOne).toHaveBeenCalledTimes(1));
     expect(findOne).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses an archived mission's document from the catalog when the document is not loaded", async () => {
+    archivedInCatalog.add(101);
+    const messageSpy = vi.fn();
+    adapter.on("message", messageSpy);
+    const socket = connectSocket(editor);
+    await join(socket, "editor-peer");
+    adapter.receiveMessage(
+      documentMessageBytes("request", "editor-peer", VIEWABLE_DOC, createEmptySyncMessage()),
+      socket
+    );
+    await vi.waitFor(() => expect(socket.send).toHaveBeenCalled());
+    expect(messageSpy).not.toHaveBeenCalled();
+    expect(socket.close).not.toHaveBeenCalled();
+    expect(decodeSentMessages(socket).find((m) => m.type === "doc-unavailable")).toMatchObject({
+      documentId: VIEWABLE_DOC,
+      targetId: "editor-peer",
+    });
+  });
+
+  it("reads the archive status from a loaded document instead of the catalog", async () => {
+    // The catalog lags the document while an archive or unarchive is being saved.
+    archivedInCatalog.add(102);
+    loadedDocuments[VIEW_ONLY_DOC] = { archivedAt: null };
+    loadedDocuments[VIEWABLE_DOC] = { archivedAt: 1 };
+    const messageSpy = vi.fn();
+    adapter.on("message", messageSpy);
+    const socket = connectSocket(editor);
+    await join(socket, "editor-peer");
+    adapter.receiveMessage(
+      documentMessageBytes("sync", "editor-peer", VIEWABLE_DOC, createEmptySyncMessage()),
+      socket
+    );
+    adapter.receiveMessage(
+      documentMessageBytes("sync", "editor-peer", VIEW_ONLY_DOC, createEmptySyncMessage()),
+      socket
+    );
+    await vi.waitFor(() => expect(messageSpy).toHaveBeenCalledTimes(1));
+    expect(messageSpy).toHaveBeenCalledWith(expect.objectContaining({ documentId: VIEW_ONLY_DOC }));
+    expect(decodeSentMessages(socket).find((m) => m.type === "doc-unavailable")).toMatchObject({
+      documentId: VIEWABLE_DOC,
+    });
+  });
+
+  it("refuses the next message on an open socket once the document is archived", async () => {
+    loadedDocuments[VIEWABLE_DOC] = { archivedAt: null };
+    const messageSpy = vi.fn();
+    adapter.on("message", messageSpy);
+    const socket = connectSocket(editor);
+    await join(socket, "editor-peer");
+    adapter.receiveMessage(
+      documentMessageBytes("sync", "editor-peer", VIEWABLE_DOC, createChangedSyncMessage()),
+      socket
+    );
+    await vi.waitFor(() => expect(messageSpy).toHaveBeenCalledTimes(1));
+
+    loadedDocuments[VIEWABLE_DOC] = { archivedAt: 1 };
+    adapter.receiveMessage(
+      documentMessageBytes("sync", "editor-peer", VIEWABLE_DOC, createChangedSyncMessage()),
+      socket
+    );
+    await vi.waitFor(() => expect(socket.send).toHaveBeenCalled());
+    expect(messageSpy).toHaveBeenCalledTimes(1);
+    expect(socket.close).not.toHaveBeenCalled();
+    expect(decodeSentMessages(socket).find((m) => m.type === "doc-unavailable")).toMatchObject({
+      documentId: VIEWABLE_DOC,
+    });
   });
 });
 

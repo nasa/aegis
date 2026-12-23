@@ -28,6 +28,7 @@ import type {
   MaestroVisitor,
 } from "./types/socketioMaestro";
 import type { MDAU } from "./types/mdau";
+import { missionIsArchivedInCatalog } from "server/automerge/missionCatalog";
 
 /**
  * Disconnects that were requested by the client or the server. Every other reason
@@ -132,6 +133,28 @@ export const setupMaestroNamespace = (
           maestroVisitor.socketId = socket.id;
           maestroVisitors.push(maestroVisitor);
 
+          // Checked after joining the room: an archive that finishes first is in the catalog, and one
+          // that finishes later disconnects this socket. The disconnect handler removes the visitor.
+          let archiveCheckFailure: string | null = null;
+          try {
+            if (await missionIsArchivedInCatalog(missionId))
+              archiveCheckFailure = "Mission is archived";
+          } catch (error) {
+            archiveCheckFailure = `Could not check whether mission ${missionId} is archived`;
+            serverLogger.error(
+              {
+                logId: "socket-maestro-v2:missionJoin:failedToReadMissionArchiveStatusFromCatalog",
+                logValue: `missionJoin - could not read the archive status of mission ${missionId}`,
+              },
+              error instanceof Error ? error : new Error(String(error))
+            );
+          }
+          if (archiveCheckFailure) {
+            callback?.({ status: "error", message: archiveCheckFailure });
+            socket.disconnect();
+            return;
+          }
+
           // Attach automerge listener for this mission if not already attached
           // The listener will be removed when the last maestro visitor for this mission disconnects
           await addMaestroDocListenerForMission(missionId);
@@ -230,6 +253,11 @@ export const setupMaestroNamespace = (
           return;
         }
         try {
+          if (await missionIsArchivedInCatalog(missionId)) {
+            callback({ status: "error", message: "Mission is archived" });
+            socket.disconnect();
+            return;
+          }
           const data = await RequestContext.create(globalValues.orm.em, () =>
             buildAegisSliceForMaestro(missionId)
           );

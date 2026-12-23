@@ -49,6 +49,11 @@ vi.mock("server/express/routes/docListing", () => ({
   getAutomergeDocListing: mockGetAutomergeDocListing,
 }));
 
+vi.mock(import("server/automerge/missionCatalog"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  missionIsArchivedInCatalog: vi.fn().mockResolvedValue(false),
+}));
+
 vi.mock("server/express/routes/missionAutomerge", async () => {
   const actual = await vi.importActual("server/express/routes/missionAutomerge");
   return { ...actual, getAutomergeMissions: mockGetAutomergeMissions };

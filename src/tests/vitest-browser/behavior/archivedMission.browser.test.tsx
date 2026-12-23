@@ -119,6 +119,42 @@ test.describe("Archived missions", () => {
       .not.toBeInTheDocument();
   });
 
+  test("mission page shows the archived message when the server announces the archive", async ({
+    page,
+    mission,
+  }) => {
+    await mission.open();
+    await expect
+      .element(page.getByLabelText("missionNameHeader", { exact: true }))
+      .toBeInTheDocument();
+
+    // Another mission's announcement does not affect this page.
+    await mission.emitServerSocketEvent("missionArchived", mission.id + 1);
+    await expect.element(page.getByText(/This mission has been archived/)).not.toBeInTheDocument();
+
+    // The document is not changed, as when the archive change never reached this tab by sync.
+    await mission.emitServerSocketEvent("missionArchived", mission.id);
+    await expect.element(page.getByText(/This mission has been archived/)).toBeVisible();
+    await expect
+      .element(page.getByLabelText("missionNameHeader", { exact: true }))
+      .not.toBeInTheDocument();
+    expect((await mission.read()).archivedAt).toBeNull();
+  });
+
+  test("dashboard shows the archived message when the server announces the archive", async ({
+    page,
+    mission,
+  }) => {
+    await mission.openDashboard();
+
+    await mission.emitServerSocketEvent("missionArchived", mission.id);
+
+    await expect.element(page.getByText(/This mission has been archived/)).toBeVisible();
+    await expect
+      .element(page.getByText("No EVA is currently running.", { exact: true }))
+      .not.toBeInTheDocument();
+  });
+
   test("dashboard shows the archived message from the document when the catalog summary cannot be read", async ({
     page,
     mission,

@@ -524,7 +524,6 @@ describe("addDustDocListenerForMission", () => {
       find: vi.fn().mockResolvedValue(mockDocHandle),
     } as never;
     mockGetAutomergeDocListing.mockResolvedValue([{ automergeUrl: "automerge://test-url" }]);
-    // A visitor must be present or setup intentionally abandons itself.
     globalValues.dustV1.visitorData[MISSION_ID] = [
       { socketId: "socket1", name: "Vitest Dust", connectedAt: Date.now() },
     ];
@@ -745,6 +744,33 @@ describe("addDustDocListenerForMission", () => {
     expect(globalValues.dustV1.docListeners.has(MISSION_ID)).toBe(false);
     expect(globalValues.dustV1.docHandles.has(MISSION_ID)).toBe(false);
   });
+
+  it.each(["resolve", "reject"])(
+    "keeps the replacement listener when a cancelled find ends with %s",
+    async (outcome) => {
+      let finishOldLookup: () => void;
+      const find = vi.mocked(globalValues.automergeRepo.find);
+      find.mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            finishOldLookup = () =>
+              outcome === "resolve"
+                ? resolve(mockDocHandle as never)
+                : reject(new Error("Cancelled lookup"));
+          })
+      );
+      const firstJoin = addDustDocListenerForMission(MISSION_ID);
+      await vi.waitFor(() => expect(find).toHaveBeenCalled());
+      cleanupDust(MISSION_ID);
+      await addDustDocListenerForMission(MISSION_ID);
+      const replacement = globalValues.dustV1.docListeners.get(MISSION_ID);
+      finishOldLookup();
+      await firstJoin;
+      expect(mockDocHandle.on).toHaveBeenCalledTimes(1);
+      expect(globalValues.dustV1.docListeners.get(MISSION_ID)).toBe(replacement);
+      expect(globalValues.dustV1.docHandles.get(MISSION_ID)).toBe(mockDocHandle);
+    }
+  );
 });
 
 // ─── cleanupDust ───────────────────────────────────────────────────────────────

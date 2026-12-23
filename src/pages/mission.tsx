@@ -25,6 +25,7 @@ import { useRepo } from "@automerge/automerge-repo-react-hooks";
 import { useEffect, useState } from "react";
 import { LoadingOverlay } from "components/interface/_global-elements";
 import { ArchivedMissionMessage } from "components/page/archivedMissionMessage";
+import { getClientSocket } from "utils/clientSocketHelpers";
 import aegisTooltipStyles from "styles/aegis-tooltip.module.css";
 import type { LastEditedInfoLine } from "components/interface/_global-elements";
 
@@ -47,7 +48,8 @@ const Main: React.FunctionComponent = () => {
   );
 
   const [missionPerms, setMissionPerms] = useState(null);
-  // Read from the mission catalog so an archived mission's document is never loaded
+  // Read from the mission catalog so an archived mission's document is never loaded, and set by
+  // the server's missionArchived event while the page is open
   const [isArchived, setIsArchived] = useState(false);
   const [storeIsPopulated, setStoreIsPopulated] = useState(false);
   const [hydrationError, setHydrationError] = useState<string | null>(null);
@@ -177,6 +179,20 @@ const Main: React.FunctionComponent = () => {
     rexUuid,
     hydrationAttempt,
   ]);
+
+  // The server sends this to tabs in the mission room when the mission is archived, including a
+  // tab that rejoins the room later, so it also covers tabs whose Automerge sync missed archivedAt.
+  useEffect(() => {
+    if (!intMissionId) return;
+    const socket = getClientSocket();
+    const handleMissionArchived = (archivedMissionId: number) => {
+      if (archivedMissionId === intMissionId) setIsArchived(true);
+    };
+    socket.on("missionArchived", handleMissionArchived);
+    return () => {
+      socket.off("missionArchived", handleMissionArchived);
+    };
+  }, [intMissionId]);
 
   useEffect(() => {
     // update session storage information. File requests read the mission id from here

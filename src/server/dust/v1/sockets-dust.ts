@@ -10,6 +10,7 @@ import remove from "lodash/remove";
 import { RequestContext } from "@mikro-orm/postgresql";
 import type { DefaultEventsMap, Server } from "socket.io";
 import { globalValues } from "../../express/global";
+import { missionIsArchivedInCatalog } from "server/automerge/missionCatalog";
 import { dustTokenIsValid, emssTokenIsValid } from "utils/permissions";
 import {
   addDustDocListenerForMission,
@@ -83,6 +84,28 @@ export const setupDustNamespace = (
       dustVisitor.socketId = socket.id;
       dustVisitors.push(dustVisitor);
 
+      // Checked after joining the room: an archive that finishes first is in the catalog, and one
+      // that finishes later disconnects this socket. The disconnect handler removes the visitor.
+      let archiveCheckFailure: string | null = null;
+      try {
+        if (await missionIsArchivedInCatalog(missionId))
+          archiveCheckFailure = "Mission is archived";
+      } catch (error) {
+        archiveCheckFailure = `Could not check whether mission ${missionId} is archived`;
+        serverLogger.error(
+          {
+            logId: "socket-dust-v1:missionJoin:failedToReadMissionArchiveStatusFromCatalog",
+            logValue: `missionJoin - could not read the archive status of mission ${missionId}`,
+          },
+          error instanceof Error ? error : new Error(String(error))
+        );
+      }
+      if (archiveCheckFailure) {
+        callback?.({ status: "error", message: archiveCheckFailure });
+        socket.disconnect();
+        return;
+      }
+
       // Attach automerge listener for this mission if not already attached
       // The listener will be removed when the last dust visitor for this mission disconnects
       try {
@@ -130,6 +153,11 @@ export const setupDustNamespace = (
       }
 
       try {
+        if (await missionIsArchivedInCatalog(missionId)) {
+          callback({ status: "error", message: "Mission is archived" });
+          socket.disconnect();
+          return;
+        }
         const data = await RequestContext.create(globalValues.orm.em, () =>
           getEverythingForDust(missionId)
         );

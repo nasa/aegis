@@ -36,6 +36,10 @@ vi.mock("server/express/routes/docListing", () => ({
   getAutomergeDocListing: mockGetAutomergeDocListing,
 }));
 
+vi.mock("server/automerge/missionCatalog", () => ({
+  missionIsArchivedInCatalog: vi.fn().mockResolvedValue(false),
+}));
+
 import {
   getDustSocketRoomName,
   getMissionIdFromDustSocketRoomName,

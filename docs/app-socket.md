@@ -25,6 +25,8 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
     `/versionCheck` on mismatch, except when already on that page), `statusFromServer`, and the
     visitor messages below.
   - `NotificationBannerBar`: `bannersChanged` and manager `reconnect`.
+  - The mission page and dashboard: `missionArchived` (payload: mission id). When it matches the
+    page's mission, the page shows the archived message.
   - Admin pages `serverSocketStatus`, `maestroV2`, `dustV1`: after `isLoggedIn()` confirms a super
     admin, call `joinInspectorRoom`, which sends `inspectorJoin` now (if connected) and on every
     reconnect, and sends `inspectorLeave` on cleanup. It reports `connected` only when the
@@ -53,6 +55,10 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
   only on `/mission/:id` and `/dashboard/:id`, and only once `missionPerms.missionId` matches the
   route's mission, so a visitor is never counted with another mission's permission.
 - The server re-sends a `visitorJoin` without resetting page, mission, or `connectedAt`.
+- After `visitorPageChange` joins a mission room, the server reads the mission's catalog row. If
+  the mission is archived, it removes the socket from the room, clears its mission, and sends
+  `missionArchived`. Archiving a mission sends `missionArchived` to everyone in the room and then
+  empties it.
 
 ## HTTP server (`server/express/httpServer.ts`)
 

@@ -45,6 +45,7 @@ export const addMaestroDocListenerForMission = async (missionId: number): Promis
   try {
     // Get automerge doc handle
     const automergeListing = (await getAutomergeDocListing([missionId]))[0];
+    if (globalValues.maestroV2.docListeners.get(missionId) !== reservation) return;
     const missionDocHandle = await globalValues.automergeRepo.find<Mission>(
       automergeListing.automergeUrl as DocumentId
     );

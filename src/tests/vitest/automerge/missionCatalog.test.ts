@@ -396,7 +396,7 @@ test("a failed summary creation is not remembered as indexed and retries on the 
 });
 
 test("archive endpoint enforces permissions and publishes its summary before responding", async () => {
-  await createMission();
+  const handle = await createMission();
   const request = () => supertest(app).post("/api/v1/missionAutomerge/archive");
   expect((await request().send({ missionId: ids[0], archive: true })).statusCode).toBe(401);
   expect(
@@ -414,6 +414,8 @@ test("archive endpoint enforces permissions and publishes its summary before res
     ).statusCode
   ).toBe(200);
   expect(await getMissionSummaries(ids)).toEqual([]);
+  expect(repo.handles[handle.documentId]).toBeUndefined();
+  expect(await missionCatalog.missionIsArchivedInCatalog(ids[0])).toBe(true);
   expect(
     (
       await request()
@@ -422,6 +424,36 @@ test("archive endpoint enforces permissions and publishes its summary before res
     ).statusCode
   ).toBe(200);
   expect(await getMissionSummaries(ids)).toHaveLength(1);
+  expect(await missionCatalog.missionIsArchivedInCatalog(ids[0])).toBe(false);
+});
+
+test("archiving keeps a running mission's handle until an in-flight write finishes", async () => {
+  const rex = generateBlankRex({ isRunning: true, evaUuid: "eva" });
+  const handle = await createMission({ rexes: { [rex.uuid]: rex } });
+  const runtime = startMissionCatalogRuntime(repo, storage);
+  const release = retainMissionDocuments();
+  try {
+    await supertest(app)
+      .post("/api/v1/missionAutomerge/archive")
+      .set("emss-token", process.env.EMSS_TOKEN)
+      .send({ missionId: ids[0], archive: true })
+      .expect(200);
+    expect(handle.doc().archivedAt).toBeGreaterThan(0);
+    expect(await missionCatalog.missionIsArchivedInCatalog(ids[0])).toBe(true);
+    await runtime.refresh();
+    expect(repo.handles[handle.documentId]).toBe(handle);
+    handle.change((mission) => {
+      mission.name = "Last in-flight write";
+    });
+    release();
+    await runtime.refresh();
+    expect(repo.handles[handle.documentId]).toBeUndefined();
+    expect((await repo.find<Mission>(handle.url)).doc().name).toBe("Last in-flight write");
+    expect((await getMissionSummaries(ids, true))[0].name).toBe("Last in-flight write");
+  } finally {
+    release();
+    await runtime.stop();
+  }
 });
 
 test("one-time population resumes missing summaries and repeated startup loads no documents", async () => {
@@ -623,6 +655,7 @@ test("startup preloads running REX missions, including paused PET clocks, from t
   const rex = generateBlankRex({ evaUuid: "retention-eva", isRunning: true, petRunning: false });
   const active = await createMission({ rexes: { [rex.uuid]: rex } });
   const idle = await createMission();
+  const archived = await createMission({ archivedAt: 123, rexes: { [rex.uuid]: rex } });
   const runningListings = (await missionCatalog.getRunningMissionListings()).filter((m) =>
     ids.includes(m.missionId)
   );
@@ -635,6 +668,7 @@ test("startup preloads running REX missions, including paused PET clocks, from t
   await loadRunningMissionDocuments(repo);
   expect(repo.handles[active.documentId]?.isReady()).toBe(true);
   expect(repo.handles[idle.documentId]).toBeUndefined();
+  expect(repo.handles[archived.documentId]).toBeUndefined();
 });
 
 test.each(["request", "edit"] as const)(
