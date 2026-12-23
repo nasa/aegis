@@ -36,6 +36,7 @@ import {
   useRexExecuteEditMode,
 } from "utils/rexExecuteEditMode";
 
+import { PICK_AN_ICON } from "utils/emojis";
 const SequenceItemStation: FunctionComponent<{
   evaUuid: string;
   stationUuid: string;
@@ -243,7 +244,7 @@ const SequenceItemStation: FunctionComponent<{
       >
         <div className={evaStyles.iconCustom}>
           <EmojiRenderer
-            iconValue={thisStation?.icon ? thisStation.icon : "2754"}
+            iconValue={thisStation?.icon ? thisStation.icon : PICK_AN_ICON}
             customSizeEm={1.4}
             imageClassName={isAtLander ? evaStyles.landerImage : undefined}
           />

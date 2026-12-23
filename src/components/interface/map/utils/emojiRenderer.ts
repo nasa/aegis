@@ -12,10 +12,11 @@
  * composites 1:1 with the map's pixel-ratio-scaled canvas.
  *
  * Emojis with a Fluent emoji SVG (see `getFluentEmojiSvg`) draw the SVG with the same
- * shadow in place of the system font glyph once the SVG loads.
+ * shadow in place of the system font glyph once the SVG loads. Any other value draws
+ * `PICK_AN_ICON` instead.
  */
 
-import { getFluentEmojiSvg, isUnifiedHex } from "utils/emojis";
+import { getFluentEmojiSvg, isUnifiedHex, PICK_AN_ICON, warnUnsupportedIcon } from "utils/emojis";
 import { decodeEmoji } from "utils/formatting";
 
 const canvasCache = new Map<string, HTMLCanvasElement>();
@@ -39,16 +40,23 @@ export function renderEmojiToCanvas(emoji: string, size = 32): HTMLCanvasElement
   if (cached && !failedSvgCanvases.delete(cached)) return cached;
 
   // Reuse the canvas on retry so existing OpenLayers styles receive the recovered image.
+  let shownEmoji = emoji;
+  let fluentEmojiSvg = getFluentEmojiSvg(emoji);
+  if (!fluentEmojiSvg) {
+    warnUnsupportedIcon(emoji);
+    shownEmoji = PICK_AN_ICON;
+    fluentEmojiSvg = getFluentEmojiSvg(PICK_AN_ICON);
+  }
+
   const canvas = cached ?? document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
   if (!cached) {
     canvas.width = Math.round(size * dpr);
     canvas.height = Math.round(size * dpr);
     ctx.scale(dpr, dpr);
-    drawEmojiText(ctx, emoji, size);
+    drawEmojiText(ctx, shownEmoji, size);
     canvasCache.set(key, canvas);
   }
-  const fluentEmojiSvg = getFluentEmojiSvg(emoji);
   if (fluentEmojiSvg) {
     loadFluentEmojiSvgImage(fluentEmojiSvg.src).then((svgImage) => {
       if (svgImage) drawFluentEmojiSvg(ctx, svgImage, size);

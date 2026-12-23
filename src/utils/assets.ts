@@ -1,10 +1,11 @@
 import cloneDeep from "lodash/cloneDeep";
 import isEqual from "lodash/isEqual";
 
+import { PICK_AN_ICON } from "utils/emojis";
 import { petSecondsAt } from "utils/formatting";
 
 /** Emoji drawn for an asset with no icon (❔), matching stations. */
-export const DEFAULT_ASSET_ICON = "2754";
+export const DEFAULT_ASSET_ICON = PICK_AN_ICON;
 /** Blue used wherever an asset has no custom color. */
 export const DEFAULT_ASSET_COLOR = "#2878B5";
 

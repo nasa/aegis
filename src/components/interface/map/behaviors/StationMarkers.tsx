@@ -38,6 +38,7 @@ import { reconcileFeatures, type FeatureDescriptor } from "../utils/featureRecon
 import { buildStationStyleFunction } from "../utils/styles/markers";
 import { Z_INDEX } from "../utils/zIndex";
 
+import { PICK_AN_ICON } from "utils/emojis";
 export function StationMarkers(): null {
   const { map, mode } = useMapContext();
   const config = MODE_CONFIGS[mode];
@@ -207,7 +208,7 @@ export function StationMarkers(): null {
         id: station.uuid,
         geometry: new Point(toMapCoord(station.location)),
         properties: {
-          emoji: station.icon || "2754",
+          emoji: station.icon || PICK_AN_ICON,
           name: station.name,
           mapItemType: "station",
         },

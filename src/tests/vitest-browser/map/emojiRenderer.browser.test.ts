@@ -18,11 +18,14 @@ import {
   renderLanderIconToCanvas,
 } from "components/interface/map/utils/emojiRenderer";
 
-// These tests cover the system font path, so no Fluent emoji SVG is used regardless of which
-// SVGs are in the emoji folder (SVG drawing is covered in its own test file).
+// These tests cover the system font glyph, drawn until an SVG loads and kept when it fails, so
+// every emoji gets an SVG that never loads (SVG drawing is covered in its own test file).
 vi.mock("utils/emojis", async (importOriginal) => ({
   ...(await importOriginal<typeof EmojisModule>()),
-  getFluentEmojiSvg: (): undefined => undefined,
+  getFluentEmojiSvg: (iconValue: string) => ({
+    src: "/images/missing-fluent-emoji.svg",
+    alt: iconValue,
+  }),
 }));
 
 // ---------------------------------------------------------------------------

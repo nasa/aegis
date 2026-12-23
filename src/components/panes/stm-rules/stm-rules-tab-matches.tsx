@@ -30,6 +30,7 @@ import {
   STM_LEVEL3_NAME_COLUMN_WIDTH,
 } from "./stm-rules-tier-titles";
 
+import { PICK_AN_ICON } from "utils/emojis";
 /**
  * "Rule Matches" tab: read-only report of the actions matching one rule,
  * bucketed by selected executions (rexes), as-planned stations and as-planned
@@ -465,7 +466,7 @@ const STMRuleStation: FunctionComponent<{
     <div key={stationUuid} className={styles.evaStation}>
       <div className={styles.stationHeaderRow}>
         <div>
-          <EmojiRenderer iconValue={stationPartial.icon ? stationPartial.icon : "2754"} />
+          <EmojiRenderer iconValue={stationPartial.icon ? stationPartial.icon : PICK_AN_ICON} />
         </div>
         <div className={styles.stationName}>{stationPartial.name}</div>
       </div>
