@@ -14,6 +14,10 @@ class FakeInnerAdapter extends EventEmitter {
   sent: unknown[] = [];
   peerId?: PeerId;
   connectedPeerIds: PeerId[] = [];
+  socket?: { readyState?: number };
+  onClose = (_event?: { code?: number }): void => {
+    this.emit("peer-disconnected", { peerId: "server" as PeerId });
+  };
 
   constructor(
     public url: string,
@@ -26,9 +30,11 @@ class FakeInnerAdapter extends EventEmitter {
   connect(peerId: PeerId): void {
     this.connectCalls += 1;
     this.connectedPeerIds.push(peerId);
+    this.socket = { readyState: 1 };
   }
   disconnect(): void {
     this.disconnectCalls += 1;
+    this.socket = undefined;
   }
   send(message: unknown): void {
     this.sent.push(message);
@@ -53,7 +59,10 @@ const versionResponse = (epoch: string) => ({
 });
 
 const makeAdapter = (
-  overrides: Partial<{ onConnectionStatusChange: (status: ConnectionStatus) => void }> = {}
+  overrides: Partial<{
+    initiallyAuthenticated: boolean;
+    onConnectionStatusChange: (status: ConnectionStatus) => void;
+  }> = {}
 ) =>
   new VersionGatedNetworkAdapter({
     url: "https://example.test/api/automergeSocket/",
@@ -320,4 +329,128 @@ describe("VersionGatedNetworkAdapter", () => {
     inner.emit("message", { type: "sync", senderId: "server", targetId: connectionPeerId });
     expect(onMessage).toHaveBeenCalledWith({ type: "sync", senderId: "server", targetId: PEER_ID });
   });
+
+  test("reconnect closes the active socket and opens a new connection with a fresh peer id", () => {
+    const adapter = makeAdapter();
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+    inner.emit("peer-candidate", { peerId: "server" as PeerId, peerMetadata: {} });
+
+    const [firstPeerId] = inner.connectedPeerIds;
+    adapter.reconnect();
+
+    expect(inner.disconnectCalls).toBe(1);
+    expect(inner.connectCalls).toBe(2);
+    expect(inner.connectedPeerIds[1]).not.toBe(firstPeerId);
+  });
+
+  test("reconnect is a no-op after disconnect", () => {
+    const adapter = makeAdapter();
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+    adapter.disconnect();
+
+    adapter.reconnect();
+
+    expect(inner.connectCalls).toBe(1);
+  });
+
+  test("stays dormant when started unauthenticated and connects once reconnect is called", async () => {
+    const onConnectionStatusChange = vi.fn();
+    const adapter = makeAdapter({
+      initiallyAuthenticated: false,
+      onConnectionStatusChange,
+    });
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+
+    expect(adapter.isReady()).toBe(true);
+    expect(inner.connectCalls).toBe(0);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(inner.connectCalls).toBe(0);
+
+    adapter.reconnect();
+    expect(inner.connectCalls).toBe(1);
+    expect(onConnectionStatusChange.mock.calls.map((c) => c[0])).toEqual([
+      "disconnected",
+      "connecting",
+    ]);
+  });
+
+  test("pause closes the socket and stops polling until a later reconnect", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(versionResponse(PAGE_EPOCH));
+    const adapter = makeAdapter();
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+    inner.emit("peer-candidate", { peerId: "server" as PeerId, peerMetadata: {} });
+
+    adapter.pause();
+    expect(inner.disconnectCalls).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(inner.connectCalls).toBe(1);
+
+    adapter.reconnect();
+    expect(inner.connectCalls).toBe(2);
+  });
+
+  test("blocks reconnects and redirects to /versionCheck on close code 1008", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(versionResponse(PAGE_EPOCH));
+    const adapter = makeAdapter();
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+    inner.emit("peer-candidate", { peerId: "server" as PeerId, peerMetadata: {} });
+
+    inner.onClose({ code: 1008 });
+
+    expect(window.location.href).toBe("/versionCheck?reason=permissions&returnUrl=%2Fmission%2F34");
+    const callsWhenBlocked = inner.connectCalls;
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(inner.connectCalls).toBe(callsWhenBlocked);
+    // The policy-violation warning may be sent to the remote log endpoint; only the epoch poll must stop.
+    expect(fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining("/api/v1/version"),
+      expect.anything()
+    );
+  });
+
+  test("drops send when the underlying socket is already closing", () => {
+    const adapter = makeAdapter();
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+    inner.emit("peer-candidate", { peerId: "server" as PeerId, peerMetadata: {} });
+
+    inner.socket = { readyState: 2 };
+    adapter.send({ type: "sync" } as never);
+    expect(inner.sent).toHaveLength(0);
+  });
+
+  test.each([
+    ["401 status", { ok: false, status: 401, type: "basic" }],
+    ["opaque redirect", { ok: false, status: 0, type: "opaqueredirect" }],
+  ])(
+    "redirects to the current URL when /oauth2/auth reports an expired Launchpad session (%s)",
+    async (_label, authResponse) => {
+      vi.stubGlobal("location", { pathname: "/mission/34", search: "?tab=eva", href: "" });
+      (fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
+        if (url.startsWith("/api/v1/version")) return Promise.resolve(versionResponse(PAGE_EPOCH));
+        if (url === "/oauth2/auth") return Promise.resolve(authResponse);
+        return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+      });
+
+      const adapter = makeAdapter();
+      adapter.connect(PEER_ID);
+      const inner = lastInner();
+      inner.emit("peer-candidate", { peerId: "server" as PeerId, peerMetadata: {} });
+      inner.emit("peer-disconnected", { peerId: "server" as PeerId });
+
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(window.location.href).toBe("/mission/34?tab=eva");
+      // Blocked after redirect: no further reconnect attempts.
+      expect(inner.connectCalls).toBe(1);
+    }
+  );
 });

@@ -79,6 +79,62 @@ describe("Login functions", () => {
       },
     });
   });
+  it("isLoggedIn returns updated database permissions and refreshes the session cookie", async () => {
+    const em = globalValues.orm.em.fork();
+    const updatedPermissions: Permission[] = [
+      { missionId: 42, permissions: { view: true, edit: false } },
+    ];
+    await em.nativeUpdate(
+      App_User_db,
+      { id: testAdmin.id },
+      { permissionList: updatedPermissions, isAdmin: false }
+    );
+
+    const response = await supertest(app)
+      .get("/api/v1/auth/isLoggedIn")
+      .set("Cookie", [aegisSessionCookie, aegisSessionSigCookie]);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      status: "success",
+      message: "Login checked",
+      data: {
+        id: testAdmin.id,
+        username: testAdmin.username,
+        isAdmin: false,
+        isSuperAdmin: false,
+        permissionList: updatedPermissions,
+      },
+    });
+    expect(response.header["set-cookie"]).toBeDefined();
+    aegisSessionCookie = response.header["set-cookie"][0];
+    aegisSessionSigCookie = response.header["set-cookie"][1];
+  });
+  it("isLoggedIn clears the session and responds with failure when the user was deleted", async () => {
+    const em = globalValues.orm.em.fork();
+    const ephemeralUser = await new AppUserFactory(em).createOne({
+      username: "VitestTestDeletedUserForLogin",
+      isAdmin: false,
+    });
+    const loginRes = await supertest(app)
+      .post("/api/v1/auth/login")
+      .send({ username: ephemeralUser.username, password: "superSecretPassword" });
+    expect(loginRes.body.status).toBe("success");
+    const cookies = loginRes.header["set-cookie"];
+
+    await em.nativeDelete(App_User_db, { id: ephemeralUser.id });
+
+    const checkRes = await supertest(app)
+      .get("/api/v1/auth/isLoggedIn")
+      .set("Cookie", [cookies[0], cookies[1]]);
+    expect(checkRes.status).toBe(200);
+    expect(checkRes.body).toEqual({
+      status: "failure",
+      message: "Not Logged in",
+      data: { user: null },
+    });
+    // cookie-session clears the session by expiring the cookie.
+    expect(checkRes.header["set-cookie"]).toBeDefined();
+  });
   it("Logout responds with success", async () => {
     const response = await supertest(app)
       .get("/api/v1/auth/logout")

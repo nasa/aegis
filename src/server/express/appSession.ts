@@ -7,7 +7,7 @@ if (!sessionPassword) {
   throw new Error("SESSION_PASSWORD must be set to sign the aegis-session cookie");
 }
 
-/** Signed `aegis-session` cookie middleware shared by the REST API and Socket.IO. */
+/** Signed `aegis-session` cookie middleware shared by the REST API, Socket.IO, and the Automerge WebSocket upgrade. */
 export const appSession = cookieSession({
   name: "aegis-session",
   keys: [sessionPassword],

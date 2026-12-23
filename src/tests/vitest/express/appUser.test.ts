@@ -9,10 +9,15 @@ import { generateBlankAppUser } from "store/storeUtils/appUser";
 
 let testAppUser: App_User_db;
 let testSuperAdmin: App_User_db;
+/** Stands in for the Automerge WebSocket adapter so the route's socket closing can be asserted. */
+const closeSocketsForUsers = vi.fn((_userIds: number[]) => 0);
 
 beforeAll(async () => {
   // Initialize MikroORM and set it in globalValues
   globalValues.orm = await MikroORM.init(config);
+  globalValues.automergeNetworkAdapter = {
+    closeSocketsForUsers,
+  } as unknown as GlobalValues["automergeNetworkAdapter"];
 
   const em = globalValues.orm.em.fork();
   testAppUser = await new AppUserFactory(em).createOne({
@@ -129,6 +134,7 @@ describe("AppUser API Endpoint", () => {
       });
 
       test("Create new user", async () => {
+        closeSocketsForUsers.mockClear();
         const requestBody: UserUpsertRequest = {
           users: [newUser],
         };
@@ -145,9 +151,12 @@ describe("AppUser API Endpoint", () => {
         const userRef = await em.findOne(App_User_db, res.body.data[0].id);
         expect(userRef).not.toBeNull();
         newUser = { ...res.body.data[0] };
+        // A new user has no open connections, so no socket is closed.
+        expect(closeSocketsForUsers).toHaveBeenCalledWith([]);
       });
 
-      test("Update a user", async () => {
+      test("Update a user closes that user's open Automerge sockets", async () => {
+        closeSocketsForUsers.mockClear();
         newUser.username = "Vitest new user Modified";
         const requestBody: UserUpsertRequest = {
           users: [newUser],
@@ -160,11 +169,14 @@ describe("AppUser API Endpoint", () => {
         expect(res.statusCode).toBe(200);
         expect(res.body.data[0]).not.toBeNull();
         expect(res.body.data[0].username).toEqual("Vitest new user Modified");
+        expect(closeSocketsForUsers).toHaveBeenCalledTimes(1);
+        expect(closeSocketsForUsers).toHaveBeenCalledWith([newUser.id]);
       });
     });
 
     describe("DELETE request", () => {
-      test("Delete a user", async () => {
+      test("Delete a user closes that user's open Automerge sockets", async () => {
+        closeSocketsForUsers.mockClear();
         const requestBody: UserDeleteRequest = {
           userIds: [newUser.id],
         };
@@ -175,6 +187,8 @@ describe("AppUser API Endpoint", () => {
 
         expect(res.statusCode).toBe(200);
         expect(res.body.status).toBe("success");
+        expect(closeSocketsForUsers).toHaveBeenCalledTimes(1);
+        expect(closeSocketsForUsers).toHaveBeenCalledWith([newUser.id]);
       });
     });
   });
@@ -189,6 +203,7 @@ afterAll(async () => {
   // Closing the DB connection allows Vitest to exit successfully.
   await globalValues.orm.close();
   globalValues.orm = null;
+  globalValues.automergeNetworkAdapter = null;
 
   vi.restoreAllMocks();
 });

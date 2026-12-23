@@ -26,6 +26,10 @@ export const createHttpServerWithSocketIo = (
     // to detect dead connections within ~10s
     pingInterval: 5000,
     pingTimeout: 5000,
+    // Engine.IO destroys unhandled upgrades that write nothing within destroyUpgradeTimeout
+    // (default 1s). Automerge upgrades run an async database lookup before writing 101, so give
+    // them headroom under load while still cleaning up unknown upgrade paths.
+    destroyUpgradeTimeout: 10_000,
   });
   // Default-namespace handlers read the same signed app session as the REST API. The Maestro and
   // DUST namespaces authenticate with tokens and do not use it.
