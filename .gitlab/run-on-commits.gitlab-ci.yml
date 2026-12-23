@@ -582,6 +582,10 @@ deploy:artifactize-committed-files:
     - deploy:artifactize-committed-files
   stage: stageless
   timeout: 10 minutes
+  script:
+    - !reference [.emss-fitdock-deploy, script]
+    # Delete the data directory of the Redis container that AEGIS no longer runs.
+    - sudo rm -rf /d1/aegis/redis
 
 # Used by dev envs — does NOT require tests to pass (via docker:retag:dev)
 .deploy-template:dev:
@@ -592,6 +596,8 @@ deploy:artifactize-committed-files:
     - deploy:artifactize-committed-files
   stage: stageless
   timeout: 10 minutes
+  script:
+    - !reference [.deploy-template, script]
 
 deploy:argon:
   extends:
