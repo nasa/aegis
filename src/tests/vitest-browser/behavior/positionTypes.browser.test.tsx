@@ -1,7 +1,6 @@
 import { userEvent } from "vitest/browser";
-import { vi } from "vitest";
 import { commands } from "vitest/browser";
-import { isVisible } from "./browserAssertions";
+import { answerNotificationDialog, isVisible } from "./browserAssertions";
 import type { Locator, BrowserPage as Page } from "vitest/browser";
 import type VectorLayer from "ol/layer/Vector";
 import { test as base, expect } from "./missionHarness";
@@ -240,12 +239,8 @@ test("position types create, rename, reorder, style, guard used deletion and upd
   await commands.mapPointer("up");
   await expect.poll(typeOrder).toEqual([SECOND_TYPE, mission.ids.posType]);
 
-  vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-    expect(String(message)).toContain("This Position Item Type is being used");
-
-    return true;
-  });
   await namedTypeRow(page, "Tool").getBySelector('svg[data-icon="trash-can"]').click();
+  await answerNotificationDialog("ok", /This Position Item Type is being used/);
   expect((await mission.read()).rexes[mission.ids.rexB].posTypes.map((type) => type.uuid)).toEqual([
     SECOND_TYPE,
     mission.ids.posType,
@@ -278,13 +273,9 @@ test("position types create, rename, reorder, style, guard used deletion and upd
     },
   });
 
-  vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-    expect(String(message)).toContain("This Position Item Type is being used");
-
-    return true;
-  });
   await openPositionTypes(page);
   await namedTypeRow(page, "Beacon").getBySelector('svg[data-icon="trash-can"]').click();
+  await answerNotificationDialog("ok", /This Position Item Type is being used/);
   expect(
     (await mission.read()).rexes[mission.ids.rexB].posTypes.map((type) => type.uuid)
   ).toContain(addedTypeId);

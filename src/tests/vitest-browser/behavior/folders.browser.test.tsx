@@ -1,7 +1,6 @@
 import { userEvent } from "vitest/browser";
 import store from "store";
-import { vi } from "vitest";
-import { exactText } from "./browserAssertions";
+import { answerNotificationDialog, exactText } from "./browserAssertions";
 import type { BrowserPage as Page } from "vitest/browser";
 import { test, expect } from "./missionHarness";
 import { seedFolder } from "tests/playwright/fixtures/entitySeeds";
@@ -154,15 +153,8 @@ test.describe("Folder lifecycle", () => {
       await occupied
         .getBySelector('[class*="folderMenu"] svg[data-icon="ellipsis-vertical"]')
         .click();
-      const alertText = new Promise<string>((resolve) => {
-        vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-          resolve(String(message));
-
-          return true;
-        });
-      });
       await page.getBySelector("dialog[open]").getByText("Delete Folder", { exact: true }).click();
-      expect(await alertText).toBe("Cannot delete folder with items in it");
+      await answerNotificationDialog("ok", "Cannot delete folder with items in it");
       await expect
         .poll(async () => (await mission.read()).folders[populatedFolderUuid].items)
         .toEqual([itemUuid]);
@@ -176,14 +168,14 @@ test.describe("Folder lifecycle", () => {
       await emptyFolder
         .getBySelector('[class*="folderMenu"] svg[data-icon="ellipsis-vertical"]')
         .click();
-      vi.spyOn(window, "confirm").mockReturnValueOnce(false);
       await page.getBySelector("dialog[open]").getByText("Delete Folder", { exact: true }).click();
+      await answerNotificationDialog("cancel", "Are you sure you want to delete this folder?");
       await expect.poll(async () => (await mission.read()).folders[emptyUuid!]).toBeTruthy();
       await emptyFolder
         .getBySelector('[class*="folderMenu"] svg[data-icon="ellipsis-vertical"]')
         .click();
-      vi.spyOn(window, "confirm").mockReturnValueOnce(true);
       await page.getBySelector("dialog[open]").getByText("Delete Folder", { exact: true }).click();
+      await answerNotificationDialog("ok", "Are you sure you want to delete this folder?");
       await expect.poll(async () => (await mission.read()).folders[emptyUuid!]).toBeUndefined();
 
       await mission.open();

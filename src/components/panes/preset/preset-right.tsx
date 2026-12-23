@@ -23,7 +23,7 @@ import { applyUpdatePresetByField } from "operations/apply/apply-mission-preset"
 import { RightTabs } from "components/interface/side-controls";
 import Grid_Panel from "./preset-right-grid";
 import GridSquareIcon from "assets/draw-square-regular-full.svg?react";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const PresetEditorRight: FunctionComponent = () => {
   const dispatch = useAppDispatch();
@@ -124,9 +124,9 @@ const PresetEditorRight: FunctionComponent = () => {
               <Button
                 icon={faTrashAlt}
                 onClick={async () => {
-                  const confirmed = await displayToast({
+                  const confirmed = await showNotificationDialog({
                     message: "Are you sure you want to delete this Preset?",
-                    toastType: "confirm",
+                    buttons: "okCancel",
                   });
                   if (confirmed) {
                     dispatch(thunkDeletePreset({ presetUuid: selectedPreset.uuid }));

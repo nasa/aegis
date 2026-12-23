@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from "uuid";
 import cloneDeep from "lodash/cloneDeep";
 import { getMissionDocHandle } from "client/automergeDocHandles";
 import { applyUpdateRexByField, applyDeletePosSource } from "operations/apply/apply-rex";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 export const thunkDocCreatePosSource = appCreateAsyncThunk<void>(
   "createPosSource",
@@ -11,7 +11,7 @@ export const thunkDocCreatePosSource = appCreateAsyncThunk<void>(
     const selectedRex = getMissionDocHandle()?.doc()?.rexes[getState().rex.selectedRexUuid];
     if (!selectedRex) return;
     if (selectedRex.posSources.length >= 4) {
-      displayToast({
+      showNotificationDialog({
         message: "You can only have a maximum of 4 Position Sources.",
       });
       return;

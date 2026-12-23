@@ -21,7 +21,7 @@ import {
 import { withMissionChange, withMissionOp } from "client/automergeDocHandles";
 import { opDeleteActionDefinitionItem } from "operations/op-actionDefinition";
 import { getActionDefinitionLabel } from "store/selectors";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const ActionDefinitions_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
   return (
@@ -285,7 +285,7 @@ const ActionDefinitionItem: FunctionComponent<{
                     uuid: actionDefinitionKeyValue[0],
                   });
                   if (inUseMessage) {
-                    displayToast({ message: inUseMessage });
+                    showNotificationDialog({ message: inUseMessage });
                   }
                 }}
                 aria-label="deleteButton"

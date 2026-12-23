@@ -1,4 +1,4 @@
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 export async function getGrid(
   missionId: number,
@@ -40,7 +40,7 @@ export async function upsertGrid(
     } catch {
       /* response body is not JSON */
     }
-    displayToast({
+    showNotificationDialog({
       message: `Error saving grid to database. Please let the AEGIS developers know. Status ${errorMessage}`,
     });
     return { status: "error", message: errorMessage };
@@ -66,7 +66,7 @@ export async function deleteGrid(missionId: number): Promise<WrappedResponse<nul
     } catch {
       /* response body is not JSON */
     }
-    displayToast({
+    showNotificationDialog({
       message: `Error deleting grid from database. Please let the AEGIS developers know. Status ${errorMessage}`,
     });
     return { status: "error", message: errorMessage };

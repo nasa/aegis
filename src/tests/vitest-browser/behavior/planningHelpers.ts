@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { exactText, isVisible } from "./browserAssertions";
+import { answerNotificationDialog, exactText, isVisible } from "./browserAssertions";
 import type { Locator, BrowserPage as Page } from "vitest/browser";
 import { expect } from "./missionHarness";
 
@@ -123,6 +122,6 @@ export async function choosePlanningEvaAction(
 }
 
 export async function confirmPlanningDelete(page: Page, label: string): Promise<void> {
-  vi.spyOn(window, "confirm").mockReturnValueOnce(true);
   await page.getByLabelText(label, { exact: true }).click();
+  await answerNotificationDialog("ok");
 }

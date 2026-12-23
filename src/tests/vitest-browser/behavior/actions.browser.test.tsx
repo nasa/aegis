@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { exactText } from "./browserAssertions";
+import { answerNotificationDialog, exactText } from "./browserAssertions";
 import type { Locator, BrowserPage as Page } from "vitest/browser";
 import { test, expect } from "./missionHarness";
 import {
@@ -177,19 +176,15 @@ test.describe("Action planning contracts", () => {
       before.actions[mission.ids.actionA]
     );
 
-    vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     await actionMenu(page, "Independent sample", "Delete Action");
+    await answerNotificationDialog("cancel", "Are you sure you want to delete this Action?");
     await expect.element(actionRow(page, "Independent sample")).toBeVisible();
     expect((await mission.read()).stations[mission.ids.stationA].actionOrderUuids).toEqual([
       mission.ids.actionA,
       copyId,
     ]);
-    vi.spyOn(window, "confirm").mockImplementationOnce((message) => {
-      expect(String(message)).toBe("Are you sure you want to delete this Action?");
-
-      return true;
-    });
     await actionMenu(page, "Independent sample", "Delete Action");
+    await answerNotificationDialog("ok", "Are you sure you want to delete this Action?");
     await expect.poll(async () => (await mission.read()).actions[copyId]).toBeUndefined();
     const after = await mission.read();
     expect(after.actions).toEqual(before.actions);

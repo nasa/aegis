@@ -1,4 +1,4 @@
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 export type QuickMapGeometry =
   | { type: "Point"; coordinates: [number, number]; properties?: Record<string, string> }
@@ -329,7 +329,7 @@ export function openQuickMap(state: QuickMapLinkState): QuickMapLinkResult {
   );
   quickMapWindow?.focus();
   if (result.omittedGeometryCount > 0) {
-    displayToast({
+    showNotificationDialog({
       message: `QuickMap could not include ${result.omittedGeometryCount} item${
         result.omittedGeometryCount === 1 ? "" : "s"
       } because the link exceeds its URL limit.`,

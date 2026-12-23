@@ -18,7 +18,7 @@ import {
   applyUpdateEquipmentItemByField,
 } from "operations/apply/apply-mission-equipment";
 import { withMissionChange } from "client/automergeDocHandles";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const Equipment_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
   const missionEquipItems: EquipmentItems = useMissionDocSelector(
@@ -193,7 +193,7 @@ const EquipmentItem: FunctionComponent<{
                     thunkDocDeleteEquipmentItem({ equipmentItemUuid: uuid })
                   );
                   if (thunkDocDeleteEquipmentItem.rejected.match(result) && result.payload) {
-                    displayToast({
+                    showNotificationDialog({
                       message: result.payload,
                     });
                   }

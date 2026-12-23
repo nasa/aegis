@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-
+import { answerNotificationDialog } from "./browserAssertions";
 import type { BrowserPage as Page } from "vitest/browser";
 import { test, expect } from "./missionHarness";
 import {
@@ -111,13 +110,11 @@ for (const version of [1, 2] as const) {
       await enablePlanningEditMode(page);
       await parentActions(page, parent);
       await page.getByRole("listitem").getBySelector('svg[data-icon="ellipsis-vertical"]').click();
-      vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-        expect(String(message)).toBe("Action Template successfully created from action.");
-      });
       await page
         .getBySelector("dialog[open]")
         .getByText("Save as Template", { exact: true })
         .click();
+      await answerNotificationDialog("ok", "Action Template successfully created from action.");
       await expect
         .poll(async () => Object.keys((await mission.read()).actionTemplates).length)
         .toBe(1);

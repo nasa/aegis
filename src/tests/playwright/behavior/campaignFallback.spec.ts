@@ -1,7 +1,12 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/behavioralTest";
 import { seedAction } from "../fixtures/entitySeeds";
-import { choosePlanningEvaAction, enablePlanningEditMode, planningEvaRow } from "./planningHelpers";
+import {
+  answerNotificationDialog,
+  choosePlanningEvaAction,
+  enablePlanningEditMode,
+  planningEvaRow,
+} from "./planningHelpers";
 
 const campaignUuid = "81000000-0000-4000-8000-000000000001";
 
@@ -128,14 +133,14 @@ for (const removal of ["designated REX", "planned EVA"] as const) {
     await mission.open(peer);
     await enablePlanningEditMode(peer);
     await execution(peer, removal === "designated REX" ? mission.ids.rexEvaA : mission.ids.evaA);
-    peer.once("dialog", (dialog) => dialog.accept());
     await peer.getByLabel("deleteEva", { exact: true }).click();
+    await answerNotificationDialog(peer, "ok");
     await expect.poll(async () => (await mission.read()).rexes[mission.ids.rexA]).toBeUndefined();
     await expect(executedMass(page)).toHaveText(removal === "designated REX" ? "0.9" : "");
     if (removal === "designated REX") {
       await execution(peer, newRex.evaUuid);
-      peer.once("dialog", (dialog) => dialog.accept());
       await peer.getByLabel("deleteEva", { exact: true }).click();
+      await answerNotificationDialog(peer, "ok");
       await expect.poll(async () => (await mission.read()).rexes[newRex.uuid]).toBeUndefined();
       await expect(executedMass(page)).toHaveText("");
     }

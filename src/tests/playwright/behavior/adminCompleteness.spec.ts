@@ -4,6 +4,7 @@ import path from "node:path";
 import { mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { test, expect } from "../fixtures/behavioralTest";
 import { zipFiles } from "../fixtures/zip";
+import { answerNotificationDialog } from "./planningHelpers";
 
 test("mission asset options preserve source bytes and roll back an interrupted asset copy", async ({
   page,
@@ -63,7 +64,6 @@ test("mission asset options preserve source bytes and roll back an interrupted a
       page.getByRole("button", { name: "Duplicate Mission", exact: true })
     ).toBeDisabled();
     release();
-    page.once("dialog", (dialog) => dialog.accept());
     expect(await duplicationResult(await response)).toMatchObject({ status: "error" });
     await expect(page.getByRole("alert")).toContainText("Failed to duplicate mission");
     const missions = (await (
@@ -303,7 +303,6 @@ test("admin imports configured archives, persists every sublayer kind and reconc
   request,
   mission,
 }) => {
-  page.on("dialog", (dialog) => dialog.accept());
   const missionRoot = path.resolve(process.env.STATIC_DIR, "missionFiles", String(mission.id));
   const properties = {
     name: "Imported raster",
@@ -440,6 +439,11 @@ test("admin imports configured archives, persists every sublayer kind and reconc
         .poll(async () => (await mission.read()).sublayers[sublayer.uuid].description)
         .toBe(`Edited ${sublayer.type}`);
       await row.getByRole("button", { name: "Delete", exact: true }).click();
+      await answerNotificationDialog(
+        page,
+        "ok",
+        `Are you sure you want to delete sublayer ${sublayer.name}?`
+      );
       await expect
         .poll(async () => (await mission.read()).sublayers[sublayer.uuid])
         .toBeUndefined();

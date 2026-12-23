@@ -15,7 +15,7 @@ import bannerStyles from "components/page/notificationBannerBar.module.css";
 import adminCommon from "./adminCommon.module.css";
 import styles from "./notificationBanners.module.css";
 import { getBannerTimeError } from "utils/notificationBannerValidation";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const MAX_MESSAGE_LENGTH = 500;
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
@@ -204,9 +204,9 @@ const BannerCard: FunctionComponent<{
     });
 
   const handleDelete = async () => {
-    const confirmDelete = await displayToast({
+    const confirmDelete = await showNotificationDialog({
       message: "Delete this notification banner?",
-      toastType: "confirm",
+      buttons: "okCancel",
     });
     if (!confirmDelete) return;
     action.run("Deleting banner...", async () => {

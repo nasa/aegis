@@ -1,6 +1,6 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/behavioralTest";
-import { enablePlanningEditMode } from "./planningHelpers";
+import { answerNotificationDialog, enablePlanningEditMode } from "./planningHelpers";
 
 const ids = {
   observe: "86000000-0000-4000-8000-000000000001",
@@ -141,8 +141,8 @@ test("rule edits, deletion, and referenced definition cleanup converge across tw
     await expect(page.getByRole("listitem").filter({ hasText: "Sample regolith" })).toHaveCount(0);
 
     // Delete from the peer while this client has the rule selected in the Matches tab.
-    peer.once("dialog", (dialog) => dialog.accept());
     await peer.getByLabel("deleteRule", { exact: true }).click();
+    await answerNotificationDialog(peer, "ok", "Are you sure you want to delete this rule?");
     await expect.poll(async () => (await mission.read()).stmRules[ids.rule]).toBeUndefined();
     await expect(
       page.getByText("No rules defined for this investigation.", { exact: true })

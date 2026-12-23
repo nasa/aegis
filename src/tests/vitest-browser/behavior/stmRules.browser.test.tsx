@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { exactText } from "./browserAssertions";
+import { answerNotificationDialog, exactText } from "./browserAssertions";
 import type { Locator, BrowserPage as Page } from "vitest/browser";
 import { test, expect } from "./missionHarness";
 import { enablePlanningEditMode } from "./planningHelpers";
@@ -114,12 +113,8 @@ test("satisfaction rules create and edit independently, protect referenced defin
   const observeRow = page
     .getByLabelText("actionDefs-item", { exact: true })
     .filter({ hasText: "Observe" });
-  vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-    expect(String(message)).toContain("Rule in STM Item: 1a1");
-
-    return true;
-  });
   await observeRow.getByLabelText("deleteButton", { exact: true }).click();
+  await answerNotificationDialog("ok", /Rule in STM Item: 1a1/);
   expect((await mission.read()).actionDefinitions.verbs[ids.observe]).toEqual({
     name: "Observe",
     abbr: "observe",
@@ -127,16 +122,12 @@ test("satisfaction rules create and edit independently, protect referenced defin
 
   await openRules(page);
   const firstDelete = () => firstRuleRow().getByLabelText("deleteRule", { exact: true });
-  vi.spyOn(window, "confirm").mockImplementationOnce((message) => {
-    expect(String(message)).toBe("Are you sure you want to delete this rule?");
-
-    return false;
-  });
   await firstDelete().click();
+  await answerNotificationDialog("cancel", "Are you sure you want to delete this rule?");
   expect((await mission.read()).stmRules[firstRuleUuid]).toBeDefined();
 
-  vi.spyOn(window, "confirm").mockReturnValueOnce(true);
   await firstDelete().click();
+  await answerNotificationDialog("ok");
   await expect
     .poll(async () => Object.hasOwn((await mission.read()).stmRules, firstRuleUuid))
     .toBe(false);

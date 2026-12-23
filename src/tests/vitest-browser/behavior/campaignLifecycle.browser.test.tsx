@@ -1,8 +1,7 @@
-import { vi } from "vitest";
 import type { BrowserPage } from "vitest/browser";
 import { test as base, expect } from "./missionHarness";
 import { enablePlanningEditMode } from "./planningHelpers";
-import { setChecked } from "./browserAssertions";
+import { answerNotificationDialog, setChecked } from "./browserAssertions";
 const test = base.extend({ scenario: "execution" as BehavioralScenario });
 async function report(page: BrowserPage, title: string) {
   await page.getByLabelText("reports Section", { exact: true }).click();
@@ -69,11 +68,11 @@ for (const entry of ["EVA Comparison", "EVA STM Coverage"]) {
       .toBe("Independent empty campaign");
     expect((await mission.read()).reportCampaigns[uuid]).toEqual(original);
     const beforeCancel = await mission.read();
-    vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     await dialog.getByRole("button", { name: "Delete Campaign", exact: true }).click();
+    await answerNotificationDialog("cancel", "Delete campaign “Independent empty campaign”?");
     expect(await mission.read()).toEqual(beforeCancel);
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     await dialog.getByRole("button", { name: "Delete Campaign", exact: true }).click();
+    await answerNotificationDialog("ok", "Delete campaign “Independent empty campaign”?");
     await expect.poll(async () => (await mission.read()).reportCampaigns[second]).toBeUndefined();
     await dialog.getByRole("button", { name: "Surface campaign \u03b1", exact: true }).click();
     await expect.element(alpha).toBeChecked();

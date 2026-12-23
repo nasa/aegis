@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { answerNotificationDialog } from "./browserAssertions";
 import { test, expect } from "./missionHarness";
 
 test("banner administration validates, creates, cancels edits, toggles and deletes through HTTP contracts", async ({
@@ -65,11 +65,11 @@ test("banner administration validates, creates, cancels edits, toggles and delet
     .element(page.getByRole("heading", { name: "Banner 7 Disabled", exact: true }))
     .toBeVisible();
   expect(writes[1].banner).toMatchObject({ enabled: false, missionIds: [1] });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await answerNotificationDialog("cancel", "Delete this notification banner?");
   expect(writes).toHaveLength(2);
-  confirm.mockReturnValue(true);
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await answerNotificationDialog("ok", "Delete this notification banner?");
   await expect
     .element(page.getByText("No notification banners have been created.", { exact: true }))
     .toBeVisible();

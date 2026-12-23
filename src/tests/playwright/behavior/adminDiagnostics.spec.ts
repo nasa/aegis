@@ -4,6 +4,7 @@ import * as bcrypt from "bcryptjs";
 import type { BrowserContext } from "@playwright/test";
 import DB from "../db";
 import { test, expect } from "../fixtures/behavioralTest";
+import { answerNotificationDialog } from "./planningHelpers";
 
 async function logInViewer(context: BrowserContext, username: string) {
   const response = await context.request.post("/api/v1/auth/login", {
@@ -276,11 +277,12 @@ test("super-admin connection monitors follow isolated visitors, refresh, leave, 
     await expect(page.getByRole("heading", { name: "EMSS", exact: true })).toBeVisible();
     await expect(page.getByText(isEmssApiEnabled ? "Yes" : "No", { exact: true })).toBeVisible();
     if (isEmssApiEnabled) {
-      page.once("dialog", async (dialog) => {
-        expect(dialog.type()).toBe("confirm");
-        await dialog.dismiss();
-      });
       await page.getByRole("button", { name: "Turn Off", exact: true }).click();
+      await answerNotificationDialog(
+        page,
+        "cancel",
+        "Are you sure you want to turn off the EMSS API?"
+      );
       await expect(page.getByText("Yes", { exact: true })).toBeVisible();
       expect(
         (

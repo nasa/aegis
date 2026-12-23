@@ -1,5 +1,5 @@
 import { test, expect } from "../fixtures/behavioralTest";
-import { enablePlanningEditMode } from "./planningHelpers";
+import { answerNotificationDialog, enablePlanningEditMode } from "./planningHelpers";
 
 test("campaign creation, ordered membership and deletion reach an open peer and survive a server reload", async ({
   page,
@@ -52,8 +52,8 @@ test("campaign creation, ordered membership and deletion reach an open peer and 
     mission.ids.evaB,
     mission.ids.evaA,
   ]);
-  page.once("dialog", (confirmation) => confirmation.accept());
   await dialog.getByRole("button", { name: "Delete Campaign", exact: true }).click();
+  await answerNotificationDialog(page, "ok", "Delete campaign “Persisted campaign”?");
   await expect(header).toHaveCount(0);
   await expect.poll(async () => (await mission.read()).reportCampaigns[uuid]).toBeUndefined();
 });

@@ -1,6 +1,11 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/behavioralTest";
-import { enablePlanningEditMode, planningEvaRow, planningField } from "./planningHelpers";
+import {
+  answerNotificationDialog,
+  enablePlanningEditMode,
+  planningEvaRow,
+  planningField,
+} from "./planningHelpers";
 
 test.use({ scenario: "execution" });
 
@@ -28,8 +33,12 @@ test("deleting a selected historical REX publishes graph removal to a peer while
   await selectRex(peer, "Survey Alpha", mission.ids.rexEvaA);
   await page.getByLabel("rex_info_panel", { exact: true }).click();
   await peer.getByLabel("rex_info_panel", { exact: true }).click();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByLabel("deleteEva", { exact: true }).click();
+  await answerNotificationDialog(
+    page,
+    "ok",
+    "Are you sure you want to delete this Real-time Execution (REX)?"
+  );
   await expect.poll(async () => (await mission.read()).rexes[mission.ids.rexA]).toBeUndefined();
   const expected = structuredClone(before);
   delete expected.rexes[mission.ids.rexA];

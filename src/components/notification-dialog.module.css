@@ -1,0 +1,233 @@
+/* --- Blocking mode: native modal <dialog> --- */
+.blockingDialog {
+  max-width: min(440px, calc(100vw - 2rem));
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+}
+
+.blockingDialog::backdrop {
+  background-color: rgb(0 0 0 / 25%);
+}
+
+/* Position classes replace the default centered margin of a modal <dialog>. */
+.blockingDialog.top-left {
+  margin: 1rem auto auto 1rem;
+}
+
+.blockingDialog.top-center {
+  margin: 1rem auto auto;
+}
+
+.blockingDialog.top-right {
+  margin: 1rem 1rem auto auto;
+}
+
+.blockingDialog.center {
+  margin: auto;
+}
+
+.blockingDialog.bottom-left {
+  margin: auto auto 1rem 1rem;
+}
+
+.blockingDialog.bottom-center {
+  margin: auto auto 1rem;
+}
+
+.blockingDialog.bottom-right {
+  margin: auto 1rem 1rem auto;
+}
+
+/* --- Non-blocking mode: stacks of notifications in a manual popover --- */
+.nonBlockingStack {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(360px, calc(100vw - 2rem));
+  height: fit-content;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+  inset: auto;
+}
+
+.nonBlockingStack.top-left {
+  top: 1rem;
+  left: 1rem;
+}
+
+.nonBlockingStack.top-center {
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.nonBlockingStack.top-right {
+  top: 1rem;
+  right: 1rem;
+}
+
+.nonBlockingStack.center {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.nonBlockingStack.bottom-left {
+  bottom: 1rem;
+  left: 1rem;
+}
+
+.nonBlockingStack.bottom-center {
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.nonBlockingStack.bottom-right {
+  right: 1rem;
+  bottom: 1rem;
+}
+
+/* --- Shared notification box --- */
+.notificationBox {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 260px;
+  padding: 12px 16px;
+  overflow: hidden;
+  border-left: 6px solid var(--notification-accent);
+  border-radius: var(--panelRadius);
+  background-color: #ffffff;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
+  color: #202020;
+}
+
+/* Accent colors for the left border and the timer progress bar. */
+.default {
+  --notification-accent: #3b8ccf;
+}
+
+.info {
+  --notification-accent: #3498db;
+}
+
+.success {
+  --notification-accent: #07bc0c;
+}
+
+.warning {
+  --notification-accent: #f1c40f;
+}
+
+.error {
+  --notification-accent: #e74c3c;
+}
+
+.closeButton {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  color: #616574;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  color: #202020;
+}
+
+.title {
+  margin: 0 1.25rem 0.5rem 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.message {
+  margin: 0 1.25rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.25rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.buttonRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 12px;
+}
+
+.okButton,
+.cancelButton {
+  min-width: 80px;
+  padding: 4px 12px;
+  border-radius: 4px;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.okButton {
+  border: 1px solid #3b8ccf;
+  background: #3b8ccf;
+}
+
+.okButton:hover {
+  background: #357bb4;
+}
+
+.cancelButton {
+  border: 1px solid var(--grey3);
+  background: #616574;
+}
+
+.cancelButton:hover {
+  background: #555966;
+}
+
+.okButton:focus-visible,
+.cancelButton:focus-visible,
+.closeButton:focus-visible {
+  outline: 2px solid #202020;
+  outline-offset: 2px;
+}
+
+/* Shrinks from full width to zero over the auto-dismiss time; the notification closes when the animation ends. */
+.progressBar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  background-color: var(--notification-accent);
+  opacity: 0.7;
+  transform-origin: left;
+  animation-name: notification-timer;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes notification-timer {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}

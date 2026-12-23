@@ -23,7 +23,7 @@ import cloneDeep from "lodash/cloneDeep";
 import capitalize from "lodash/capitalize";
 import { useMissionDocSelector } from "utils/useDocSelector";
 import { getActionDefinitionLabel, selectStmRules } from "store/selectors";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 /** Write one STM rule field to the mission doc. */
 const updateRuleField = <K extends keyof STMRule>(
@@ -155,9 +155,9 @@ const STMRuleButtons: FunctionComponent<{ rule: STMRule; isEditing: boolean }> =
           ariaLabel="deleteRule"
           icon={faTrashAlt}
           onClick={async () => {
-            const confirmed = await displayToast({
+            const confirmed = await showNotificationDialog({
               message: "Are you sure you want to delete this rule?",
-              toastType: "confirm",
+              buttons: "okCancel",
             });
             if (confirmed) {
               dispatch(thunkDeleteStmRuleByUuid({ stmRuleUuid: rule.uuid }));

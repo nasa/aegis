@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { exactText, isVisible } from "./browserAssertions";
+import { answerNotificationDialog, exactText, isVisible } from "./browserAssertions";
 
 import type { Locator, BrowserPage as Page } from "vitest/browser";
 import { test, expect } from "./missionHarness";
@@ -415,30 +414,23 @@ test.describe("Reference data contracts", () => {
       });
 
     await openMissionConfig(page, "equipment_panel", "Mission Equipment");
-    vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-      expect(String(message)).toContain("Reference POI");
-      expect(String(message)).toContain(template.templateName!);
-
-      return true;
-    });
     await page
       .getByLabelText("equipmentList-item", { exact: true })
       .filter({ hasText: "Sample canister" })
       .getByLabelText("deleteButton", { exact: true })
       .click();
+    const firstInUseMessage = await answerNotificationDialog("ok");
+    expect(firstInUseMessage).toContain("Reference POI");
+    expect(firstInUseMessage).toContain(template.templateName!);
     expect((await mission.read()).equipmentItems[firstUuid]).toMatchObject({
       name: "Sample canister",
-    });
-    vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-      expect(String(message)).toContain(template.templateName!);
-
-      return true;
     });
     await page
       .getByLabelText("equipmentList-item", { exact: true })
       .filter({ hasText: "Reusable drill" })
       .getByLabelText("deleteButton", { exact: true })
       .click();
+    expect(await answerNotificationDialog("ok")).toContain(template.templateName!);
     expect((await mission.read()).equipmentItems[secondUuid]).toMatchObject({
       name: "Reusable drill",
     });
@@ -555,19 +547,18 @@ test.describe("Reference data contracts", () => {
       .toBe("Source instructions");
 
     const stateBeforeCancel = await mission.read();
-    vi.spyOn(window, "confirm").mockImplementationOnce((message) => {
-      expect(String(message)).toBe("Are you sure you want to delete this Action Template?");
-
-      return false;
-    });
     await duplicateRow.getByLabelText("Template Menu", { exact: true }).click();
     await page.getBySelector("dialog[open]").getByLabelText("Delete", { exact: true }).click();
+    await answerNotificationDialog(
+      "cancel",
+      "Are you sure you want to delete this Action Template?"
+    );
     await expect
       .poll(mission.read)
       .toMatchObject({ actionTemplates: stateBeforeCancel.actionTemplates });
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     await duplicateRow.getByLabelText("Template Menu", { exact: true }).click();
     await page.getBySelector("dialog[open]").getByLabelText("Delete", { exact: true }).click();
+    await answerNotificationDialog("ok");
     await expect
       .poll(async () => Object.keys((await mission.read()).actionTemplates).sort())
       .toEqual([sourceUuid, unrelatedUuid].sort());

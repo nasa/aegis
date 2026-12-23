@@ -1,6 +1,5 @@
-import { vi } from "vitest";
 import { test, expect } from "./missionHarness";
-import { exactText } from "./browserAssertions";
+import { answerNotificationDialog, exactText } from "./browserAssertions";
 test("admin STM import validates hierarchy references and preserves the existing tree on invalid input for v1 and v2", async ({
   page,
   mission,
@@ -120,8 +119,11 @@ test("admin STM import validates hierarchy references and preserves the existing
       ],
     };
     await importField.fill(JSON.stringify(validTree));
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     await importButton.click();
+    await answerNotificationDialog(
+      "ok",
+      "Are you sure you want to import? This will destroy all existing STM records for this mission"
+    );
     await expect
       .poll(async () => {
         const current = await mission.read();
@@ -236,16 +238,9 @@ test("v2 STM edits honor referenced rules and import validation preserves or cle
     .getBySelector("li")
     .filter({ has: page.getByText(/1: Edited referenced trace$/, { exact: false }) })
     .last();
-  const dialogs: string[] = [];
-  vi.spyOn(window, "alert").mockImplementation((message) => dialogs.push(String(message)));
-  vi.spyOn(window, "confirm").mockImplementation((message) => {
-    dialogs.push(String(message));
-    return true;
-  });
   await editedTrace.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect
-    .poll(() => dialogs.some((message) => message.includes("STM has a rule assigned")))
-    .toBe(true);
+  await answerNotificationDialog("ok", "Are you sure you want to delete Level3?");
+  await answerNotificationDialog("ok", /STM has a rule assigned/);
   const snapshot = await mission.read();
   expect(snapshot.stmRules[ids.rule].stmUuid).toBe(ids.level3);
   const input = page.getByPlaceholder("paste STM json to import here", { exact: true });
@@ -272,6 +267,10 @@ test("v2 STM edits honor referenced rules and import validation preserves or cle
     })
   );
   await page.getByRole("button", { name: "Import STM", exact: true }).click();
+  await answerNotificationDialog(
+    "ok",
+    "Are you sure you want to import? This will destroy all existing STM records for this mission"
+  );
   await expect
     .poll(async () => Object.values((await mission.read()).stmLevel1s).map((item) => item.name))
     .toEqual(["Replacement"]);

@@ -5,7 +5,7 @@ import type { ChangeEventHandler, FunctionComponent } from "react";
 import { useState } from "react";
 import adminCommon from "pages/admin/adminCommon.module.css";
 import prettyBytes from "pretty-bytes";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 interface GridGeoJson {
   crs: JSON;
@@ -97,7 +97,7 @@ const AdminMissionGrid: FunctionComponent<{
     if (saved.status !== "success") throw new Error(saved.message);
     setSelectedFile(null);
     setIsFilePicked(false);
-    displayToast({ message: "Grid uploaded successfully." });
+    showNotificationDialog({ message: "Grid uploaded successfully." });
   };
 
   const fileChangeHandler: ChangeEventHandler<HTMLInputElement> = (event) => {
@@ -111,9 +111,9 @@ const AdminMissionGrid: FunctionComponent<{
   };
 
   const handleDelete = async () => {
-    const confirmed = await displayToast({
+    const confirmed = await showNotificationDialog({
       message: `Are you sure you want to delete the grid "${grid?.name ?? ""}" for this mission?`,
-      toastType: "confirm",
+      buttons: "okCancel",
     });
     if (!confirmed) return;
     await deleteGrid(intMissionId);

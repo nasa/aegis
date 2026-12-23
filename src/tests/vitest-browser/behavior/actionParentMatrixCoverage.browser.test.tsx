@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-
+import { answerNotificationDialog } from "./browserAssertions";
 import type { BrowserPage as Page, Locator } from "vitest/browser";
 import { test, expect } from "./missionHarness";
 import {
@@ -122,15 +121,15 @@ test.describe("Action parent matrix coverage", () => {
             ? doc.stations[mission.ids.stationA]
             : doc.traverses[mission.ids.traverseA];
       expect(owner(await mission.read()).actionOrderUuids).toContain(copy.uuid);
-      vi.spyOn(window, "confirm").mockReturnValueOnce(false);
       await command(page, `${parent} independent copy`, "Delete Action");
+      await answerNotificationDialog("cancel", "Are you sure you want to delete this Action?");
       expect((await mission.read()).actions[copy.uuid]).toBeDefined();
       for (const [actionName, uuid] of [
         [`${parent} independent copy`, copy.uuid],
         [name, created.uuid],
       ]) {
-        vi.spyOn(window, "confirm").mockReturnValueOnce(true);
         await command(page, actionName, "Delete Action");
+        await answerNotificationDialog("ok", "Are you sure you want to delete this Action?");
         await expect.poll(async () => (await mission.read()).actions[uuid]).toBeUndefined();
         expect(owner(await mission.read()).actionOrderUuids).not.toContain(uuid);
       }

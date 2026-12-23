@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { exactText, isVisible } from "./browserAssertions";
+import { answerNotificationDialog, exactText, isVisible } from "./browserAssertions";
 import type { BrowserPage as Page } from "vitest/browser";
 import { test as base, expect } from "./missionHarness";
 import { enablePlanningEditMode, planningEvaRow, planningField } from "./planningHelpers";
@@ -32,27 +31,22 @@ test.describe("EVA confirmation and ownership graph", () => {
     await planningEvaRow(page, "Survey Alpha")
       .getBySelector('svg[data-icon="ellipsis-vertical"]')
       .click();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     await page
       .getBySelector("dialog[open]")
       .getByText("Duplicate w/ Stations", { exact: true })
       .click();
-    expect(confirm).toHaveBeenLastCalledWith(
-      expect.stringContaining("duplicate the EVA and also make duplicates")
-    );
+    await answerNotificationDialog("cancel", /duplicate the EVA and also make duplicates/);
     expect(await mission.read()).toEqual(before);
 
-    confirm.mockReturnValueOnce(false);
     await page.getByLabelText("deleteEva", { exact: true }).click();
     const message =
       "Are you sure you want to delete this EVA?\n" +
       "WARNING: This EVA has REXes. Deleting this EVA will delete ALL REXes in this EVA.";
-    expect(confirm).toHaveBeenLastCalledWith(message);
+    await answerNotificationDialog("cancel", message);
     expect(await mission.read()).toEqual(before);
 
-    confirm.mockReturnValueOnce(true);
     await page.getByLabelText("deleteEva", { exact: true }).click();
-    expect(confirm).toHaveBeenLastCalledWith(message);
+    await answerNotificationDialog("ok", message);
 
     const after = await mission.read();
     const deletedEvas = [mission.ids.evaA, mission.ids.rexEvaA];

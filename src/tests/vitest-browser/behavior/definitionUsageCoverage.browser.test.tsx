@@ -1,7 +1,7 @@
-import { vi } from "vitest";
 import { v4 as randomUUID } from "uuid";
 import type { BrowserPage as Page } from "vitest/browser";
 import { test, expect } from "./missionHarness";
+import { answerNotificationDialog } from "./browserAssertions";
 import {
   enablePlanningEditMode,
   planningEvaRow,
@@ -119,23 +119,20 @@ test("each definition category blocks all action parents, templates and rules un
   };
   await openDefinitions(page);
   for (const name of ["Collect", "Core", "Frozen"]) {
-    vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-      for (const expected of [
-        "Action in Station: Alpha station",
-        "Action in POI: Reference POI",
-        "Action in Traverse: Alpha to Bravo",
-        "Rule in STM Item: 1a1",
-        "Action Template: Referenced template",
-      ])
-        expect(String(message)).toContain(expected);
-
-      return true;
-    });
     await page
       .getByLabelText("actionDefs-item", { exact: true })
       .filter({ hasText: name })
       .getByLabelText("deleteButton", { exact: true })
       .click();
+    const message = await answerNotificationDialog("ok");
+    for (const expected of [
+      "Action in Station: Alpha station",
+      "Action in POI: Reference POI",
+      "Action in Traverse: Alpha to Bravo",
+      "Rule in STM Item: 1a1",
+      "Action Template: Referenced template",
+    ])
+      expect(message).toContain(expected);
   }
   expect((await mission.read()).actionDefinitions).toEqual(arranged.actionDefinitions);
   for (const parent of ["station", "poi", "traverse"]) {
@@ -151,39 +148,36 @@ test("each definition category blocks all action parents, templates and rules un
       await page.getByLabelText("actions_panel", { exact: true }).click();
     }
     await page.getByRole("listitem").getBySelector('svg[data-icon="ellipsis-vertical"]').click();
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     await page.getBySelector("dialog[open]").getByText("Delete Action", { exact: true }).click();
+    await answerNotificationDialog("ok");
     await expect.poll(() => page.getByRole("listitem").length).toBe(0);
   }
   await openDefinitions(page);
   for (const name of ["Collect", "Core", "Frozen"]) {
-    vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-      expect(String(message)).toContain("Rule in STM Item: 1a1");
-      expect(String(message)).toContain("Action Template: Referenced template");
-      expect(String(message)).not.toContain("Action in ");
-
-      return true;
-    });
     await page
       .getByLabelText("actionDefs-item", { exact: true })
       .filter({ hasText: name })
       .getByLabelText("deleteButton", { exact: true })
       .click();
+    const message = await answerNotificationDialog("ok");
+    expect(message).toContain("Rule in STM Item: 1a1");
+    expect(message).toContain("Action Template: Referenced template");
+    expect(message).not.toContain("Action in ");
   }
   await page.getByLabelText("actionTemplate_panel", { exact: true }).click();
   await page
     .getByLabelText("templateList-item", { exact: true })
     .getByLabelText("Template Menu", { exact: true })
     .click();
-  vi.spyOn(window, "confirm").mockReturnValueOnce(true);
   await page.getBySelector("dialog[open]").getByLabelText("Delete", { exact: true }).click();
+  await answerNotificationDialog("ok");
   await expect
     .poll(async () => (await mission.read()).actionTemplates[ids.template])
     .toBeUndefined();
   await page.getByLabelText("stmRules Section", { exact: true }).click();
   await page.getByText("Rules", { exact: true }).click();
-  vi.spyOn(window, "confirm").mockReturnValueOnce(true);
   await page.getByLabelText("deleteRule", { exact: true }).click();
+  await answerNotificationDialog("ok");
   await expect.poll(async () => (await mission.read()).stmRules[ids.rule]).toBeUndefined();
   await openDefinitions(page);
   for (const name of ["Collect", "Core", "Frozen"])

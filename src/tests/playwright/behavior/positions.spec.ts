@@ -3,6 +3,7 @@ import { test, expect } from "../fixtures/behavioralTest";
 import { BEHAVIORAL_NOW } from "../fixtures/missionSeed";
 import { installMapObserver, readMapFeatures } from "../fixtures/mapAssertions";
 import { selectExecution } from "./executionHelpers";
+import { answerNotificationDialog } from "./planningHelpers";
 
 test.use({ scenario: "execution" });
 
@@ -284,8 +285,12 @@ test.describe("Execution position contracts", () => {
         posTypeUuids: [mission.ids.posType, SECOND_TYPE],
         posSourceUuid: SECOND_SOURCE,
       });
-      page.once("dialog", (dialog) => dialog.accept());
       await rowAction(positionRowWithSource(page, "+00:05:00", "C"), page, "Delete Position");
+      await answerNotificationDialog(
+        page,
+        "ok",
+        "Are you sure you want to delete this Crew Position?"
+      );
       await expect
         .poll(async () => (await mission.read()).rexes[mission.ids.rexB].posEntries.length)
         .toBe(2);
@@ -354,8 +359,12 @@ test.describe("Execution position contracts", () => {
         await expect(positionRowWithSource(client, "+00:05:00", "C")).toContainText("EV1, EV2");
       }
 
-      peer.once("dialog", (dialog) => dialog.accept());
       await rowAction(positionRow(peer, "+00:02:00"), peer, "Delete Position");
+      await answerNotificationDialog(
+        peer,
+        "ok",
+        "Are you sure you want to delete this Crew Position?"
+      );
       await expect(positionRow(page, "+00:02:00")).toHaveCount(0);
       const finalRex = (await mission.read()).rexes[mission.ids.rexB];
       expect(finalRex.posEntries).toHaveLength(1);

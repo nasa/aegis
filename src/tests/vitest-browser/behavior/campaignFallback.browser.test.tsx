@@ -1,6 +1,5 @@
 import type { BrowserPage as Page } from "vitest/browser";
-import { exactText, isVisible } from "./browserAssertions";
-import { vi } from "vitest";
+import { answerNotificationDialog, exactText, isVisible } from "./browserAssertions";
 import { test as base, expect } from "./missionHarness";
 import { seedAction } from "tests/playwright/fixtures/entitySeeds";
 import { choosePlanningEvaAction, enablePlanningEditMode, planningEvaRow } from "./planningHelpers";
@@ -131,8 +130,8 @@ for (const removal of ["designated REX", "planned EVA"] as const) {
     const deleteFromEditor = async (evaUuid: string) => {
       await enablePlanningEditMode(page);
       await execution(page, evaUuid);
-      vi.spyOn(window, "confirm").mockReturnValueOnce(true);
       await page.getByLabelText("deleteEva", { exact: true }).click();
+      await answerNotificationDialog("ok");
       await page.getByLabelText("reports Section", { exact: true }).click();
       await page.getByText("EVA Comparison", { exact: true }).click();
     };

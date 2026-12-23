@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { exactText } from "./browserAssertions";
+import { answerNotificationDialog, exactText } from "./browserAssertions";
 import { v4 as randomUUID } from "uuid";
 import { test, expect } from "./missionHarness";
 import {
@@ -131,17 +130,9 @@ test.describe("Planning contracts", () => {
     await mission.open();
     await enablePlanningEditMode(page);
     await selectPlanningStation(page, "Bravo station");
-    const messages: string[] = [];
-    vi.spyOn(window, "confirm").mockImplementation((message) => {
-      messages.push(message);
-      return true;
-    });
-    vi.spyOn(window, "alert").mockImplementation((message) => {
-      messages.push(message);
-    });
     await page.getByLabelText("deleteStation", { exact: true }).click();
-    await expect.poll(() => messages.length).toBe(2);
-    expect(messages[1]).toContain("Cannot delete a station that is being used by an EVA");
+    await answerNotificationDialog("ok", "Are you sure you want to delete this Station?");
+    await answerNotificationDialog("ok", /Cannot delete a station that is being used by an EVA/);
     expect(await mission.read()).toEqual(before);
     await mission.open();
     await openPlanningSection(page, "station");
@@ -423,8 +414,11 @@ test.describe("Planning contracts", () => {
     await mission.open();
     await enablePlanningEditMode(page);
     await selectPlanningEva(page, "Survey Alpha");
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     await choosePlanningEvaAction(page, "Survey Alpha", "Duplicate w/ Stations");
+    await answerNotificationDialog(
+      "ok",
+      /duplicate the EVA and also make duplicates of all stations/
+    );
     await expect
       .poll(async () => Object.keys((await mission.read()).evas).length)
       .toBe(Object.keys(before.evas).length + 1);

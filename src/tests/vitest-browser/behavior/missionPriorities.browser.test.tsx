@@ -1,6 +1,5 @@
 import type { Locator, BrowserPage as Page } from "vitest/browser";
-import { vi } from "vitest";
-import { exactText, isVisible } from "./browserAssertions";
+import { answerNotificationDialog, exactText, isVisible } from "./browserAssertions";
 import { test, expect } from "./missionHarness";
 import { enablePlanningEditMode, selectPlanningStationActions } from "./planningHelpers";
 
@@ -238,11 +237,10 @@ test("mission priority traces sort, rename through actions/templates, block in-u
     .toHaveAttribute("label", "Instrumentation");
 
   await openPriorityConfig(page);
-  vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-    expect(String(message)).toContain("Reference POI");
-    expect(String(message)).toContain(templateName);
-  });
   await updatedTrace.getByLabelText("deleteButton", { exact: true }).click();
+  const inUseMessage = await answerNotificationDialog("ok");
+  expect(inUseMessage).toContain("Reference POI");
+  expect(inUseMessage).toContain(templateName);
   expect((await mission.read()).missionPriorities[priorityUuid]).toMatchObject({
     category: "Instrumentation",
     trace: "SIMD-0002",

@@ -6,7 +6,7 @@ import { generateBlankEVA } from "store/storeUtils/eva";
 import { generateBlankStation, generateLanderXgressStation } from "store/storeUtils/station";
 import { generateBlankTraverse } from "store/storeUtils/traverse";
 import { setMissionAutomergeDocHandle, getMissionDocHandle } from "client/automergeDocHandles";
-import { resetToastSpies, setupToastSpies } from "tests/vitest/helpers/mockToasts";
+import * as notificationDialog from "components/notificationDialog";
 
 const mockThunkCancelMarkerMapDirective = vi.fn();
 vi.mock("store/thunk/thunkMap", async () => {
@@ -357,7 +357,9 @@ describe("Thunk Station Tests", () => {
 
   describe("thunkDocDeleteStations", () => {
     test("deletes a station and its actions, validates EVA sequence usage", async () => {
-      const toastSpies = setupToastSpies();
+      const showNotificationDialogSpy = vi
+        .spyOn(notificationDialog, "showNotificationDialog")
+        .mockResolvedValue(true);
 
       const station: Station = generateBlankStation({ name: "Vitest Station-1" });
       const stationAction: Action = generateBlankAction({
@@ -397,13 +399,15 @@ describe("Thunk Station Tests", () => {
         thunkStation.thunkDocDeleteStations({ stationUuids: [stationInEva.uuid] })
       );
       expect(getMission().stations[stationInEva.uuid]).toBeDefined();
-      expect(toastSpies.custom).toHaveBeenCalled();
+      expect(showNotificationDialogSpy).toHaveBeenCalled();
 
-      resetToastSpies(toastSpies);
+      showNotificationDialogSpy.mockRestore();
     });
 
     test("alerts and aborts when station occupies an EVA ingress position", async () => {
-      const toastSpies = setupToastSpies();
+      const showNotificationDialogSpy = vi
+        .spyOn(notificationDialog, "showNotificationDialog")
+        .mockResolvedValue(true);
 
       const egress: Station = generateBlankStation({ name: "Vitest Egress" });
       const station: Station = generateBlankStation({ name: "Vitest Ingress Station" });
@@ -428,16 +432,18 @@ describe("Thunk Station Tests", () => {
 
       // Station must NOT have been deleted
       expect(getMission().stations[station.uuid]).toBeDefined();
-      expect(toastSpies.custom).toHaveBeenCalledTimes(1);
-      expect(toastSpies.custom.mock.calls[0][0]).toMatchObject({
+      expect(showNotificationDialogSpy).toHaveBeenCalledTimes(1);
+      expect(showNotificationDialogSpy.mock.calls[0][0]).toMatchObject({
         message: expect.stringContaining("being used by an EVA"),
       });
 
-      resetToastSpies(toastSpies);
+      showNotificationDialogSpy.mockRestore();
     });
 
     test("alerts and aborts when deleting a lander station directly", async () => {
-      const toastSpies = setupToastSpies();
+      const showNotificationDialogSpy = vi
+        .spyOn(notificationDialog, "showNotificationDialog")
+        .mockResolvedValue(true);
 
       const landerStation: Station = generateLanderXgressStation({
         xgressType: "egress",
@@ -455,12 +461,12 @@ describe("Thunk Station Tests", () => {
       );
 
       expect(getMission().stations[landerStation.uuid]).toBeDefined();
-      expect(toastSpies.custom).toHaveBeenCalledTimes(1);
-      expect(toastSpies.custom.mock.calls[0][0]).toMatchObject({
+      expect(showNotificationDialogSpy).toHaveBeenCalledTimes(1);
+      expect(showNotificationDialogSpy.mock.calls[0][0]).toMatchObject({
         message: expect.stringContaining("egress or ingress"),
       });
 
-      resetToastSpies(toastSpies);
+      showNotificationDialogSpy.mockRestore();
     });
   });
 

@@ -1,4 +1,6 @@
+import { expect } from "vitest";
 import type { Locator } from "vitest/browser";
+import { page } from "vitest/browser";
 
 export function exactText(value: string): RegExp {
   const normalized = value.trim().replace(/\s+/g, " ");
@@ -44,4 +46,28 @@ export function canvasHasPaint(canvas: HTMLCanvasElement | undefined): boolean {
     if (data[alphaIndex] > 0) return true;
   }
   return false;
+}
+
+/**
+ * Waits for the open blocking notification dialog (`showNotificationDialog`), checks its message
+ * when `expectedMessage` is given (a string must match exactly), clicks OK or Cancel, and waits
+ * for that dialog to close. Returns the message.
+ */
+export async function answerNotificationDialog(
+  answer: "ok" | "cancel",
+  expectedMessage?: string | RegExp
+): Promise<string> {
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog).toBeVisible();
+  const dialogElement = dialog.element();
+  const message =
+    dialogElement.querySelector("[data-testid='notification-dialog-message']")?.textContent ?? "";
+  if (typeof expectedMessage === "string") expect(message).toBe(expectedMessage);
+  else if (expectedMessage) expect(message).toMatch(expectedMessage);
+  await dialog
+    .getByRole("button", { name: answer === "ok" ? "OK" : "Cancel", exact: true })
+    .click();
+  // Wait for this dialog specifically; a queued dialog can open in its place right away.
+  await expect.poll(() => dialogElement.isConnected).toBe(false);
+  return message;
 }

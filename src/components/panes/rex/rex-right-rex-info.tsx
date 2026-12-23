@@ -27,7 +27,7 @@ import { thunkDocCreateInitialPosEntries } from "store/thunk/thunkRex";
 import { useMissionDocSelector } from "utils/useDocSelector";
 import { useAppDispatch } from "utils/useAppDispatch";
 import { createQuickMapRexPositionLinkState, isQuickMapPoint, openQuickMap } from "utils/quickMap";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const Info_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
   const dispatch = useAppDispatch();
@@ -349,9 +349,9 @@ const Info_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
                                 className={rexStyles.clockButtonsIcon}
                                 style={{ marginLeft: "4px" }}
                                 onClick={async () => {
-                                  const confirmed = await displayToast({
+                                  const confirmed = await showNotificationDialog({
                                     message: "Are you sure you want to reset the PET timer?",
-                                    toastType: "confirm",
+                                    buttons: "okCancel",
                                   });
                                   if (confirmed) {
                                     withMissionChange((m) =>

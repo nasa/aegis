@@ -45,7 +45,7 @@ import { applyUpdateRexByField } from "operations/apply/apply-rex";
 import { useRexExecuteEditMode } from "utils/rexExecuteEditMode";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faLock } from "@fortawesome/free-solid-svg-icons";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const EvaRightEva: FunctionComponent = () => {
   const terrainProfiles = useAppSelector(
@@ -425,9 +425,9 @@ const EvaRightEva: FunctionComponent = () => {
               onClick={async () => {
                 if (isRexEva) {
                   // This is a rex EVA
-                  const confirmed = await displayToast({
+                  const confirmed = await showNotificationDialog({
                     message: "Are you sure you want to delete this Real-time Execution (REX)?",
-                    toastType: "confirm",
+                    buttons: "okCancel",
                   });
                   if (!confirmed) return;
                   setShowOverlay({ showOverlay: true, message: "Deleting EVA Execution..." });
@@ -444,9 +444,9 @@ const EvaRightEva: FunctionComponent = () => {
                     confirmMsg +=
                       "\nWARNING: This EVA has REXes. Deleting this EVA will delete ALL REXes in this EVA.";
                   }
-                  const confirmed = await displayToast({
+                  const confirmed = await showNotificationDialog({
                     message: confirmMsg,
-                    toastType: "confirm",
+                    buttons: "okCancel",
                   });
                   if (!confirmed) return;
                   setShowOverlay({ showOverlay: true, message: "Deleting EVA..." });

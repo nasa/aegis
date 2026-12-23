@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { answerNotificationDialog } from "./browserAssertions";
 import { test, expect } from "./missionHarness";
 
 const level1 = "92000000-0000-4000-8000-000000000001";
@@ -94,19 +94,16 @@ test("mission rules export exact JSON, validate atomically, cancel replacement a
   }
   const replacement = { ...exported, stmRules: [{ ...rule, count: 2 }] };
   await input.fill(JSON.stringify(replacement));
-  vi.spyOn(window, "confirm").mockImplementationOnce((message) => {
-    expect(String(message)).toContain("Replace all 1 mission rules with 1 imported rules?");
-    return false;
-  });
   await submit.click();
+  await answerNotificationDialog("cancel", /Replace all 1 mission rules with 1 imported rules\?/);
   await expect.element(submit).toBeEnabled();
   expect((await mission.read()).stmRules).toEqual(before.stmRules);
   await page
     .getByLabelText("Load mission rules JSON")
     .upload(new File([JSON.stringify(replacement)], "rules.json", { type: "application/json" }));
   await expect.element(input).toHaveValue(JSON.stringify(replacement));
-  vi.spyOn(window, "confirm").mockReturnValueOnce(true);
   await submit.click();
+  await answerNotificationDialog("ok");
   await expect.element(page.getByRole("status")).toMatchTextContent("Imported 1 mission rules.");
   await expect.poll(async () => (await mission.read()).stmRules[ruleId].count).toBe(2);
   await mission.navigate(`/mission/${mission.id}`);

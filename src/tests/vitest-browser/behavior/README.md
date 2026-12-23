@@ -34,8 +34,8 @@ under test through the UI. `mission.read` returns an independent document
 snapshot. `mission.open()` unmounts the page, resets every Redux slice and mounts
 the page again against the same document. It preserves cookies and local storage
 within the test, as a reload would. Between tests, cookies, local/session storage,
-document handles, terrain subscriptions, map observation, Date overrides, dialog
-spies, loaded grids and HTTP stubs are cleaned up. `mission.openDashboard()` uses
+document handles, terrain subscriptions, map observation, Date overrides, open
+notification dialogs, loaded grids and HTTP stubs are cleaned up. `mission.openDashboard()` uses
 the same fixture to mount the real dashboard and minimap.
 
 `mission.addMission(name)` creates another seeded document in the same Repo and
@@ -56,8 +56,12 @@ The harness serves a mission schema generated from current source types using
 the production schema command's options. Validation and hydration audits remain
 real, and a prior build is unnecessary. Terrain responses describe an explicit
 flat surface. Use Playwright's raster tests for actual elevation sampling.
-Unexpected HTTP requests, alerts and confirmations fail the scenario; declare
-each expected native dialog with `vi.spyOn(window, "confirm")` or `"alert"`.
+Unexpected HTTP requests and notification dialogs fail the scenario. The app shows
+alerts and confirmations with `showNotificationDialog`, and the harness mounts its
+host. After the action that opens one, answer it with
+`answerNotificationDialog("ok" | "cancel", expectedMessage?)` from
+`browserAssertions.ts`; a dialog still open when the test ends is reported. Native
+`alert`/`confirm` calls are also reported.
 Clock tests change Date with `vi.setSystemTime` and leave timers/animation frames
 running so rendering and subscription behavior stay real.
 

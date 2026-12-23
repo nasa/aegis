@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { useAppDispatch } from "utils/useAppDispatch";
 import { thunkEditPosEntry, thunkDeletePosEntry } from "store/thunk/thunkRexPosEntry";
 import styles from "./map-menu-pos.module.css";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 export const PosKabobMenu: FunctionComponent<{
   posEntry: PosEntry;
@@ -57,9 +57,9 @@ export const PosKabobMenu: FunctionComponent<{
           <div
             className={styles.kabobMenuItem}
             onClick={async (e) => {
-              const confirmed = await displayToast({
+              const confirmed = await showNotificationDialog({
                 message: "Are you sure you want to delete this Crew Position?",
-                toastType: "confirm",
+                buttons: "okCancel",
               });
               if (confirmed) {
                 dispatch(

@@ -8,7 +8,7 @@ import {
   applyDuplicateActionTemplate,
 } from "operations/apply/apply-mission-actionTemplate";
 import { withMissionChange } from "client/automergeDocHandles";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 export const ActionTemplateMenu: FunctionComponent<{
   uuid: string;
@@ -51,9 +51,9 @@ export const ActionTemplateMenu: FunctionComponent<{
           <div
             className={actionStyles.menuItem}
             onClick={async (e) => {
-              const confirmed = await displayToast({
+              const confirmed = await showNotificationDialog({
                 message: "Are you sure you want to delete this Action Template?",
-                toastType: "confirm",
+                buttons: "okCancel",
               });
               if (confirmed) {
                 withMissionChange((m) =>

@@ -25,7 +25,7 @@ import { RightTabs } from "components/interface/side-controls";
 import { getCalcFieldsForPoi } from "store/processing/calculatedFields";
 import isNull from "lodash/isNull";
 import { useMissionDocSelector } from "utils/useDocSelector";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const PoiEditorRight: FunctionComponent = () => {
   const dispatch = useAppDispatch();
@@ -196,9 +196,9 @@ const PoiEditorRight: FunctionComponent = () => {
                       const stationList = stationNamesAssociatedWithPoi.join(", ");
                       confirmMsg += `\n\nThis POI is associated with the following station(s): ${stationList}`;
                     }
-                    const confirmed = await displayToast({
+                    const confirmed = await showNotificationDialog({
                       message: confirmMsg,
-                      toastType: "confirm",
+                      buttons: "okCancel",
                     });
                     if (confirmed) {
                       dispatch(

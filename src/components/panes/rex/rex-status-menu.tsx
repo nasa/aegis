@@ -9,7 +9,7 @@ import { useAppDispatch } from "utils/useAppDispatch";
 import { getRexStatusDisplayProperties, resolveDisplayedRexStatus } from "utils/component-helpers";
 import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import RexSkippedIcon from "assets/draw-rex-skipped-icon.svg?react";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 export const RexStatusMenu: FunctionComponent<{
   rexActivityEntry: ActivityEntry;
@@ -62,7 +62,7 @@ export const RexStatusMenu: FunctionComponent<{
   const handleRexStatusClick = async (rexStatus: RexStatus) => {
     const result = await dispatch(thunkDocAddRexStatusEntry({ entryType, uuid, rexStatus }));
     if (thunkDocAddRexStatusEntry.rejected.match(result) && result.payload) {
-      displayToast({
+      showNotificationDialog({
         message: result.payload as string,
       });
     }

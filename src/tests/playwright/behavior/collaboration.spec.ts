@@ -1,6 +1,7 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/behavioralTest";
 import {
+  answerNotificationDialog,
   enablePlanningEditMode,
   openPlanningField,
   openPlanningSection,
@@ -199,8 +200,8 @@ test.describe("Collaboration contracts", () => {
       const newStation = Object.values((await mission.read()).stations).find(
         (station) => station.name === "Peer updated station"
       );
-      page.once("dialog", (dialog) => dialog.accept());
       await page.getByLabel("deleteStation", { exact: true }).click();
+      await answerNotificationDialog(page, "ok", "Are you sure you want to delete this Station?");
       await expect(
         page.getByLabel("stationList-item").filter({ hasText: "Peer updated station" })
       ).toHaveCount(0);

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "../fixtures/behavioralTest";
+import { answerNotificationDialog } from "./planningHelpers";
 
 const level1 = "92000000-0000-4000-8000-000000000001";
 const level2 = "92000000-0000-4000-8000-000000000002";
@@ -87,8 +88,12 @@ test("mission rules deliver an actual JSON download and imported rules reach a l
     buffer: Buffer.from(JSON.stringify(replacement)),
   });
   await expect(input).toHaveValue(JSON.stringify(replacement));
-  page.once("dialog", (dialog) => dialog.accept());
   await submit.click();
+  await answerNotificationDialog(
+    page,
+    "ok",
+    "Replace all 1 mission rules with 1 imported rules? Export a backup first if you want to keep the current rules."
+  );
   await expect(
     page.getByRole("status").filter({ hasText: "Imported 1 mission rules." })
   ).toBeVisible();

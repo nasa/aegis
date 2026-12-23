@@ -1,6 +1,6 @@
 import paper from "paper";
 import { vi } from "vitest";
-import { exactText, isVisible } from "./browserAssertions";
+import { answerNotificationDialog, exactText, isVisible } from "./browserAssertions";
 import type { Locator, BrowserPage as Page } from "vitest/browser";
 import { test as base, expect } from "./missionHarness";
 import { readMapFeatures } from "./mapObserver";
@@ -422,9 +422,11 @@ test.describe("PET value editing", () => {
       await mission.open();
       await openExecutionInformation(page, "Survey Bravo", mission.ids.rexEvaB, "Active Bravo");
       await enableEditing(page);
-      const confirmation = vi.spyOn(window, "confirm").mockReturnValueOnce(acceptReset);
       await page.getByRole("button", { name: "Reset PET timer", exact: true }).click();
-      expect(confirmation).toHaveBeenCalledWith("Are you sure you want to reset the PET timer?");
+      await answerNotificationDialog(
+        acceptReset ? "ok" : "cancel",
+        "Are you sure you want to reset the PET timer?"
+      );
       const expected = acceptReset ? "+00:00:00" : "+00:05:00";
       await expectPet(page, expected);
       await expectPositionTime(mission.ids.posB, acceptReset ? "00s ago" : "03m00s ago");

@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { isVisible } from "./browserAssertions";
+import { answerNotificationDialog, isVisible } from "./browserAssertions";
 import type { BrowserPage as Page } from "vitest/browser";
 import { test, expect } from "./missionHarness";
 import {
@@ -124,14 +123,8 @@ test("POI lineage distinguishes links, station adoptions, and a duplicated execu
   // Duplicate the complete planned graph so the copied stations/actions have new concrete UUIDs.
   await page.getByLabelText("evas Section", { exact: true }).click();
   await selectPlanningEva(page, "Survey Alpha");
-  let confirmationMessage = "";
-  vi.spyOn(window, "confirm").mockImplementationOnce((message) => {
-    confirmationMessage = String(message);
-
-    return true;
-  });
   await choosePlanningEvaAction(page, "Survey Alpha", "Duplicate w/ Stations");
-  expect(confirmationMessage).toContain("duplicate the EVA and also make duplicates");
+  await answerNotificationDialog("ok", /duplicate the EVA and also make duplicates/);
   await expect.poll(() => planningEvaRow(page, duplicateEvaName).length).toBe(1);
   current = await mission.read();
   const duplicateEva = Object.values(current.evas).find((eva) => eva.name === duplicateEvaName);

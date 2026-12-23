@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { exactText } from "./browserAssertions";
+import { answerNotificationDialog, exactText } from "./browserAssertions";
 import type { Locator, BrowserPage as Page } from "vitest/browser";
 import { test, expect } from "./missionHarness";
 import { seedFolder } from "tests/playwright/fixtures/entitySeeds";
@@ -130,30 +129,26 @@ test.describe("Preset lifecycle and defaults", () => {
 
     await setMissionDefault(page, mission, mission.ids.presetB);
     await selectPreset(page, copy.name);
-    vi.spyOn(window, "confirm").mockImplementationOnce((message) => {
-      expect(String(message)).toBe("Are you sure you want to delete this Preset?");
-
-      return false;
-    });
     await page.getByLabelText("deleteButton", { exact: true }).click();
+    await answerNotificationDialog("cancel", "Are you sure you want to delete this Preset?");
     expect((await mission.read()).presets[copy.uuid]).toBeDefined();
     expect((await mission.read()).folders[presetFolderUuid].items).toEqual([mission.ids.presetB]);
 
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     await page.getByLabelText("deleteButton", { exact: true }).click();
+    await answerNotificationDialog("ok");
     await expect.poll(async () => (await mission.read()).presets[copy.uuid]).toBeUndefined();
     await expect.element(presetRow(page, "Detail").getByLabelText("selectedPreset")).toBeVisible();
     expect((await mission.read()).presets[mission.ids.presetB].missionDefault).toBe(true);
 
     await setMissionDefault(page, mission, mission.ids.presetA);
     await selectPreset(page, "Detail");
-    vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     await page.getByLabelText("deleteButton", { exact: true }).click();
+    await answerNotificationDialog("cancel");
     expect((await mission.read()).presets[mission.ids.presetB]).toBeDefined();
     expect((await mission.read()).folders[presetFolderUuid].items).toEqual([mission.ids.presetB]);
 
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     await page.getByLabelText("deleteButton", { exact: true }).click();
+    await answerNotificationDialog("ok");
     await expect
       .poll(async () => (await mission.read()).presets[mission.ids.presetB])
       .toBeUndefined();

@@ -2,6 +2,11 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { MemoryRouter } from "react-router";
 import FileManager from "components/admin/fileManager";
+import {
+  dismissAllNotificationDialogs,
+  NotificationDialogHost,
+} from "components/notificationDialog";
+import { answerNotificationDialog } from "./behavior/browserAssertions";
 import { createReactHarness, type ReactHarness } from "./map/helpers/reactBrowserHarness";
 import "styles/globals.css";
 
@@ -23,6 +28,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  dismissAllNotificationDialogs();
   harness.unmount();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -38,6 +44,7 @@ function renderFiles() {
   harness.render(
     <MemoryRouter>
       <FileManager missionId={1} path={directory} zipOnly={false} />
+      <NotificationDialogHost />
     </MemoryRouter>
   );
 }
@@ -181,10 +188,8 @@ test("file listing sorts by name, size and count while canceled rename and delet
   await expect
     .poll(names)
     .toEqual(["alpha.geojson", "bravo.geojson", "charlie.geojson", "delta.geojson"]);
-  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
   await row.getByRole("button", { name: "Delete", exact: true }).click();
-  expect(confirm).toHaveBeenCalledOnce();
-  expect(confirm).toHaveBeenCalledWith("Are you sure you want to delete alpha.geojson");
+  await answerNotificationDialog("cancel", "Are you sure you want to delete alpha.geojson?");
   await expect.element(row.getByRole("button", { name: "Delete", exact: true })).toBeEnabled();
   expect(reads).toHaveBeenCalledOnce();
   await expect

@@ -9,7 +9,7 @@ import { deepEqual } from "utils/useAppSelector";
 import { useDocSelector } from "utils/useDocSelector";
 import { applyReplaceAllMissionPriorities } from "operations/apply/apply-mission-priority";
 import { getMissionPriorityUsages } from "operations/helpers/missionPriorityUsages";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 /**
  * One category and every trace it contains, as used by the admin bulk import/export tool.
@@ -223,11 +223,11 @@ const ImportMissionPriorities: FunctionComponent<{
         ? `\n\n${usages.length} action(s)/template(s) currently reference an existing identifier and will have it cleared.`
         : "";
 
-    const confirmed = await displayToast({
+    const confirmed = await showNotificationDialog({
       message:
         "Are you sure you want to import? This will delete all existing mission priority identifiers for this mission." +
         usageWarning,
-      toastType: "confirm",
+      buttons: "okCancel",
     });
 
     if (!confirmed) {

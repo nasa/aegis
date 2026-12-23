@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
 import { test, expect } from "../fixtures/behavioralTest";
+import { answerNotificationDialog } from "./planningHelpers";
 
 const savedUsers = async (request: APIRequestContext) => {
   const response = await request.get("/api/v1/appUsers");
@@ -39,11 +40,6 @@ test("an expired session rejects user creation and the restored session persists
       });
 
       await context.clearCookies();
-      let alertMessage = "";
-      page.once("dialog", async (dialog) => {
-        alertMessage = dialog.message();
-        await dialog.accept();
-      });
       const failedResponsePromise = page.waitForResponse(
         (response) =>
           response.request().method() === "POST" && response.url().endsWith("/api/v1/appUsers")
@@ -51,9 +47,11 @@ test("an expired session rejects user creation and the restored session persists
       await page.getByRole("button", { name: "Create", exact: true }).click();
       const failedResponse = await failedResponsePromise;
       expect(failedResponse.status()).toBe(status);
-      await expect
-        .poll(() => alertMessage)
-        .toContain(status === 401 ? "Unauthorized" : `${status}`);
+      await answerNotificationDialog(
+        page,
+        "ok",
+        status === 401 ? /Unauthorized/ : new RegExp(`${status}`)
+      );
       await expect(page.getByRole("heading", { name: "Create User", exact: true })).toBeVisible();
       await expect(page.getByLabel("Username", { exact: true })).toHaveValue(username);
       await expect(page.getByLabel("Password", { exact: true })).toHaveValue(password);

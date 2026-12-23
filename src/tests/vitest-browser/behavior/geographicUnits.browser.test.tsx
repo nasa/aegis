@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { exactText, isVisible, setChecked } from "./browserAssertions";
+import { answerNotificationDialog, exactText, isVisible, setChecked } from "./browserAssertions";
 import type { Locator, BrowserPage as Page } from "vitest/browser";
 import { test, expect } from "./missionHarness";
 import { enablePlanningEditMode, selectPlanningStationActions } from "./planningHelpers";
@@ -162,11 +161,10 @@ test.describe("Reference data contracts", () => {
 
     await enablePlanningEditMode(page);
     await openMissionConfig(page, "geographicUnit_panel", "Mission Geography");
-    vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-      expect(String(message)).toContain("Reference POI");
-      expect(String(message)).toContain(templateName);
-    });
     await item.getByLabelText("deleteButton", { exact: true }).click();
+    const inUseMessage = await answerNotificationDialog("ok");
+    expect(inUseMessage).toContain("Reference POI");
+    expect(inUseMessage).toContain(templateName);
     expect((await mission.read()).geographicUnits[uuid]).toMatchObject({
       name: "Highland Basin",
       abbr: "HB",

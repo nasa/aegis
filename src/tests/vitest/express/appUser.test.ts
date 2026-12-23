@@ -6,13 +6,13 @@ import AppUserFactory from "../fixtures/entityFactories/AppUserFactory";
 import supertest from "supertest";
 import app from "server/express/restApi";
 import { generateBlankAppUser } from "store/storeUtils/appUser";
-import type { Mock } from "vitest";
-import { resetToastSpies, setupToastSpies, type ToastSpies } from "../helpers/mockToasts";
+import type { Mock, MockInstance } from "vitest";
+import * as notificationDialog from "components/notificationDialog";
 import { deleteAppUsers, upsertAppUsers } from "http-client/appUser";
 
 global.fetch = vi.fn();
 
-let toastSpies: ToastSpies;
+let showNotificationDialogSpy: MockInstance<typeof notificationDialog.showNotificationDialog>;
 
 let testAppUser: App_User_db;
 let testSuperAdmin: App_User_db;
@@ -33,11 +33,13 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  toastSpies = setupToastSpies();
+  showNotificationDialogSpy = vi
+    .spyOn(notificationDialog, "showNotificationDialog")
+    .mockResolvedValue(true);
 });
 
 afterAll(() => {
-  resetToastSpies(toastSpies);
+  showNotificationDialogSpy.mockRestore();
 });
 
 describe("AppUser API Endpoint", () => {
@@ -178,7 +180,7 @@ describe("AppUser API Endpoint", () => {
         expect(res.body.data[0].username).toEqual("Vitest new user Modified");
       });
 
-      test("Displays toast error if res status not 200", async () => {
+      test("Displays notification dialog error if res status not 200", async () => {
         (global.fetch as Mock).mockResolvedValueOnce({
           ok: false,
           status: 500,
@@ -189,8 +191,8 @@ describe("AppUser API Endpoint", () => {
         const result = await upsertAppUsers(users);
 
         expect(result.status).toBe("error");
-        expect(toastSpies.custom).toHaveBeenCalledTimes(1);
-        expect(toastSpies.custom.mock.calls[0][0]).toMatchObject({
+        expect(showNotificationDialogSpy).toHaveBeenCalledTimes(1);
+        expect(showNotificationDialogSpy.mock.calls[0][0]).toMatchObject({
           message: expect.stringContaining("Error saving users to database."),
         });
       });
@@ -210,7 +212,7 @@ describe("AppUser API Endpoint", () => {
         expect(res.body.status).toBe("success");
       });
 
-      test("Displays toast error if res status not 200", async () => {
+      test("Displays notification dialog error if res status not 200", async () => {
         (global.fetch as Mock).mockResolvedValueOnce({
           ok: false,
           status: 500,
@@ -220,8 +222,8 @@ describe("AppUser API Endpoint", () => {
         const result = await deleteAppUsers(userIds);
 
         expect(result.status).toBe("error");
-        expect(toastSpies.custom).toHaveBeenCalledTimes(1);
-        expect(toastSpies.custom.mock.calls[0][0]).toMatchObject({
+        expect(showNotificationDialogSpy).toHaveBeenCalledTimes(1);
+        expect(showNotificationDialogSpy.mock.calls[0][0]).toMatchObject({
           message: expect.stringContaining("Error deleting users from database."),
         });
       });

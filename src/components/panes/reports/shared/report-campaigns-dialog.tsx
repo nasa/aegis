@@ -19,7 +19,7 @@ import { useMissionDocSelector } from "utils/useDocSelector";
 import { deepEqual } from "utils/useAppSelector";
 
 import styles from "./report-campaigns-dialog.module.css";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const ReportCampaignsDialog: FunctionComponent = () => {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -163,9 +163,9 @@ const ReportCampaignsDialog: FunctionComponent = () => {
                       aria-label="Delete Campaign"
                       title="Delete campaign"
                       onClick={async () => {
-                        const confirmed = await displayToast({
+                        const confirmed = await showNotificationDialog({
                           message: `Delete campaign “${selectedCampaign.name}”?`,
-                          toastType: "confirm",
+                          buttons: "okCancel",
                         });
                         if (!confirmed) return;
                         withMissionChange((m) =>

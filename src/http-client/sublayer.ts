@@ -1,4 +1,4 @@
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 export async function getSublayers(
   mission: number,
@@ -42,7 +42,7 @@ export async function upsertSublayers(
     } catch {
       /* response body is not JSON */
     }
-    displayToast({
+    showNotificationDialog({
       message: `Error saving sublayers to database. Please let the AEGIS developers know. Status ${errorMessage}`,
     });
     return { status: "error", message: errorMessage };
@@ -71,7 +71,7 @@ export async function deleteSublayers(
     } catch {
       /* response body is not JSON */
     }
-    displayToast({
+    showNotificationDialog({
       message: `Error deleting sublayers from database. Please let the AEGIS developers know. Status ${errorMessage}`,
     });
     return { status: "error", message: errorMessage };

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/behavioralTest";
 import { selectExecution } from "./executionHelpers";
-import { enablePlanningEditMode } from "./planningHelpers";
+import { answerNotificationDialog, enablePlanningEditMode } from "./planningHelpers";
 
 test.use({ scenario: "execution" });
 const extraType = "30000000-0000-4000-8000-000000009006";
@@ -98,8 +98,8 @@ test("peer marker-type edits preserve disabled follow choices and deleting the l
     .getByRole("row")
     .filter({ has: peer.getByRole("cell", { name: "+00:02:00", exact: true }) });
   await position.getByLabel("Position actions", { exact: true }).click();
-  peer.once("dialog", (dialog) => dialog.accept());
   await peer.getByRole("menuitem", { name: "Delete Position", exact: true }).click();
+  await answerNotificationDialog(peer, "ok");
   await expect
     .poll(async () => (await mission.read()).rexes[mission.ids.rexB].posEntries)
     .toEqual([]);

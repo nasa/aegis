@@ -17,7 +17,7 @@ import {
   applyUpdateGeoUnitByField,
 } from "operations/apply/apply-mission-geoUnit";
 import { withMissionChange } from "client/automergeDocHandles";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const GeographicUnits_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
   const geographicUnits: GeographicUnits = useMissionDocSelector(
@@ -165,7 +165,7 @@ const GeographicUnit: FunctionComponent<{
                     thunkDocDeleteGeoUnit({ geographicUnitUuid: uuid })
                   );
                   if (thunkDocDeleteGeoUnit.rejected.match(result) && result.payload) {
-                    displayToast({
+                    showNotificationDialog({
                       message: result.payload,
                     });
                   }

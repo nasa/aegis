@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import DB from "../db";
 import { test, expect } from "../fixtures/behavioralTest";
 import {
+  answerNotificationDialog,
   enablePlanningEditMode,
   planningEvaRow,
   selectPlanningEva,
@@ -73,8 +74,12 @@ for (const role of ["viewer", "editor", "admin"] as const) {
           ).toHaveCount(0);
           await page.keyboard.press("Escape");
         } else {
-          page.once("dialog", (d) => d.accept());
           await page.locator("dialog[open]").getByText("Save as Template", { exact: true }).click();
+          await answerNotificationDialog(
+            page,
+            "ok",
+            "Action Template successfully created from action."
+          );
           await expect
             .poll(async () => Object.keys((await mission.read()).actionTemplates).length)
             .toBe(1);

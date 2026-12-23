@@ -39,7 +39,7 @@ import {
   findRexUuidForEntity,
   useRexExecuteEditMode,
 } from "utils/rexExecuteEditMode";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const StationEditorRight: FunctionComponent = () => {
   const dispatch = useAppDispatch();
@@ -243,9 +243,9 @@ const StationEditorRight: FunctionComponent = () => {
                 ariaLabel="deleteStation"
                 icon={faTrashAlt}
                 onClick={async () => {
-                  const confirmed = await displayToast({
+                  const confirmed = await showNotificationDialog({
                     message: "Are you sure you want to delete this Station?",
-                    toastType: "confirm",
+                    buttons: "okCancel",
                   });
                   if (confirmed) {
                     dispatch(

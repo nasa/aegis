@@ -1,4 +1,4 @@
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 export async function getLayers(mission: number, uuid?: string): Promise<WrappedResponse<Layer[]>> {
   let params = `missionId=${mission}`;
@@ -39,7 +39,7 @@ export async function upsertLayers(
     } catch {
       /* response body is not JSON */
     }
-    displayToast({
+    showNotificationDialog({
       message: `Error saving layers to database. Please let the AEGIS developers know. Status ${errorMessage}`,
     });
     return { status: "error", message: errorMessage };
@@ -68,7 +68,7 @@ export async function deleteLayers(
     } catch {
       /* response body is not JSON */
     }
-    displayToast({
+    showNotificationDialog({
       message: `Error deleting layers from database. Please let the AEGIS developers know. Status ${errorMessage}`,
     });
     return { status: "error", message: errorMessage };

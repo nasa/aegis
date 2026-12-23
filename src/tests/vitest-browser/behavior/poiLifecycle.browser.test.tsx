@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { exactText } from "./browserAssertions";
+import { answerNotificationDialog, exactText } from "./browserAssertions";
 import { test, expect } from "./missionHarness";
 import { seedAction } from "tests/playwright/fixtures/entitySeeds";
 import {
@@ -98,16 +97,12 @@ test.describe("POI lifecycle contracts", () => {
     });
     expect(adopted.uuid).not.toBe(sourceUuid);
     await selectPlanningPoi(page, "Reference POI");
-    vi.spyOn(window, "confirm").mockImplementationOnce((message) => {
-      expect(String(message)).toContain("Alpha station");
-
-      return false;
-    });
     await page.getByLabelText("deletePoi", { exact: true }).click();
+    await answerNotificationDialog("cancel", /Alpha station/);
     await expect.element(planningField(page, "POI")).toMatchTextContent(exactText("Reference POI"));
     expect(await mission.read()).toEqual(before);
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     await page.getByLabelText("deletePoi", { exact: true }).click();
+    await answerNotificationDialog("ok");
     await expect.poll(async () => Object.keys((await mission.read()).pois)).toEqual([]);
     const after = await mission.read();
     expect(after.actions[sourceUuid]).toBeUndefined();

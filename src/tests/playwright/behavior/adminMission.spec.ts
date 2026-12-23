@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
 import { test, expect } from "../fixtures/behavioralTest";
+import { answerNotificationDialog } from "./planningHelpers";
 
 type MissionListingResponse = WrappedResponse<Mission[]>;
 type DocListingResponse = WrappedResponse<AutomergeDocListing[]>;
@@ -133,12 +134,8 @@ test("admin creates, edits, cancels destructive actions, and deletes only its ch
       activeRow.getByRole("button", { name: "Edit Mission", exact: true })
     ).toBeVisible();
 
-    page.once("dialog", async (dialog) => {
-      expect(dialog.type()).toBe("confirm");
-      expect(dialog.message()).toContain("archive");
-      await dialog.dismiss();
-    });
     await activeRow.getByRole("button", { name: "Archive", exact: true }).click();
+    await answerNotificationDialog(page, "cancel", /archive/);
     await expect(activeRow).toHaveCount(1);
     expect(
       (await readMissionListings(request)).find((item) => item.id === targetId)?.archivedAt
@@ -147,12 +144,8 @@ test("admin creates, edits, cancels destructive actions, and deletes only its ch
       survivorName
     );
 
-    page.once("dialog", async (dialog) => {
-      expect(dialog.type()).toBe("confirm");
-      expect(dialog.message()).toContain("archive");
-      await dialog.accept();
-    });
     await activeRow.getByRole("button", { name: "Archive", exact: true }).click();
+    await answerNotificationDialog(page, "ok", /archive/);
     await expect
       .poll(async () =>
         Boolean(
@@ -169,22 +162,15 @@ test("admin creates, edits, cancels destructive actions, and deletes only its ch
       archivedRow.getByRole("button", { name: "Delete Mission", exact: true })
     ).toBeVisible();
 
-    page.once("dialog", async (dialog) => {
-      expect(dialog.type()).toBe("confirm");
-      await dialog.dismiss();
-    });
     await archivedRow.getByRole("button", { name: "Delete Mission", exact: true }).click();
+    await answerNotificationDialog(page, "cancel");
     await expect(archivedRow).toHaveCount(1);
     expect((await readDocListings(request)).some((listing) => listing.missionId === targetId)).toBe(
       true
     );
 
-    const dialogs: string[] = [];
-    page.on("dialog", async (dialog) => {
-      dialogs.push(dialog.type());
-      await dialog.accept();
-    });
     await archivedRow.getByRole("button", { name: "Delete Mission", exact: true }).click();
+    await answerNotificationDialog(page, "ok");
     await expect
       .poll(async () =>
         (await readDocListings(request)).some((listing) => listing.missionId === targetId)
@@ -195,7 +181,7 @@ test("admin creates, edits, cancels destructive actions, and deletes only its ch
         (await readMissionListings(request)).some((mission) => mission.id === targetId)
       )
       .toBe(false);
-    expect(dialogs).toEqual(["confirm"]);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     targetDeleted = true;
 
     await page.reload();

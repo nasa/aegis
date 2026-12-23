@@ -11,7 +11,7 @@ import { useNavigate } from "react-router";
 import prettyBytes from "pretty-bytes";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCaretDown, faCaretRight } from "@fortawesome/free-solid-svg-icons";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const FileManager: FunctionComponent<{
   missionId: number;
@@ -114,9 +114,9 @@ const FileManager: FunctionComponent<{
 
   //delete a file
   async function deleteFileToAPI(e: React.MouseEvent, filename: string): Promise<void> {
-    const confirmDelete = await displayToast({
+    const confirmDelete = await showNotificationDialog({
       message: `Are you sure you want to delete ${filename}?`,
-      toastType: "confirm",
+      buttons: "okCancel",
     });
     if (confirmDelete) {
       const res = await deleteFile(`${path}/${filename}`);
@@ -137,14 +137,14 @@ const FileManager: FunctionComponent<{
       return file.type === "dir" && !isUsed?.(file.name);
     });
     if (unusedFolders.length === 0) {
-      displayToast({
+      showNotificationDialog({
         message: "No unused folders to delete",
       });
       return;
     }
-    const confirmDelete = await displayToast({
+    const confirmDelete = await showNotificationDialog({
       message: `Are you sure you want to delete ${unusedFolders.length} unused folders?`,
-      toastType: "confirm",
+      buttons: "okCancel",
     });
     if (confirmDelete) {
       const errors: string[] = [];

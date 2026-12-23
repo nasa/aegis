@@ -20,7 +20,7 @@ import {
 import { applyCreateTemplateFromAction } from "operations/apply/apply-mission-actionTemplate";
 import { applyRegisterAddedAction, applyUnregisterAddedAction } from "operations/apply/apply-rex";
 import { UNRESTRICTED_ACTION_EDIT_CAPABILITIES } from "utils/rexExecuteEditMode";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 export const ActionMenu: FunctionComponent<{
   action: Action;
@@ -90,7 +90,7 @@ export const ActionMenu: FunctionComponent<{
                 withMissionChange((m) =>
                   applyCreateTemplateFromAction(m, { actionUuid: action.uuid })
                 );
-                displayToast({
+                showNotificationDialog({
                   message: `Action Template successfully created from action.`,
                 });
 
@@ -143,9 +143,9 @@ export const ActionMenu: FunctionComponent<{
             <div
               className={actionStyles.menuItem}
               onClick={async (e) => {
-                const confirmed = await displayToast({
+                const confirmed = await showNotificationDialog({
                   message: "Are you sure you want to delete this Action?",
-                  toastType: "confirm",
+                  buttons: "okCancel",
                 });
                 if (confirmed) {
                   withMissionChange((m) => {

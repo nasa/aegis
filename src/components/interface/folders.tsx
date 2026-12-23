@@ -43,22 +43,32 @@ import { withMissionOp } from "client/automergeDocHandles";
 import { opDeleteFolder } from "operations/op-folder";
 import { SHARED_VISIBILITY_FOLDER_TYPES } from "operations/apply/apply-mission-folder";
 import { clientLogger } from "utils/logging/clientLogger";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 /** Delete a folder from the mission doc and remove its saved open state from the cookie. */
 export const deleteFolder = async (folderUuid: string): Promise<void> => {
-  const confirmed = await displayToast({
-    message: "Are you sure you want to delete this folder?",
-    toastType: "confirm",
-  });
-  const inUseMessage = withMissionOp(opDeleteFolder, folderUuid, () => {
-    return confirmed;
-  });
+  // Check whether the folder is in use before asking; declining the delete callback changes nothing.
+  const inUseMessage = withMissionOp(opDeleteFolder, folderUuid, () => false);
   if (inUseMessage) {
-    displayToast({ message: inUseMessage });
+    showNotificationDialog({ message: inUseMessage });
     return;
   }
+  const confirmed = await showNotificationDialog({
+    message: "Are you sure you want to delete this folder?",
+    buttons: "okCancel",
+  });
   if (!confirmed) return;
+  // Check again, since a peer can add items to the folder while the dialog is open.
+  let deleted = false;
+  const inUseMessageAfterConfirm = withMissionOp(opDeleteFolder, folderUuid, () => {
+    deleted = true;
+    return true;
+  });
+  if (inUseMessageAfterConfirm) {
+    showNotificationDialog({ message: inUseMessageAfterConfirm });
+    return;
+  }
+  if (!deleted) return;
 
   // Remove folder state from cookie
   try {

@@ -281,6 +281,10 @@ Known issue: the emoji picker (emoji-mart, `EmojiPicker`) still uses the system 
 
 Change the lander location only through `thunkDocUpdateLanderLocation` (`src/store/thunk/thunkMission.ts`), which the mission preferences pane and the map lander marker use. In one change, it moves the lander, every lander egress/ingress station (`isLanderXgress`), the walkback end of every placed station, and the lander end of every egress/ingress traverse that touches a lander station, in the as-planned and every REX scope. It skips the update when the location is unchanged. If the elevation lookup fails, it still writes the move and sets `landerElevationMeters` and the lander station elevations to `null`. Once stations are placed (`missionHasLanderDependentEntities` in `src/store/storeUtils/mission.ts`), the admin mission page disables its lander latitude, longitude, elevation, and Calculate controls, and the server `missionAutomerge/fields` route rejects lander changes. Before that, the admin page edits them directly.
 
+### Notification Dialogs (alert / confirm / toast)
+
+Client code shows alerts, confirmations and toasts with `showNotificationDialog` (`src/components/notificationDialog.tsx`), not `window.alert` / `window.confirm`. It returns a promise that resolves `true` only when OK is clicked. `mode: "blocking"` (default) opens a native modal `<dialog>` (`role="alertdialog"`, page inert, Escape dismisses, queued one at a time); `mode: "nonBlocking"` shows a stacked notification in a top-layer popover. Options cover `buttons` (`"ok"`, `"okCancel"`, `"none"`), seven `position`s, `autoCloseMs` with a timer progress bar that pauses on hover and window blur, and color `variant`s. `NotificationDialogHost` is mounted once in `src/index.tsx`. Tests answer them with `answerNotificationDialog` (Vitest browser `browserAssertions.ts`, Playwright behavior `planningHelpers.ts`); `page.on("dialog")` and `window.confirm` spies do not see these dialogs. Full details: `src/components/notificationDialog.md`.
+
 ### Data Flow
 
 ```

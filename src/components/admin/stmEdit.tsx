@@ -17,7 +17,7 @@ import { applyReplaceStmTree, applyUpsertStmLevel } from "operations/apply/apply
 import { deepEqual } from "utils/useAppSelector";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 type ChangeMission = (updateFn: (m: Mission) => void) => void;
 
@@ -388,10 +388,10 @@ const ImportSTM: FunctionComponent<{
             setImportError(result.error);
             return;
           }
-          const confirmed = await displayToast({
+          const confirmed = await showNotificationDialog({
             message:
               "Are you sure you want to import? This will destroy all existing STM records for this mission",
-            toastType: "confirm",
+            buttons: "okCancel",
           });
           if (!confirmed) return;
           destructiveImportSTM(result.stm, missionId, changeMission);

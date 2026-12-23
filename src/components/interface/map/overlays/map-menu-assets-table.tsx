@@ -59,7 +59,7 @@ import { formatCoordinateEntry } from "utils/coordinateEntry";
 import { AssetEditor } from "./map-menu-assets-editor";
 import { AssetDetails } from "./map-menu-asset-details";
 import { withAlpha } from "../utils/layers/layerFactory";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const ROOT_DROP_ID = "asset-root";
 const COLUMN_COUNT = 5;
@@ -596,9 +596,9 @@ const AssetRow: FunctionComponent<{
                       icon: faTrashAlt,
                       label: "Delete Asset",
                       onClick: async () => {
-                        const confirmDelete = await displayToast({
+                        const confirmDelete = await showNotificationDialog({
                           message: `Are you sure you want to delete the asset "${asset.name}"?`,
-                          toastType: "confirm",
+                          buttons: "okCancel",
                         });
                         if (confirmDelete) {
                           dispatch(thunkDeleteAsset({ assetUuid: asset.uuid }));

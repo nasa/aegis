@@ -1,10 +1,10 @@
-import { vi } from "vitest";
 import { commands } from "vitest/browser";
 import type { BrowserPage, Locator } from "vitest/browser";
 import { test, expect } from "./missionHarness";
 import { readMapFeatures } from "./mapObserver";
 import { selectPlanningEva } from "./planningHelpers";
 import { waitForMapIdle } from "./mapInteractions";
+import { answerNotificationDialog } from "./browserAssertions";
 import store from "store";
 
 async function openAssets(page: BrowserPage): Promise<void> {
@@ -175,13 +175,17 @@ test("asset folders, visibility controls and deletion reconcile the document and
     .getBySelector('[class*="menuHeaderClose"]')
     .click();
   await openAssets(page);
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   await row.getByRole("button", { name: "Asset actions", exact: true }).click();
   await page.getByRole("menuitem", { name: "Delete Asset", exact: true }).click();
+  await answerNotificationDialog(
+    "ok",
+    `Are you sure you want to delete the asset "${asset.name}"?`
+  );
   await expect.poll(async () => (await mission.read()).assets).toEqual({});
   expect((await mission.read()).folders[folder.uuid].items).toEqual([]);
   await expect.poll(markers).toHaveLength(0);
   await group.getByLabelText("Folder actions").click();
   await page.getByRole("menuitem", { name: "Delete Folder", exact: true }).click();
+  await answerNotificationDialog("ok", "Are you sure you want to delete this folder?");
   await expect.poll(async () => (await mission.read()).folders[folder.uuid]).toBeUndefined();
 });

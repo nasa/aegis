@@ -28,7 +28,7 @@ import { thunkDocCreateRex } from "store/thunk/thunkRex";
 import { setSelectedRexUuid } from "store/rex";
 import { EvaSequence } from "./eva-item-sequence";
 import { useMissionDocSelector } from "utils/useDocSelector";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const EvaItemMenu: FunctionComponent<{
   asPlannedEvaUuid: string;
@@ -76,10 +76,10 @@ const EvaItemMenu: FunctionComponent<{
 
   const handleDuplicateEVAWithStations = async () => {
     if (dropdownEvaUuid) {
-      const confirmed = await displayToast({
+      const confirmed = await showNotificationDialog({
         message:
           "This will duplicate the EVA and also make duplicates of all stations in this EVA and will name them 'station name (copy X)'. Are you sure?",
-        toastType: "confirm",
+        buttons: "okCancel",
       });
       if (confirmed) {
         setShowOverlay({

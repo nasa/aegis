@@ -33,6 +33,7 @@ import {
 } from "utils/posEntries";
 import { formatCoordinateEntry, formatLatLng } from "utils/coordinateEntry";
 import { hhmmssFromSeconds } from "utils/formatting";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const COLUMN_COUNT = 8;
 
@@ -338,8 +339,12 @@ const PositionRow: FunctionComponent<{
                   {
                     icon: faTrashAlt,
                     label: "Delete Position",
-                    onClick: () => {
-                      if (window.confirm("Are you sure you want to delete this Crew Position?")) {
+                    onClick: async () => {
+                      const confirmed = await showNotificationDialog({
+                        message: "Are you sure you want to delete this Crew Position?",
+                        buttons: "okCancel",
+                      });
+                      if (confirmed) {
                         dispatch(thunkDeletePosEntry({ posEntryUuid: entry.uuid }));
                       }
                     },

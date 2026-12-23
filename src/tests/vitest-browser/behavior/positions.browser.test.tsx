@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import { commands } from "vitest/browser";
-import { exactText } from "./browserAssertions";
+import { answerNotificationDialog, exactText } from "./browserAssertions";
 import type { Locator, BrowserPage as Page } from "vitest/browser";
 import { test as base, expect } from "./missionHarness";
 import { BEHAVIORAL_NOW } from "tests/playwright/fixtures/missionSeed";
@@ -179,14 +179,10 @@ async function deletePositionSource(
   name: string,
   expectedAlert?: string
 ): Promise<void> {
-  if (expectedAlert) {
-    vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-      expect(String(message)).toBe(expectedAlert);
-
-      return true;
-    });
-  }
   await positionSourceRow(page, name).getBySelector('svg[data-icon="trash-can"]').click();
+  if (expectedAlert) {
+    await answerNotificationDialog("ok", expectedAlert);
+  }
 }
 
 test.describe("Execution position contracts", () => {
@@ -329,17 +325,13 @@ test.describe("Execution position contracts", () => {
           projected(point).map((coordinate) => expect.closeTo(coordinate, 5))
         ),
       ]);
-    vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     await positionAction(page, "+00:02:00", "Delete Position");
+    await answerNotificationDialog("cancel");
     await expect.element(positionRow(page, "+00:02:00")).toBeVisible();
     expect(await mission.read()).toEqual(before);
 
-    vi.spyOn(window, "confirm").mockImplementationOnce((message) => {
-      expect(String(message)).toBe("Are you sure you want to delete this Crew Position?");
-
-      return true;
-    });
     await positionAction(page, "+00:02:00", "Delete Position");
+    await answerNotificationDialog("ok", "Are you sure you want to delete this Crew Position?");
     await expect
       .poll(async () => (await mission.read()).rexes[mission.ids.rexB].posEntries)
       .toEqual([earlier, other]);
@@ -554,12 +546,8 @@ test.describe("Execution position contracts", () => {
     );
     expect(blankSource).toMatchObject({ name: "(Blank)", abbr: "B" });
 
-    vi.spyOn(window, "alert").mockImplementationOnce((message) => {
-      expect(String(message)).toBe("You can only have a maximum of 4 Position Sources.");
-
-      return true;
-    });
     await page.getByLabelText("Add Position Source", { exact: true }).click();
+    await answerNotificationDialog("ok", "You can only have a maximum of 4 Position Sources.");
     expect((await mission.read()).rexes[mission.ids.rexB].posSources).toHaveLength(4);
 
     await updatePositionSourceField(page, "(Blank)", "Position Source Name", "Field Team");
@@ -619,10 +607,10 @@ test.describe("Execution position contracts", () => {
     ).toMatchObject({ name: "Field Team", abbr: "F" });
 
     const positionsMenu = await openPositions(page, mission);
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     await rowAction(positionRowWithSource(page, "+00:02:00", "C"), page, "Delete Position");
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
+    await answerNotificationDialog("ok");
     await rowAction(positionRowWithSource(page, "+00:05:00", "F"), page, "Delete Position");
+    await answerNotificationDialog("ok");
     await expect
       .poll(async () => (await mission.read()).rexes[mission.ids.rexB].posEntries)
       .toEqual([]);

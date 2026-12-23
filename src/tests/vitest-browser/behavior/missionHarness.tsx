@@ -12,6 +12,10 @@ import VersionCheck from "pages/versionCheck";
 import ExportPage from "pages/admin/export";
 import MissionSTMPage from "pages/admin/missionSTM";
 import NotificationBannersPage from "pages/admin/notificationBanners";
+import {
+  NotificationDialogHost,
+  dismissAllNotificationDialogs,
+} from "components/notificationDialog";
 import store, { initialState, sliceReducers } from "store";
 import { setMissionAutomergeDocHandle } from "client/automergeDocHandles";
 import { stopMissionTerrainProfiles } from "store/thunk/thunkTerrainProfile";
@@ -169,6 +173,7 @@ export const test = base.extend<BrowserMissionFixtures>({
                   <Route path="/dashboard/:id" element={<DashboardPage />} />
                 </Routes>
               </MemoryRouter>
+              <NotificationDialogHost />
             </CookiesProvider>
           </RepoContext.Provider>
         </Provider>
@@ -266,6 +271,12 @@ export const test = base.extend<BrowserMissionFixtures>({
       });
       await runFixture(fixture(1));
     } finally {
+      // A notification dialog still open at the end was never answered by the scenario.
+      for (const message of document.querySelectorAll(
+        "[data-testid='notification-dialog-message']"
+      ))
+        unexpectedDialogs.push(`notification dialog: ${message.textContent}`);
+      dismissAllNotificationDialogs();
       unmount();
       stopObservingMaps();
       await repo.shutdown();
@@ -274,7 +285,10 @@ export const test = base.extend<BrowserMissionFixtures>({
       vi.useRealTimers();
       vi.restoreAllMocks();
       expect(unexpectedRequests, "Every mission request must have an explicit fixture").toEqual([]);
-      expect(unexpectedDialogs, "Every native dialog must be handled by the scenario").toEqual([]);
+      expect(
+        unexpectedDialogs,
+        "Every native or notification dialog must be handled by the scenario"
+      ).toEqual([]);
     }
   },
 });

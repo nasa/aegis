@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { exactText, isVisible } from "./browserAssertions";
+import { answerNotificationDialog, exactText, isVisible } from "./browserAssertions";
 import type { BrowserPage as Page } from "vitest/browser";
 import { test as base, expect } from "./missionHarness";
 import { enablePlanningEditMode, planningEvaRow, planningField } from "./planningHelpers";
@@ -26,14 +25,17 @@ for (const otherRunning of [false, true]) {
     await enablePlanningEditMode(page);
     await selectRex(page, "Survey Alpha", mission.ids.rexEvaA);
     await page.getByLabelText("rex_info_panel", { exact: true }).click();
-    vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     await page.getByLabelText("deleteEva", { exact: true }).click();
+    await answerNotificationDialog(
+      "cancel",
+      "Are you sure you want to delete this Real-time Execution (REX)?"
+    );
     expect(await mission.read()).toEqual(before);
     await expect
       .element(planningField(page, "REX Title"))
       .toMatchTextContent(exactText("Stopped Alpha"));
-    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     await page.getByLabelText("deleteEva", { exact: true }).click();
+    await answerNotificationDialog("ok");
     await expect.poll(async () => (await mission.read()).rexes[mission.ids.rexA]).toBeUndefined();
     const expected = structuredClone(before);
     delete expected.rexes[mission.ids.rexA];

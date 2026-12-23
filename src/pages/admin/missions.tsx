@@ -18,7 +18,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCaretDown, faCaretRight, faRocket } from "@fortawesome/free-solid-svg-icons";
 import adminCommon from "./adminCommon.module.css";
 import styles from "./missions.module.css";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const Missions: React.FunctionComponent = () => {
   const loading = useAsyncStatus("Loading missions...");
@@ -214,9 +214,9 @@ const MissionList = ({
 
   async function delMissionAndAutomerge(missionId: number | null) {
     if (!missionId) return;
-    const confirmed = await displayToast({
+    const confirmed = await showNotificationDialog({
       message: `Are you sure you want to delete mission ${missionId} and all of its GIS data? This will also delete the automerge doc listing.\nThis cannot be undone!`,
-      toastType: "confirm",
+      buttons: "okCancel",
     });
     if (confirmed) {
       const res: WrappedResponse<number[]> = await deleteMissions([missionId]);
@@ -325,9 +325,9 @@ const MissionList = ({
                   type="button"
                   onClick={async () => {
                     const archiveLabel = mission.archivedAt ? "Unarchive" : "Archive";
-                    const confirmed = await displayToast({
+                    const confirmed = await showNotificationDialog({
                       message: `Are you sure you want to ${archiveLabel.toLowerCase()} "${mission.name}"?`,
-                      toastType: "confirm",
+                      buttons: "okCancel",
                     });
                     if (confirmed) {
                       action.run("Updating mission archive...", () =>

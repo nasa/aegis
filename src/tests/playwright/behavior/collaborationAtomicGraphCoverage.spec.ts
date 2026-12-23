@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/behavioralTest";
 import {
+  answerNotificationDialog,
   enablePlanningEditMode,
   openPlanningSection,
   selectPlanningEva,
@@ -103,8 +104,8 @@ test("peer EVA duplication publishes a complete graph with no observed dangling 
     await enablePlanningEditMode(peer);
     await selectPlanningEva(peer, "Survey Alpha");
 
-    peer.once("dialog", (dialog) => dialog.accept());
     await choosePlanningEvaAction(peer, "Survey Alpha", "Duplicate w/ Stations");
+    await answerNotificationDialog(peer, "ok");
     await expect
       .poll(async () => Object.keys((await mission.read()).evas).length)
       .toBe(Object.keys(before.evas).length + 1);
@@ -193,8 +194,8 @@ for (const operation of ["shared-station EVA", "station with actions", "action"]
       }
       await selectPlanningEva(page, copy!.name);
       await selectPlanningEva(writer, copy!.name);
-      writer.once("dialog", (dialog) => dialog.accept());
       await writer.getByLabel("deleteEva", { exact: true }).click();
+      await answerNotificationDialog(writer, "ok");
       await expect.poll(async () => (await mission.read()).evas[copy!.uuid]).toBeUndefined();
       const deleted = await expectCompletePeerGraph(page, mission);
       expect(deleted.stations).toEqual(original.stations);
@@ -222,8 +223,8 @@ for (const operation of ["shared-station EVA", "station with actions", "action"]
       });
       expect(actionUuid).not.toBe(mission.ids.actionA);
       await selectPlanningStation(page, copy!.name);
-      writer.once("dialog", (dialog) => dialog.accept());
       await writer.getByLabel("deleteStation", { exact: true }).click();
+      await answerNotificationDialog(writer, "ok");
       await expect.poll(async () => (await mission.read()).stations[copy!.uuid]).toBeUndefined();
       const deleted = await expectCompletePeerGraph(page, mission);
       expect(deleted.actions[actionUuid]).toBeUndefined();
@@ -262,8 +263,8 @@ for (const operation of ["shared-station EVA", "station with actions", "action"]
         has: writer.locator('div[aria-label="Action Name"]').filter({ hasText: copy!.name }),
       });
       await copyRow.locator('svg[data-icon="ellipsis-vertical"]').click();
-      writer.once("dialog", (dialog) => dialog.accept());
       await writer.locator("dialog[open]").getByText("Delete Action", { exact: true }).click();
+      await answerNotificationDialog(writer, "ok");
       await expect.poll(async () => (await mission.read()).actions[copy!.uuid]).toBeUndefined();
       const deleted = await expectCompletePeerGraph(page, mission);
       expect(deleted.actions).toEqual(original.actions);
@@ -306,8 +307,8 @@ test("peer observes complete REX creation, REX deletion and planned-EVA executio
   );
   await planningEvaRow(page, "Survey Alpha").locator("select").first().selectOption(firstEva.uuid);
   await expect(planningField(page, "REX Title")).toHaveText(firstRex.name);
-  writer.once("dialog", (dialog) => dialog.accept());
   await writer.getByLabel("deleteEva", { exact: true }).click();
+  await answerNotificationDialog(writer, "ok");
   await expect.poll(async () => Object.keys((await mission.read()).rexes).length).toBe(0);
   const deleted = await expectCompletePeerGraph(page, mission);
   expect(deleted.evas).toEqual(original.evas);
@@ -324,8 +325,8 @@ test("peer observes complete REX creation, REX deletion and planned-EVA executio
     .locator("select")
     .first()
     .selectOption(mission.ids.evaA);
-  writer.once("dialog", (dialog) => dialog.accept());
   await writer.getByLabel("deleteEva", { exact: true }).click();
+  await answerNotificationDialog(writer, "ok");
   await expect.poll(async () => (await mission.read()).evas[mission.ids.evaA]).toBeUndefined();
   const final = await expectCompletePeerGraph(page, mission);
   expect(final.rexes[rex.uuid]).toBeUndefined();

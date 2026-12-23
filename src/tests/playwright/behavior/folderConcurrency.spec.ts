@@ -1,7 +1,11 @@
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/behavioralTest";
 import { seedFolder } from "../fixtures/entitySeeds";
-import { enablePlanningEditMode, openPlanningSection } from "./planningHelpers";
+import {
+  answerNotificationDialog,
+  enablePlanningEditMode,
+  openPlanningSection,
+} from "./planningHelpers";
 
 type BufferedUpdate = {
   message: string | Buffer;
@@ -139,14 +143,8 @@ test("a move racing with folder deletion leaves a valid station and no orphan me
       folderByName(peer, "Racing folder").getByText("Alpha station", { exact: true })
     ).toHaveCount(0);
     await folderMenu(peer, "Racing folder").click();
-    const confirmation = new Promise<string>((resolve) => {
-      peer.once("dialog", async (dialog) => {
-        resolve(dialog.message());
-        await dialog.accept();
-      });
-    });
     await peer.locator("dialog[open]").getByText("Delete Folder", { exact: true }).click();
-    expect(await confirmation).toBe("Are you sure you want to delete this folder?");
+    await answerNotificationDialog(peer, "ok", "Are you sure you want to delete this folder?");
 
     remoteBuffer.hold = false;
     await release(remoteBuffer);

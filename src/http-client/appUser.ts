@@ -1,4 +1,4 @@
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 export async function getAppUsers(userId: number = null): Promise<WrappedResponse<AppUser[]>> {
   let res: Response;
@@ -38,7 +38,7 @@ export async function upsertAppUsers(users: AppUser[]): Promise<WrappedResponse<
     } catch {
       /* response body is not JSON */
     }
-    displayToast({
+    showNotificationDialog({
       message: `Error saving users to database. Please let the AEGIS developers know. Status ${errorMessage}`,
     });
     return { status: "error", message: errorMessage };
@@ -64,7 +64,7 @@ export async function deleteAppUsers(userIds: number[]): Promise<WrappedResponse
     } catch {
       /* response body is not JSON */
     }
-    displayToast({
+    showNotificationDialog({
       message: `Error deleting users from database. Please let the AEGIS developers know. Status ${errorMessage}`,
     });
     return { status: "error", message: errorMessage };

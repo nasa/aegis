@@ -17,7 +17,7 @@ import {
   applyUpdateStmLevelByField,
   getStmLevelDeleteBlocker,
 } from "operations/apply/apply-mission-stm";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const STM_COLLECTION_BY_TYPE = {
   Level1: "stmLevel1s",
@@ -60,15 +60,15 @@ const MissionSTM: FunctionComponent<{
 
   //delete a level 1, 2, or 3
   async function delSTM(uuid: string, stmType: "Level1" | "Level2" | "Level3") {
-    const confirmed = await displayToast({
+    const confirmed = await showNotificationDialog({
       message: `Are you sure you want to delete ${stmType}?`,
-      toastType: "confirm",
+      buttons: "okCancel",
     });
     if (!confirmed) return;
     const collection = STM_COLLECTION_BY_TYPE[stmType];
     const blocker = getStmLevelDeleteBlocker(missionDocHandle.doc(), { collection, uuid });
     if (blocker) {
-      displayToast({ message: `Cannot delete ${stmType}. ${blocker}` });
+      showNotificationDialog({ message: `Cannot delete ${stmType}. ${blocker}` });
       return;
     }
     changeMission((m) => applyDeleteStmLevel(m, { collection, uuid }));

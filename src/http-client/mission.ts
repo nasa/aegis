@@ -1,5 +1,5 @@
 import { clientLogger } from "utils/logging/clientLogger";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 export async function getMissionDems(missionId: number): Promise<MissionDem[]> {
   const response = await fetch(`/api/v1/missionAutomerge/dems?missionId=${missionId}`);
@@ -77,7 +77,7 @@ export async function createMission(
     } catch {
       /* response body is not JSON */
     }
-    displayToast({
+    showNotificationDialog({
       message: `Error creating mission. Please let the AEGIS developers know. Status ${errorMessage}`,
     });
     return { status: "error", message: errorMessage };
@@ -163,7 +163,7 @@ export async function deleteMissions(missionIds: number[]): Promise<WrappedRespo
     } catch {
       /* response body is not JSON */
     }
-    displayToast({
+    showNotificationDialog({
       message: `Error deleting mission. Please let the AEGIS developers know. Status ${errorMessage}`,
     });
     return { status: "error", message: errorMessage };
@@ -184,7 +184,7 @@ export async function dumpMission(missionId: number): Promise<WrappedResponse<Mi
     } catch {
       /* response body is not JSON */
     }
-    displayToast({
+    showNotificationDialog({
       message: `Error dumping mission. Please let the AEGIS developers know. Status ${errorMessage}`,
     });
     return { status: "error", message: errorMessage };

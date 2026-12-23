@@ -27,7 +27,7 @@ import {
   getSortedMissionPrioritiesByCategory,
 } from "utils/missionPriorityReport";
 import { makeUniqueStringCopy } from "utils/names/duplicate";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const MissionPriorities_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
   const missionPriorities = useMissionDocSelector(
@@ -137,7 +137,7 @@ const MissionPriorityCategory: FunctionComponent<{
                     e.stopPropagation();
                     const inUseMessage = withMissionOp(opDeleteMissionPriorityCategory, category);
                     if (inUseMessage) {
-                      displayToast({ message: inUseMessage });
+                      showNotificationDialog({ message: inUseMessage });
                     }
                   }}
                   aria-label="deleteCategoryButton"
@@ -238,7 +238,7 @@ const MissionPriorityItem: FunctionComponent<{
                   e.stopPropagation();
                   const inUseMessage = withMissionOp(opDeleteMissionPriority, uuid);
                   if (inUseMessage) {
-                    displayToast({ message: inUseMessage });
+                    showNotificationDialog({ message: inUseMessage });
                   }
                 }}
                 aria-label="deleteButton"

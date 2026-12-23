@@ -121,8 +121,32 @@ export async function choosePlanningEvaAction(
 }
 
 export async function confirmPlanningDelete(page: Page, label: string): Promise<void> {
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByLabel(label, { exact: true }).click();
+  await answerNotificationDialog(page, "ok");
+}
+
+/**
+ * Waits for the open blocking notification dialog (`showNotificationDialog`), checks its message
+ * when `expectedMessage` is given, clicks OK or Cancel, and waits for that dialog to close.
+ * Returns the message.
+ */
+export async function answerNotificationDialog(
+  page: Page,
+  answer: "ok" | "cancel",
+  expectedMessage?: string | RegExp
+): Promise<string> {
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  const messageLocator = dialog.getByTestId("notification-dialog-message");
+  if (expectedMessage !== undefined) await expect(messageLocator).toHaveText(expectedMessage);
+  const message = (await messageLocator.textContent()) ?? "";
+  const dialogHandle = await dialog.elementHandle();
+  await dialog
+    .getByRole("button", { name: answer === "ok" ? "OK" : "Cancel", exact: true })
+    .click();
+  // Wait for this dialog specifically; a queued dialog can open in its place right away.
+  await expect.poll(() => dialogHandle?.evaluate((element) => element.isConnected)).toBe(false);
+  return message;
 }
 
 /**

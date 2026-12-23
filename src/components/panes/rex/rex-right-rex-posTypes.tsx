@@ -29,7 +29,7 @@ import {
 import { withMissionChange } from "client/automergeDocHandles";
 import { useMissionDocSelector } from "utils/useDocSelector";
 import { useMemo } from "react";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const Positions_panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
   const dispatch = useAppDispatch();
@@ -294,7 +294,7 @@ const PosType: FunctionComponent<{
                   thunkDocDeletePosType({ rexUuid, posTypeUuid: item.uuid })
                 );
                 if (thunkDocDeletePosType.rejected.match(result) && result.payload) {
-                  displayToast({
+                  showNotificationDialog({
                     message: result.payload,
                   });
                 }
@@ -457,7 +457,7 @@ const PosSource: FunctionComponent<{
                   thunkDocDeletePosSource({ rexUuid, posSourceUuid: item.uuid })
                 );
                 if (thunkDocDeletePosSource.rejected.match(result) && result.payload) {
-                  displayToast({
+                  showNotificationDialog({
                     message: result.payload,
                   });
                 }

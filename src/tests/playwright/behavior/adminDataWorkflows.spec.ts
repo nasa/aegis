@@ -7,6 +7,7 @@ import * as bcrypt from "bcryptjs";
 import DB from "../db";
 import { test, expect } from "../fixtures/behavioralTest";
 import { startDisposableApi } from "../fixtures/disposableApi";
+import { answerNotificationDialog } from "./planningHelpers";
 
 type Wrapped<T> = WrappedResponse<T>;
 
@@ -193,7 +194,6 @@ test("admin layer headers and linked sublayers persist, and deletion removes the
   request,
   mission,
 }) => {
-  page.on("dialog", (dialog) => dialog.accept());
   const headerName = `Layer ${randomUUID().slice(0, 8)}`;
   const sublayerName = `Raster ${randomUUID().slice(0, 8)}`;
 
@@ -280,6 +280,11 @@ test("admin layer headers and linked sublayers persist, and deletion removes the
     .filter({ hasText: sublayerName })
     .filter({ hasNot: page.locator("li") });
   await sublayerRow.getByRole("button", { name: "Delete", exact: true }).click();
+  await answerNotificationDialog(
+    page,
+    "ok",
+    `Are you sure you want to delete sublayer ${sublayerName}?`
+  );
   await expect
     .poll(async () =>
       (
@@ -291,14 +296,21 @@ test("admin layer headers and linked sublayers persist, and deletion removes the
     .toBe(false);
   await expect(sublayerRow).toHaveCount(0);
   const layerRow = page.locator("li").filter({ hasText: editedHeaderName });
-  const [deletedLayer] = await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/v1/layer" &&
-        response.request().method() === "DELETE"
-    ),
-    layerRow.locator(":scope > span").getByRole("button", { name: "Delete", exact: true }).click(),
-  ]);
+  const deletedLayerResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/v1/layer" &&
+      response.request().method() === "DELETE"
+  );
+  await layerRow
+    .locator(":scope > span")
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await answerNotificationDialog(
+    page,
+    "ok",
+    `Are you sure you want to delete layer ${editedHeaderName}`
+  );
+  const deletedLayer = await deletedLayerResponse;
   expect(deletedLayer.status()).toBe(200);
   expect(await deletedLayer.json()).toMatchObject({ status: "success" });
   await expect(layerRow).toHaveCount(0);
@@ -411,11 +423,8 @@ test("admin file uploads, conflicting renames, persisted renames and deletion pr
     expect((await request.get(`/static/${relativePath}/${originalName}`)).status()).toBe(404);
 
     const renamedRow = page.locator("tr").filter({ hasText: renamedName });
-    page.once("dialog", async (dialog) => {
-      expect(dialog.type()).toBe("confirm");
-      await dialog.accept();
-    });
     await renamedRow.getByRole("button", { name: "Delete", exact: true }).click();
+    await answerNotificationDialog(page, "ok", `Are you sure you want to delete ${renamedName}?`);
     await expect(page.getByText(renamedName, { exact: true })).toHaveCount(0);
     expect((await request.get(`/static/${relativePath}/${renamedName}`)).status()).toBe(404);
     await request.delete(
@@ -540,12 +549,16 @@ test("EMSS admin toggle requires a boolean, preserves confirmation cancellation,
     await expect(page.getByRole("heading", { name: "EMSS", exact: true })).toBeVisible();
     await expect(page.getByText(initial ? "Yes" : "No", { exact: true })).toBeVisible();
     if (initial) {
-      page.once("dialog", async (dialog) => dialog.dismiss());
       await page.getByRole("button", { name: "Turn Off", exact: true }).click();
+      await answerNotificationDialog(
+        page,
+        "cancel",
+        "Are you sure you want to turn off the EMSS API?"
+      );
       await expect(page.getByText("Yes", { exact: true })).toBeVisible();
       expect(await readEnabled()).toBe(true);
-      page.once("dialog", async (dialog) => dialog.accept());
       await page.getByRole("button", { name: "Turn Off", exact: true }).click();
+      await answerNotificationDialog(page, "ok", "Are you sure you want to turn off the EMSS API?");
       await expect(page.getByText("No", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Turn On", exact: true }).click();
       await expect(page.getByText("Yes", { exact: true })).toBeVisible();
@@ -553,8 +566,8 @@ test("EMSS admin toggle requires a boolean, preserves confirmation cancellation,
       await page.getByRole("button", { name: "Turn On", exact: true }).click();
       await expect(page.getByText("Yes", { exact: true })).toBeVisible();
       expect(await readEnabled()).toBe(true);
-      page.once("dialog", async (dialog) => dialog.accept());
       await page.getByRole("button", { name: "Turn Off", exact: true }).click();
+      await answerNotificationDialog(page, "ok", "Are you sure you want to turn off the EMSS API?");
       await expect(page.getByText("No", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Turn On", exact: true }).click();
       await expect(page.getByText("Yes", { exact: true })).toBeVisible();

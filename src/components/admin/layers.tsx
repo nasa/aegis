@@ -21,7 +21,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import GridSquareIcon from "assets/draw-square-regular-full.svg?react";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const Layers: FunctionComponent<{ missionId: number }> = ({ missionId }) => {
   const loading = useAsyncStatus("Loading layers and sublayers...");
@@ -308,9 +308,9 @@ const LayerList = (props: {
   const [collapsedLayers, setCollapsedLayers] = useState<string[]>([]);
 
   async function delSubLayer(sublayer: Sublayer) {
-    const confirmed = await displayToast({
+    const confirmed = await showNotificationDialog({
       message: `Are you sure you want to delete sublayer ${sublayer.name}?`,
-      toastType: "confirm",
+      buttons: "okCancel",
     });
     if (confirmed) {
       const res: WrappedResponse<null> = await deleteSublayers(props.missionId, [sublayer.uuid]);
@@ -322,9 +322,9 @@ const LayerList = (props: {
   }
 
   async function delLayer(layer: Layer) {
-    const confirmed = await displayToast({
+    const confirmed = await showNotificationDialog({
       message: `Are you sure you want to delete layer ${layer.name}`,
-      toastType: "confirm",
+      buttons: "okCancel",
     });
     if (confirmed) {
       if (props.sublayers.some((sublayer) => sublayer.layerUuid === layer.uuid)) {

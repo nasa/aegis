@@ -1,5 +1,4 @@
-import { vi } from "vitest";
-import { exactText } from "./browserAssertions";
+import { answerNotificationDialog, exactText } from "./browserAssertions";
 import { v4 as randomUUID } from "uuid";
 import { test, expect } from "./missionHarness";
 import { seedAction } from "tests/playwright/fixtures/entitySeeds";
@@ -123,11 +122,8 @@ test.describe("Station graph boundaries", () => {
     await mission.open();
     await enablePlanningEditMode(page);
     await selectPlanningStation(page, "Unassigned cancellation site");
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     await page.getByLabelText("deleteStation", { exact: true }).click();
-    expect(confirm).toHaveBeenCalledExactlyOnceWith(
-      "Are you sure you want to delete this Station?"
-    );
+    await answerNotificationDialog("cancel", "Are you sure you want to delete this Station?");
     expect(await mission.read()).toEqual(before);
 
     await mission.open();
@@ -154,13 +150,10 @@ test.describe("Station graph boundaries", () => {
       await expect
         .element(planningField(page, "Station"))
         .toMatchTextContent(exactText(endpoint === "egress" ? "Lander Egress" : "Lander Ingress"));
-      const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(true);
-      const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
       await page.getByLabelText("deleteStation", { exact: true }).click();
-      expect(confirm).toHaveBeenCalledExactlyOnceWith(
-        "Are you sure you want to delete this Station?"
-      );
-      expect(alert).toHaveBeenCalledExactlyOnceWith(
+      await answerNotificationDialog("ok", "Are you sure you want to delete this Station?");
+      await answerNotificationDialog(
+        "ok",
         "Cannot delete an EVA's egress or ingress location directly.\nStation not deleted.\n" +
           "Change the EVA's egress/ingress location instead."
       );

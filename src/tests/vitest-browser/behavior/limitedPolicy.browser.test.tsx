@@ -1,7 +1,7 @@
-import { vi } from "vitest";
 import type { BrowserPage as Page } from "vitest/browser";
 import { test as base, expect } from "./missionHarness";
 import { openExecutionInfo, selectExecution } from "./executionHelpers";
+import { answerNotificationDialog } from "./browserAssertions";
 import {
   enablePlanningEditMode,
   openPlanningField,
@@ -245,8 +245,8 @@ test("limited additions register editable station/traverse/actions and cleanly d
     }),
   });
   await duplicateCard.getBySelector('svg[data-icon="ellipsis-vertical"]').click();
-  vi.spyOn(window, "confirm").mockReturnValueOnce(true);
   await page.getBySelector("dialog[open]").getByText("Delete Action", { exact: true }).click();
+  await answerNotificationDialog("ok", "Are you sure you want to delete this Action?");
   await expect.poll(async () => (await mission.read()).actions[duplicateUuid!]).toBeUndefined();
   await expect
     .poll(

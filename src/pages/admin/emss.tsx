@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router";
 import { isLoggedIn } from "http-client/login";
 import React from "react";
 import adminCommon from "./adminCommon.module.css";
-import { displayToast } from "components/toastNotifications";
+import { showNotificationDialog } from "components/notificationDialog";
 
 const Emss: React.FunctionComponent = () => {
   const loading = useAsyncStatus("Loading EMSS API status...");
@@ -36,9 +36,9 @@ const Emss: React.FunctionComponent = () => {
 
   const toggleEmssApi = async () => {
     if (isEmssApiEnabled) {
-      const confirmed = await displayToast({
+      const confirmed = await showNotificationDialog({
         message: "Are you sure you want to turn off the EMSS API?",
-        toastType: "confirm",
+        buttons: "okCancel",
       });
       if (!confirmed) return;
     }

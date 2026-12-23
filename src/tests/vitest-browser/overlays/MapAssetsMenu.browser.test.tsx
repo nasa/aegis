@@ -8,7 +8,7 @@
  */
 
 import { configureStore } from "@reduxjs/toolkit";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { Provider } from "react-redux";
 import { flushSync } from "react-dom";
 import { CookiesProvider, Cookies } from "react-cookie";
@@ -16,6 +16,7 @@ import "styles/globals.css";
 import "styles/fonts.css";
 
 import { MapAssetsMenu } from "components/interface/map/overlays/map-menu-assets";
+import { NotificationDialogHost } from "components/notificationDialog";
 import formStyles from "components/interface/form/globalFields.module.css";
 import {
   MapMenuProvider,
@@ -129,6 +130,7 @@ function render() {
           <MapAssetsMenu />
         </MapMenuProvider>
       </Provider>
+      <NotificationDialogHost />
     </CookiesProvider>
   );
 }
@@ -1353,15 +1355,18 @@ describe("MapAssetsMenu", () => {
       flushSync(() => menuItem("Edit Asset").click());
       expect(editAsset).toHaveBeenCalledWith({ assetUuid: second.uuid });
       expect(secondRow.querySelector("dialog")!.open).toBe(false);
-      const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+      // Delete asks for confirmation in a blocking notification dialog; Cancel keeps the asset.
+      const confirmationDialog = page.getByRole("alertdialog");
       openActions();
       flushSync(() => menuItem("Delete Asset").click());
+      await expect.element(confirmationDialog).toMatchTextContent(/delete the asset "Second"/);
+      await confirmationDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect.element(confirmationDialog).not.toBeInTheDocument();
       expect(deleteAsset).not.toHaveBeenCalled();
-      confirmSpy.mockReturnValue(true);
       openActions();
       flushSync(() => menuItem("Delete Asset").click());
-      expect(deleteAsset).toHaveBeenCalledWith({ assetUuid: second.uuid });
-      confirmSpy.mockRestore();
+      await confirmationDialog.getByRole("button", { name: "OK", exact: true }).click();
+      await vi.waitFor(() => expect(deleteAsset).toHaveBeenCalledWith({ assetUuid: second.uuid }));
 
       // Opening an edit session on 'first' expands 'first' in edit mode inside its row.
       flushSync(() =>

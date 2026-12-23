@@ -1,5 +1,5 @@
-import { vi } from "vitest";
 import { v4 as randomUUID } from "uuid";
+import { answerNotificationDialog } from "./browserAssertions";
 import type { Locator, BrowserPage as Page } from "vitest/browser";
 import { test as base, expect } from "./missionHarness";
 import { openExecutionInfo, selectExecution } from "./executionHelpers";
@@ -138,8 +138,8 @@ test("Unrestricted mode edits and duplicates/deletes a protected original action
     .filter({ has: planningField(page, "Action Name").filter({ hasText: duplicate.name }) })
     .last();
   await duplicateCard.getBySelector('svg[data-icon="ellipsis-vertical"]').click();
-  vi.spyOn(window, "confirm").mockReturnValueOnce(true);
   await page.getBySelector("dialog[open]").getByText("Delete Action", { exact: true }).click();
+  await answerNotificationDialog("ok", "Are you sure you want to delete this Action?");
   await expect.poll(async () => (await mission.read()).actions[duplicate.uuid]).toBeUndefined();
   const saved = await mission.read();
   expect(saved.actions[mission.ids.rexActionA]).toMatchObject({
@@ -275,8 +275,8 @@ test("limited action letters follow identity across reorder, removal, new parent
     });
   const parentActionRow = await actionRow(page, "Letter new parent 2");
   await parentActionRow.getBySelector('svg[data-icon="ellipsis-vertical"]').click();
-  vi.spyOn(window, "confirm").mockReturnValueOnce(true);
   await page.getBySelector("dialog[open]").getByText("Delete Action", { exact: true }).click();
+  await answerNotificationDialog("ok", "Are you sure you want to delete this Action?");
   await expect
     .poll(async () => (await mission.read()).actions[addedParentActions[1]])
     .toBeUndefined();

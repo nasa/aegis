@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/behavioralTest";
 import {
+  answerNotificationDialog,
   enablePlanningEditMode,
   openPlanningField,
   openPlanningSection,
@@ -47,8 +48,8 @@ test("deleting a station while a peer has a selected draft does not resurrect it
       "Disposable collaborative site"
     );
 
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByLabel("deleteStation", { exact: true }).click();
+    await answerNotificationDialog(page, "ok");
     await expect.poll(async () => (await mission.read()).stations[created!.uuid]).toBeUndefined();
     await expect(
       peer.getByLabel("stationList-item", { exact: true }).filter({
@@ -98,8 +99,8 @@ test("deleting a planned EVA while a peer edits its title removes only that plan
     const draft = await openPlanningField(peer, "EVA Title");
     await draft.getByLabel("EVA Title", { exact: true }).fill("Deleted plan draft");
 
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByLabel("deleteEva", { exact: true }).click();
+    await answerNotificationDialog(page, "ok");
     await expect.poll(async () => (await mission.read()).evas[mission.ids.evaA]).toBeUndefined();
     await expect(
       peer.getByLabel("evaList-item", { exact: true }).filter({ hasText: "Survey Alpha" })
@@ -149,8 +150,8 @@ test("deleting an action while a peer has its name draft removes the parent refe
       has: page.locator('div[aria-label="Action Name"]').filter({ hasText: "Sample regolith" }),
     });
     await actionRow.locator('svg[data-icon="ellipsis-vertical"]').click();
-    page.once("dialog", (dialog) => dialog.accept());
     await page.locator("dialog[open]").getByText("Delete Action", { exact: true }).click();
+    await answerNotificationDialog(page, "ok");
     await expect
       .poll(async () => (await mission.read()).actions[mission.ids.actionA])
       .toBeUndefined();
@@ -200,8 +201,8 @@ test.describe("REX deletion with an open peer draft", () => {
       const draft = await openPlanningField(peer, "REX Title");
       await draft.getByLabel("REX Title", { exact: true }).fill("Deleted REX draft");
 
-      page.once("dialog", (dialog) => dialog.accept());
       await page.getByLabel("deleteEva", { exact: true }).click();
+      await answerNotificationDialog(page, "ok");
       await expect.poll(async () => (await mission.read()).rexes[mission.ids.rexA]).toBeUndefined();
       await expect
         .poll(async () => (await mission.read()).evas[mission.ids.rexEvaA])

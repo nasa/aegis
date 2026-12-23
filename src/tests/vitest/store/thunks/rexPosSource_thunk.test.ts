@@ -1,12 +1,13 @@
+import type { MockInstance } from "vitest";
 import { createCustomTestStore } from "../../fixtures/store";
 import { thunkDocCreatePosSource, thunkDocDeletePosSource } from "store/thunk/thunkRexPosSource";
 import { generateBlankPosEntry, generateBlankRex } from "store/storeUtils/rex";
 import { generateBlankEVA } from "store/storeUtils/eva";
 import { getMissionDocHandle, setMissionAutomergeDocHandle } from "client/automergeDocHandles";
 import { v4 as uuidv4 } from "uuid";
-import { setupToastSpies, resetToastSpies, type ToastSpies } from "tests/vitest/helpers/mockToasts";
+import * as notificationDialog from "components/notificationDialog";
 
-let toastSpies: ToastSpies;
+let showNotificationDialogSpy: MockInstance<typeof notificationDialog.showNotificationDialog>;
 
 const getMission = (): Mission => getMissionDocHandle().doc();
 
@@ -16,7 +17,9 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  toastSpies = setupToastSpies();
+  showNotificationDialogSpy = vi
+    .spyOn(notificationDialog, "showNotificationDialog")
+    .mockResolvedValue(true);
   getMissionDocHandle().change((m) => {
     m.rexes = {};
     m.evas = {};
@@ -25,7 +28,7 @@ beforeEach(() => {
 
 afterAll(() => {
   vi.restoreAllMocks();
-  resetToastSpies(toastSpies);
+  showNotificationDialogSpy.mockRestore();
 });
 
 describe("Thunk Rex PosSource Tests", () => {
@@ -83,7 +86,7 @@ describe("Thunk Rex PosSource Tests", () => {
       });
 
       await store.dispatch(thunkDocCreatePosSource());
-      expect(toastSpies.custom).toHaveBeenCalled();
+      expect(showNotificationDialogSpy).toHaveBeenCalled();
       expect(getMission().rexes[rex.uuid].posSources.length).toBe(4);
     });
 
