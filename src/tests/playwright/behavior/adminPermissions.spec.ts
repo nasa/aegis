@@ -4,7 +4,6 @@ import type { APIRequestContext, BrowserContext } from "@playwright/test";
 import DB from "../db";
 import { test, expect } from "../fixtures/behavioralTest";
 import { installMapObserver, readMapFeatures } from "../fixtures/mapAssertions";
-import { enablePlanningEditMode, openPlanningField, openPlanningSection } from "./planningHelpers";
 
 const rolePassword = "admin-permissions-test-password";
 
@@ -211,7 +210,7 @@ test("admin projection and action-version changes persist to live and fresh edit
   }
 });
 
-test("super-admin grant changes deny HTTP access after the next login and capture existing Automerge writes", async ({
+test("super-admin grant changes deny HTTP access after the next login and return the user's open mission tab to the home page", async ({
   browser,
   baseURL,
   page,
@@ -416,38 +415,11 @@ test("super-admin grant changes deny HTTP access after the next login and captur
     await expect(page.getByText("User updated successfully", { exact: true })).toBeVisible();
     const revokedUser = await readUserByName(request, username);
     expect(revokedUser).toMatchObject({ isAdmin: false, isSuperAdmin: false, permissionList: [] });
-    await expect(editorAdminPage.getByLabel("missionNameHeader", { exact: true })).toHaveText(
-      mission.name
-    );
+    // The edit closes the user's open Automerge socket, so the open mission tab reloads with the
+    // revoked permissions and is returned to the home page.
+    await expect(editorAdminPage).toHaveURL(new URL("/", baseURL).toString());
+    await expect(editorAdminPage.getByText("Select a Mission", { exact: true })).toBeVisible();
     expect((await mission.read()).description).toContain("Editor write");
-    const descriptionBeforeRevokedUiWrite = (await mission.read()).description;
-    const revokedUiDescription = `Revoked UI write ${randomUUID()}`;
-    await enablePlanningEditMode(editorAdminPage);
-    await openPlanningSection(editorAdminPage, "mission");
-    await editorAdminPage.getByLabel("prefs_panel", { exact: true }).click();
-    const descriptionDialog = await openPlanningField(editorAdminPage, "Mission Description");
-    await descriptionDialog
-      .getByLabel("Mission Description", { exact: true })
-      .fill(revokedUiDescription);
-    await descriptionDialog.getByText("Save", { exact: true }).click();
-    await expect(editorAdminPage.locator('div[aria-label="Mission Description"]')).toHaveText(
-      revokedUiDescription
-    );
-    await editorAdminPage.waitForTimeout(1000);
-    const descriptionAfterRevokedUiWrite = (await mission.read()).description;
-    await testInfo.attach("revoked-online-ui-write", {
-      body: JSON.stringify(
-        {
-          before: descriptionBeforeRevokedUiWrite,
-          attempted: revokedUiDescription,
-          authoritativeAfter: descriptionAfterRevokedUiWrite,
-        },
-        null,
-        2
-      ),
-      contentType: "application/json",
-    });
-    expect(descriptionBeforeRevokedUiWrite).toContain("Editor write");
     await page.getByTitle("Close").click();
 
     revoked = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });

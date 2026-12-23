@@ -3,6 +3,7 @@ import uniq from "lodash/uniq";
 import remove from "lodash/remove";
 import find from "lodash/find";
 import isEqual from "lodash/isEqual";
+import { App_User_db } from "server/database/models/_allModels";
 import { globalValues } from "./global";
 import type { Request } from "express";
 import type { DefaultEventsMap, Socket } from "socket.io";
@@ -17,6 +18,53 @@ const missionRoomName = (missionId: number): string => `mission:${missionId}`;
 const isValidReportedMissionId = (missionId: unknown): missionId is number | null =>
   missionId === null ||
   (typeof missionId === "number" && Number.isSafeInteger(missionId) && missionId > 0);
+
+/**
+ * Sockets in the inspector room, keyed by socket id, with the id of the super admin who joined
+ * and a function that removes the socket from the room.
+ */
+const inspectorSockets = new Map<string, { userId: number; leaveInspectorRoom: () => void }>();
+
+/** Monotonic counter bumped on every user revocation so in-flight inspector joins detect concurrent edits. */
+let inspectorRevocationGeneration = 0;
+/** Latest revocation generation recorded per user id. */
+const userInspectorRevocationGeneration = new Map<number, number>();
+
+/**
+ * Removes from the inspector room every socket of the given users that is no longer a persisted
+ * super admin. Called after users are edited or deleted, because room membership is checked only
+ * when a socket joins. Returns the number of sockets removed.
+ */
+export const removeRevokedUsersFromInspectorRoom = async (userIds: number[]): Promise<number> => {
+  if (userIds.length > 0) {
+    inspectorRevocationGeneration += 1;
+    for (const userId of userIds) {
+      userInspectorRevocationGeneration.set(userId, inspectorRevocationGeneration);
+    }
+  }
+  const affectedUserIds = new Set(userIds);
+  const em = globalValues.orm.em.fork();
+  const superAdminByUserId = new Map<number, boolean>();
+  let removedSocketCount = 0;
+  for (const [socketId, inspector] of inspectorSockets) {
+    if (!affectedUserIds.has(inspector.userId)) continue;
+    if (!superAdminByUserId.has(inspector.userId)) {
+      const persistedUser = await em.findOne(App_User_db, { id: inspector.userId });
+      superAdminByUserId.set(inspector.userId, persistedUser?.isSuperAdmin === true);
+    }
+    if (superAdminByUserId.get(inspector.userId)) continue;
+    // The socket may have left or disconnected during the lookup.
+    if (inspectorSockets.get(socketId) !== inspector) continue;
+    inspector.leaveInspectorRoom();
+    inspectorSockets.delete(socketId);
+    removedSocketCount++;
+    serverLogger.warning({
+      logId: "socket:removeRevokedUsersFromInspectorRoom:removedSocketOfUserNoLongerSuperAdmin",
+      logValue: `SocketIO - removed socket ${socketId} of user ${inspector.userId} from the inspector room: the user was deleted or is no longer a super admin`,
+    });
+  }
+  return removedSocketCount;
+};
 
 export const setupSocketIO = (): void => {
   const visitorsData: VisitorData[] = globalValues.serverSocketStatus.visitorsData;
@@ -134,24 +182,48 @@ export const setupSocketIO = (): void => {
         }
       });
 
+      // Bumped on every inspectorJoin, inspectorLeave, and disconnect so a leave that arrives while
+      // an earlier join's database lookup is in flight cannot be undone when the lookup resolves.
+      let inspectorGeneration = 0;
+
       // Answers the optional acknowledgement with whether the socket joined the inspector room
-      socket.on("inspectorJoin", (acknowledge?: unknown) => {
+      socket.on("inspectorJoin", async (acknowledge?: unknown) => {
+        const joinGeneration = ++inspectorGeneration;
+        const revocationGenerationBeforeLookup = inspectorRevocationGeneration;
         const reply = (authorized: boolean) => {
           if (typeof acknowledge === "function") acknowledge(authorized);
         };
         try {
-          // Same check as GET /api/v1/socket/serverSocketStatus (VDP-3656).
-          const { appUser } = (socket.request as Request).session ?? {};
-          if (!appUser?.isSuperAdmin) {
+          // Verify the session against the persisted user row so a deleted or demoted super
+          // admin cannot join the inspector room with an old cookie (VDP-3656).
+          const sessionUser = (socket.request as Request).session?.appUser;
+          const persistedUser =
+            typeof sessionUser?.id === "number"
+              ? await globalValues.orm.em.fork().findOne(App_User_db, { id: sessionUser.id })
+              : null;
+          if (!persistedUser?.isSuperAdmin) {
             serverLogger.warning({
               logId: "socket:inspectorJoin:rejectedSocketWithoutSuperAdminSession",
               logValue: `SocketIO - inspectorJoin rejected for socket ${socket.id}`,
-              appUser: appUser?.username,
+              appUser: sessionUser?.username,
             });
             reply(false);
             return;
           }
+          if (
+            !socket.connected ||
+            joinGeneration !== inspectorGeneration ||
+            (userInspectorRevocationGeneration.get(persistedUser.id) ?? 0) >
+              revocationGenerationBeforeLookup
+          ) {
+            reply(false);
+            return;
+          }
           socket.join("inspector"); // join an inspector room
+          inspectorSockets.set(socket.id, {
+            userId: persistedUser.id,
+            leaveInspectorRoom: () => socket.leave("inspector"),
+          });
           reply(true);
 
           // using io.to will emit to all clients in the inspector room, including this client
@@ -169,10 +241,14 @@ export const setupSocketIO = (): void => {
       });
 
       socket.on("inspectorLeave", () => {
+        inspectorGeneration += 1;
         socket.leave("inspector");
+        inspectorSockets.delete(socket.id);
       });
 
       socket.on("disconnect", () => {
+        inspectorGeneration += 1;
+        inspectorSockets.delete(socket.id);
         try {
           // remove this socket if it's a regular visitor
           const visitorBeingRemoved = find(visitorsData, {

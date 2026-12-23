@@ -38,6 +38,9 @@ type GlobalValues = {
   appVersion: AppVersion;
   isEmssApiEnabled: boolean;
   automergeRepo: Repo;
+  /** The Automerge WebSocket adapter; user edits and deletions close the affected users' sockets through it. */
+  automergeNetworkAdapter:
+    import("server/automerge/authorizedNetworkAdapter").AuthorizedNetworkAdapter | null;
   maestroV2: {
     visitorData: { [missionId: string]: MaestroVisitorV2[] };
     socketio: Namespace<

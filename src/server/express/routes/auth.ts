@@ -61,15 +61,34 @@ router.get("/logout", async (req: Request, res: Response): Promise<void> => {
 // isLoggedIn
 router.get("/isLoggedIn", async (req: Request, res: Response): Promise<void> => {
   try {
-    if (req.session.appUser) {
-      res.status(200).json({
-        status: "success",
-        message: "Login checked",
-        data: req.session.appUser,
-      });
-    } else {
+    const sessionUser = req.session.appUser;
+    if (!sessionUser || typeof sessionUser.id !== "number") {
       res.status(200).json({ status: "failure", message: "Not Logged in", data: { user: null } });
+      return;
     }
+    // Read the persisted user row and refresh the session cookie so UI permissions match what
+    // the Automerge WebSocket enforces, and deleted users are logged out.
+    const persistedUser = await globalValues.orm.em
+      .fork()
+      .findOne(App_User_db, { id: sessionUser.id });
+    if (!persistedUser) {
+      req.session = null;
+      res.status(200).json({ status: "failure", message: "Not Logged in", data: { user: null } });
+      return;
+    }
+    const refreshedUser: AppUser = {
+      id: persistedUser.id,
+      username: persistedUser.username,
+      permissionList: persistedUser.permissionList ?? [],
+      isAdmin: persistedUser.isAdmin,
+      isSuperAdmin: persistedUser.isSuperAdmin,
+    };
+    req.session.appUser = refreshedUser;
+    res.status(200).json({
+      status: "success",
+      message: "Login checked",
+      data: refreshedUser,
+    });
   } catch (e) {
     serverLogger.apiRoute({
       logId: "api-route:auth/isLoggedIn:GET:unexpectedErrorCheckingLoginStatus",

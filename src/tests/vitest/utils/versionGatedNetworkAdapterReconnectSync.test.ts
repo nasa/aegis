@@ -10,6 +10,8 @@ import {
 import { WebSocketServer } from "isomorphic-ws";
 import type { AddressInfo } from "node:net";
 import { VersionGatedNetworkAdapter } from "client/automerge-network-adapter";
+import { AuthorizedNetworkAdapter } from "server/automerge/authorizedNetworkAdapter";
+import { globalValues } from "server/express/global";
 
 type TestDoc = { items: number[] };
 
@@ -159,6 +161,78 @@ describe("Automerge sync after a lost server message and a reconnect", () => {
       expect(connection.clientHandle.doc()?.items.length).toBe(0);
     } finally {
       await connection.close();
+    }
+  }, 20_000);
+
+  test("view-only edit triggers 1008 close and redirects to /versionCheck instead of breaking the tab", async () => {
+    const fakeWindow = { location: { pathname: "/mission/34", search: "", href: "" } };
+    vi.stubGlobal("window", fakeWindow);
+
+    const webSocketServer = new WebSocketServer({ port: 0 });
+    await new Promise<void>((resolve) => webSocketServer.once("listening", () => resolve()));
+    const { port } = webSocketServer.address() as AddressInfo;
+
+    const serverAdapter = new AuthorizedNetworkAdapter(webSocketServer);
+    const viewOnlyUser: AppUser = {
+      id: 77,
+      username: "viewer-reload-test",
+      isAdmin: false,
+      isSuperAdmin: false,
+      permissionList: [{ missionId: 34, permissions: { view: true, edit: false } }],
+    };
+    webSocketServer.on("connection", (ws) => {
+      serverAdapter.authorize(ws, viewOnlyUser);
+    });
+    const serverRepo = new Repo({
+      network: [serverAdapter],
+      peerId: "storage-server" as PeerId,
+      sharePolicy: async () => false,
+    });
+    const serverHandle = serverRepo.create<TestDoc>({ items: [1] });
+
+    const originalOrm = globalValues.orm;
+    globalValues.orm = {
+      em: {
+        fork: () => ({
+          findOne: async (_model: unknown, where: { automergeUrl?: string }) =>
+            where.automergeUrl === serverHandle.url ? { missionId: 34 } : null,
+        }),
+      },
+    } as unknown as GlobalValues["orm"];
+
+    const clientAdapter = new VersionGatedNetworkAdapter({
+      url: `ws://localhost:${port}/`,
+      serverEpochUuid: SERVER_EPOCH,
+    });
+    const clientRepo = new Repo({
+      network: [clientAdapter as unknown as NetworkAdapterInterface],
+      peerId: REPO_PEER_ID,
+    });
+
+    try {
+      const clientHandle = await clientRepo.find<TestDoc>(serverHandle.url);
+      expect(await waitFor(() => clientHandle.doc()?.items.length === 1, 2000)).toBe(true);
+
+      // Push a change from the view-only client; the server closes with 1008 and the adapter
+      // blocks reconnects and redirects for a clean reload.
+      clientHandle.change((doc) => {
+        doc.items.push(2);
+      });
+
+      expect(
+        await waitFor(
+          () =>
+            fakeWindow.location.href ===
+            "/versionCheck?reason=permissions&returnUrl=%2Fmission%2F34",
+          3000
+        )
+      ).toBe(true);
+      expect(serverHandle.doc()?.items).toEqual([1]);
+    } finally {
+      globalValues.orm = originalOrm;
+      await clientRepo.shutdown();
+      await serverRepo.shutdown();
+      await new Promise((resolve) => webSocketServer.close(resolve));
     }
   }, 20_000);
 });

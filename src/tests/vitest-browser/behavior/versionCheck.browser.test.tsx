@@ -90,3 +90,23 @@ test("matching build and server epoch replace loading feedback with the successf
     releaseVersion?.();
   }
 });
+
+test("permissions reason shows the permissions-updated reload message when versions match", async ({
+  page,
+  mission,
+}) => {
+  try {
+    await mission.open({
+      path: "/versionCheck?reason=permissions&returnUrl=%2Fmission%2F1",
+      waitForReady: false,
+    });
+    releaseVersion();
+    await expect.element(page.getByRole("heading", { name: "Permissions Updated" })).toBeVisible();
+    await expect
+      .element(page.getByText(/Your AEGIS permissions changed/))
+      .toMatchTextContent(/Reloading your session in \d+ seconds/);
+    await expect.element(page.getByLabelText("Redirect Now", { exact: true })).toBeEnabled();
+  } finally {
+    releaseVersion?.();
+  }
+});
