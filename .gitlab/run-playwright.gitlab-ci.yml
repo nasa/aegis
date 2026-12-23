@@ -9,7 +9,7 @@ stages:
   - stageless
 
 test-playwright:
-  extends: [.database-test, .browser-image]
+  extends: [.test-database-template, .browser-image]
   parallel:
     matrix:
       - SHARD_INDEX: 1

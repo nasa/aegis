@@ -12,8 +12,14 @@
     - node --version
     - npm --version
 
-.database-test:
+# Test jobs with a database service.
+.test-database-template:
   stage: stageless
+  # Parent-pipeline job names; the child Playwright job replaces this list with cross-pipeline needs.
+  needs:
+    - install_dependencies
+    - make-dotenv:test
+    - z:db-export:prod
   variables:
     DB_HOST: postgres-test-container
     DB_PASS: test-only-password

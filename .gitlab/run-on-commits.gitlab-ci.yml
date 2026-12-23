@@ -84,14 +84,6 @@ node-sbom:
       - "./BOM.md"
     expire_in: 1 day
 
-# Test jobs with a database service.
-.test_template:
-  extends: .database-test
-  needs:
-    - install_dependencies
-    - make-dotenv:test
-    - z:db-export:prod
-
 .lint-tsc-template:
   stage: stageless
   tags: ["openshift"]
@@ -132,7 +124,7 @@ test-vitest:
       - SHARD_INDEX: 3
   variables:
     NUM_SHARDS: 3
-  extends: .test_template
+  extends: .test-database-template
   script:
     - echo "Running vitest shard ${SHARD_INDEX} of ${NUM_SHARDS}"
     - node .gitlab/scripts/load-sql-dump.mjs aegis.sql
@@ -234,7 +226,7 @@ test-playwright:start:
       # Forward the database image from make-dotenv:test before the runner starts services.
       pipeline_variables: true
 
-.browser-test-template:
+.test-browser-template:
   extends: .browser-image
   stage: stageless
   needs:
@@ -248,7 +240,7 @@ test-playwright:start:
   timeout: 20 minutes
 
 test-vitest:browser:chromium:
-  extends: .browser-test-template
+  extends: .test-browser-template
   parallel:
     matrix:
       - SHARD_INDEX: 1
@@ -301,7 +293,7 @@ test-vitest:browser:chromium:
 # at the workflows most likely to behave differently across browser engines.
 # The file list is `parityFiles` in src/tests/vitest-browser/vitest.config.mts.
 test-vitest:browser:nonChromium:
-  extends: .browser-test-template
+  extends: .test-browser-template
   variables:
     DEBUG: "vitest:browser:pool,vitest:browser:playwright,pw:browser"
   script:
@@ -326,7 +318,7 @@ test-vitest:browser:nonChromium:
 # The migration file performs it's own checks against the schema
 # The migration file is executed twice and the results are compared to make sure it's repeatable
 test-automerge-migrate:
-  extends: .test_template
+  extends: .test-database-template
   script:
     # install the database and load it with prod data to get current automerge doc data
     - node .gitlab/scripts/load-sql-dump.mjs aegis.sql
@@ -363,12 +355,8 @@ test-automerge-migrate:
 # Produces a JSON report as a downloadable artifact for offline review.
 # Depends on the prod DB export so it always runs against real production data.
 test-automerge-integrity:
-  extends: .test_template
+  extends: .test-database-template
   when: manual
-  needs:
-    - install_dependencies
-    - make-dotenv:test
-    - z:db-export:prod
   script:
     # Load prod data and bring the schema up to date
     - node .gitlab/scripts/load-sql-dump.mjs aegis.sql
