@@ -11,19 +11,11 @@ default:
 variables:
   HOME: "/tmp" # required for openshift for now
 
-.npm-toolchain:
-  before_script:
-    # OpenShift jobs run as a random non-root UID.
-    - export NPM_CONFIG_PREFIX=/tmp/npm-global
-    - export PATH="${NPM_CONFIG_PREFIX}/bin:${PATH}"
-    - npm install --global npm@12.2.1
-    - hash -r
-    - node --version
-    - npm --version
-
 # These includes do not define the order of the pipeline. That is determined by
 # the `needs` value for each job
 include:
+  - local: .gitlab/includes/runner-setup.yml
+
   # Jobs that run on commits and scheduled pipelines.
   #
   # Scheduled pipelines are used to do regular reporting on things like vulnerabilities and test
