@@ -4,7 +4,7 @@ import { globalValues } from "server/express/global";
 import { App_User_db, Doc_Listing_db } from "server/database/models/_allModels";
 import { fetchMissionSourceData, createMissionCopy } from "server/express/routes/missionDup";
 import AppUserFactory from "../fixtures/entityFactories/AppUserFactory";
-import { getAll } from "../../../server/express/routes/all";
+import { getAutomergeMissions } from "../../../server/express/routes/missionAutomerge";
 import isEqual from "lodash/isEqual";
 import { deleteAutomergeMissions } from "server/express/routes/missionAutomerge";
 import type { AutomergeUrl } from "@automerge/automerge-repo";
@@ -71,7 +71,7 @@ const CHANGING_PROPS = {
   ],
 };
 
-let originalFullStore: OneMissionToRuleThemAll;
+let originalFullStore: Mission[];
 
 const MOCK_AUTOMERGE_URL = "automerge:VitestDupTestMission";
 
@@ -97,7 +97,7 @@ describe("Mission Duplication Tests", () => {
   beforeAll(async () => {
     // Initialize MikroORM and set it in globalValues
     // Enable allowGlobalContext for this test specifically to allow using the global EM instance.
-    // This is required because this test calls getAll(), which internally calls route functions
+    // This is required because this test calls getAutomergeMissions(), which internally calls route functions
     // These route functions use globalValues.orm.em directly
     // (without forking) because in production they are called within Express request handlers
     // where the request context is already established.
@@ -146,7 +146,7 @@ describe("Mission Duplication Tests", () => {
     sourceData = await fetchMissionSourceData(em, missionId);
 
     // Populate originalFullStore with the state of the mission before duplication
-    originalFullStore = await getAll(missionId);
+    originalFullStore = await getAutomergeMissions([missionId]);
   });
 
   describe("Mission Duplication", () => {
@@ -640,7 +640,7 @@ describe("Mission Duplication Tests", () => {
   describe("Original Mission Integrity Check", () => {
     test("Should ensure original mission data remains unchanged after duplication", async () => {
       // Fetch the current state of the original mission
-      const currentOriginalMissionData = await getAll(testMission.id);
+      const currentOriginalMissionData = await getAutomergeMissions([testMission.id]);
 
       // Compare the current state with the state before duplication
       // Using lodash.isEqual for a deep comparison

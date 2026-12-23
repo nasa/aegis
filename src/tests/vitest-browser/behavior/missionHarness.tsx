@@ -79,10 +79,6 @@ export const test = base.extend<BrowserMissionFixtures>({
       switch (url.pathname) {
         case "/api/v1/auth/isLoggedIn":
           return success({ id: 1, username: "Browser editor", isSuperAdmin: true });
-        case "/api/v1/all":
-          return success({
-            mission: handles.get(Number(url.searchParams.get("missionId") ?? 1))?.doc(),
-          });
         case "/api/v1/docListing":
           return success(
             [...handles]
@@ -109,9 +105,24 @@ export const test = base.extend<BrowserMissionFixtures>({
             ? success(body.profiles.map(profile))
             : Response.json(profile(body));
         }
-        default:
+        default: {
+          // Single-mission catalog summary, read by the mission and dashboard pages before hydration
+          const catalogMissionId = url.pathname.match(/^\/api\/v1\/missionCatalog\/(\d+)$/)?.[1];
+          const catalogMission = handles.get(Number(catalogMissionId))?.doc();
+          if (catalogMission) {
+            return success({
+              id: Number(catalogMissionId),
+              name: catalogMission.name,
+              archivedAt: catalogMission.archivedAt ?? null,
+              actionSystemVersion: catalogMission.actionSystemVersion,
+              createdAt: catalogMission.createdAt,
+              // The pages read only the name and archive status
+              runningRex: null,
+            } satisfies MissionSummary);
+          }
           unexpectedRequests.push(`${init?.method ?? "GET"} ${url.pathname}`);
           throw new Error(`Unstubbed mission request: ${url.pathname}`);
+        }
       }
     });
 

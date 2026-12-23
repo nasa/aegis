@@ -134,7 +134,7 @@ test("editor access stays on mission A across direct URLs and REST reads and wri
     await page.goto(`/dashboard/${target.missionId}`);
     await expect(page).toHaveURL(new URL("/", baseURL).toString());
     for (const path of [
-      `all?missionId=${target.missionId}`,
+      `missionCatalog/${target.missionId}`,
       `docListing?missionId=${target.missionId}`,
     ]) {
       const response = await editor.request.get(`/api/v1/${path}`);

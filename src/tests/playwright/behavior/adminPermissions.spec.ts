@@ -458,7 +458,7 @@ test("super-admin grant changes deny HTTP access after the next login and captur
       permissionList: [],
     });
     expect((await revoked.request.get("/api/v1/missionHomepageItems")).status()).toBe(401);
-    expect((await revoked.request.get(`/api/v1/all?missionId=${mission.id}`)).status()).toBe(401);
+    expect((await revoked.request.get(`/api/v1/missionCatalog/${mission.id}`)).status()).toBe(401);
     expect(
       (
         await revoked.request.post("/api/v1/missionAutomerge/fields", {

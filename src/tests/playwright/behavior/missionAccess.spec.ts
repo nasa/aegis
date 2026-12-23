@@ -62,7 +62,7 @@ test("unavailable mission links redirect scoped users without exposing or editin
       message: "Unauthorized",
     });
     const inaccessibleRead = await viewer.request.get(
-      `/api/v1/all?missionId=${inaccessibleMissionId}`
+      `/api/v1/missionCatalog/${inaccessibleMissionId}`
     );
     expect(inaccessibleRead.status()).toBe(401);
 

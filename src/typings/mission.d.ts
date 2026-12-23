@@ -231,10 +231,6 @@ type EvaSummary = {
   isAsPlanned: boolean;
 };
 
-type OneMissionToRuleThemAll = {
-  mission: Mission;
-};
-
 type MissionGrid = {
   gridDefinition: MissionGridDefinition;
   coordinates: MissionGridPoint[][];
