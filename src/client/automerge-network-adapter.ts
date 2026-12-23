@@ -27,8 +27,11 @@ const INNER_RETRY_INTERVAL_MS = 24 * 60 * 60 * 1000;
  */
 const FORCE_READY_MS = 1000;
 
-/** WebSocket close code sent by the server on permission violations or user edits/deletions. */
+/** WebSocket close code sent by the server on permission violations, user edits/deletions, or mission archive. */
 const POLICY_VIOLATION_CLOSE_CODE = 1008;
+
+/** WebSocket close reason sent by the server when rejecting changes to an archived mission. */
+const MISSION_ARCHIVED_CLOSE_REASON = "Mission archived";
 
 /** RFC 6455 WebSocket.OPEN readyState value. */
 const WEBSOCKET_READY_STATE_OPEN = 1;
@@ -135,23 +138,32 @@ export class VersionGatedNetworkAdapter
 
     // The vendor adapter discards the WebSocket close code before emitting peer-disconnected.
     // Wrap its onClose handler before connect() attaches it to the WebSocket so a 1008 close
-    // (view-only edit rejection or admin permission edit) triggers a reload instead of leaving
-    // local unaccepted Automerge changes in memory.
+    // triggers a reload instead of leaving local unaccepted Automerge changes in memory.
     const innerWithClose = this.#inner as unknown as {
-      onClose?: (event?: { code?: number }) => void;
+      onClose?: (event?: { code?: number; reason?: string }) => void;
     };
     const originalInnerOnClose = innerWithClose.onClose;
     if (typeof originalInnerOnClose === "function") {
-      innerWithClose.onClose = (event?: { code?: number }) => {
+      innerWithClose.onClose = (event?: { code?: number; reason?: string }) => {
         if (event?.code === POLICY_VIOLATION_CLOSE_CODE) {
           if (!this.#active || this.#blocked) return;
+          const currentUrl = window.location.pathname + window.location.search;
+          if (event.reason === MISSION_ARCHIVED_CLOSE_REASON) {
+            clientLogger.info({
+              logId:
+                "automergeGate:VersionGatedNetworkAdapter:socketClosedBecauseMissionWasArchivedReloadingPage",
+              logValue:
+                "The Automerge WebSocket was closed because the mission was archived; reloading the page.",
+            });
+            this.#blockAndRedirect(currentUrl);
+            return;
+          }
           clientLogger.warning({
             logId:
               "automergeGate:VersionGatedNetworkAdapter:socketClosedWithPolicyViolationReloadRequired",
             logValue:
               "The Automerge WebSocket was closed with code 1008 (permissions changed or view-only edit rejected); a reload is required.",
           });
-          const currentUrl = window.location.pathname + window.location.search;
           this.#blockAndRedirect(
             `/versionCheck?reason=permissions&returnUrl=${encodeURIComponent(currentUrl)}`
           );

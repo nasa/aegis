@@ -65,6 +65,14 @@ export const reconnectClientSocket = (): void => {
 };
 
 /**
+ * Reloads the current page so the browser discards in-memory Automerge state and rechecks the
+ * mission catalog.
+ */
+export const reloadCurrentPage = (): void => {
+  window.location.href = window.location.pathname + window.location.search;
+};
+
+/**
  * Joins the inspector room on the shared socket, and joins again after every reconnect since the
  * server forgets rooms on disconnect. Reports "connected" only after the server accepts the join,
  * and calls `onInspectorJoinRejected` when the connection's session is not a super admin. Returns

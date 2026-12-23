@@ -520,7 +520,7 @@ describe("AuthorizedNetworkAdapter", () => {
     });
   });
 
-  it("refuses the next message on an open socket once the document is archived", async () => {
+  it("refuses read messages and closes sockets pushing changes once the document is archived", async () => {
     loadedDocuments[VIEWABLE_DOC] = { archivedAt: null };
     const messageSpy = vi.fn();
     adapter.on("message", messageSpy);
@@ -534,7 +534,7 @@ describe("AuthorizedNetworkAdapter", () => {
 
     loadedDocuments[VIEWABLE_DOC] = { archivedAt: 1 };
     adapter.receiveMessage(
-      documentMessageBytes("sync", "editor-peer", VIEWABLE_DOC, createChangedSyncMessage()),
+      documentMessageBytes("sync", "editor-peer", VIEWABLE_DOC, createEmptySyncMessage()),
       socket
     );
     await vi.waitFor(() => expect(socket.send).toHaveBeenCalled());
@@ -543,6 +543,13 @@ describe("AuthorizedNetworkAdapter", () => {
     expect(decodeSentMessages(socket).find((m) => m.type === "doc-unavailable")).toMatchObject({
       documentId: VIEWABLE_DOC,
     });
+
+    adapter.receiveMessage(
+      documentMessageBytes("sync", "editor-peer", VIEWABLE_DOC, createChangedSyncMessage()),
+      socket
+    );
+    await vi.waitFor(() => expect(socket.close).toHaveBeenCalledWith(1008, "Mission archived"));
+    expect(messageSpy).toHaveBeenCalledTimes(1);
   });
 });
 

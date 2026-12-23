@@ -25,7 +25,7 @@ import { useRepo } from "@automerge/automerge-repo-react-hooks";
 import { useEffect, useState } from "react";
 import { LoadingOverlay } from "components/interface/_global-elements";
 import { ArchivedMissionMessage } from "components/page/archivedMissionMessage";
-import { getClientSocket } from "utils/clientSocketHelpers";
+import { getClientSocket, reloadCurrentPage } from "utils/clientSocketHelpers";
 import aegisTooltipStyles from "styles/aegis-tooltip.module.css";
 import type { LastEditedInfoLine } from "components/interface/_global-elements";
 
@@ -181,18 +181,21 @@ const Main: React.FunctionComponent = () => {
   ]);
 
   // The server sends this to tabs in the mission room when the mission is archived, including a
-  // tab that rejoins the room later, so it also covers tabs whose Automerge sync missed archivedAt.
+  // tab that rejoins the room later. Reload once the document has been loaded so the browser
+  // discards in-memory Automerge state and rechecks the catalog; otherwise just show the message.
   useEffect(() => {
     if (!intMissionId) return;
     const socket = getClientSocket();
     const handleMissionArchived = (archivedMissionId: number) => {
-      if (archivedMissionId === intMissionId) setIsArchived(true);
+      if (archivedMissionId !== intMissionId) return;
+      setIsArchived(true);
+      if (storeIsPopulated) reloadCurrentPage();
     };
     socket.on("missionArchived", handleMissionArchived);
     return () => {
       socket.off("missionArchived", handleMissionArchived);
     };
-  }, [intMissionId]);
+  }, [intMissionId, storeIsPopulated]);
 
   useEffect(() => {
     // update session storage information. File requests read the mission id from here

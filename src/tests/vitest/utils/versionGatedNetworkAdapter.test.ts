@@ -15,7 +15,7 @@ class FakeInnerAdapter extends EventEmitter {
   peerId?: PeerId;
   connectedPeerIds: PeerId[] = [];
   socket?: { readyState?: number };
-  onClose = (_event?: { code?: number }): void => {
+  onClose = (_event?: { code?: number; reason?: string }): void => {
     this.emit("peer-disconnected", { peerId: "server" as PeerId });
   };
 
@@ -410,6 +410,26 @@ describe("VersionGatedNetworkAdapter", () => {
     await vi.advanceTimersByTimeAsync(15_000);
     expect(inner.connectCalls).toBe(callsWhenBlocked);
     // The policy-violation warning may be sent to the remote log endpoint; only the epoch poll must stop.
+    expect(fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining("/api/v1/version"),
+      expect.anything()
+    );
+  });
+
+  test("blocks reconnects and reloads the current URL on close code 1008 for an archived mission", async () => {
+    vi.stubGlobal("location", { pathname: "/mission/34", search: "?eva=abc", href: "" });
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(versionResponse(PAGE_EPOCH));
+    const adapter = makeAdapter();
+    adapter.connect(PEER_ID);
+    const inner = lastInner();
+    inner.emit("peer-candidate", { peerId: "server" as PeerId, peerMetadata: {} });
+
+    inner.onClose({ code: 1008, reason: "Mission archived" });
+
+    expect(window.location.href).toBe("/mission/34?eva=abc");
+    const callsWhenBlocked = inner.connectCalls;
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(inner.connectCalls).toBe(callsWhenBlocked);
     expect(fetch).not.toHaveBeenCalledWith(
       expect.stringContaining("/api/v1/version"),
       expect.anything()

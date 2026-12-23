@@ -1,4 +1,4 @@
-import { test, expect } from "./missionHarness";
+import { test, expect, reloadCurrentPageMock } from "./missionHarness";
 import store from "store";
 
 /** Record the document listing request that starts loading the mission document. */
@@ -34,6 +34,10 @@ test.describe("Archived missions", () => {
     expect(document.title).toBe(`${mission.name} - AEGIS`);
     expect(documentRequests).toEqual([]);
     expect(store.getState().mission.automergeUrl).toBeFalsy();
+
+    // A late missionArchived announcement on a page that never loaded the document must not reload.
+    await mission.emitServerSocketEvent("missionArchived", mission.id);
+    expect(reloadCurrentPageMock).not.toHaveBeenCalled();
   });
 
   test("dashboard shows the archived message from the catalog without loading the document", async ({
@@ -119,7 +123,7 @@ test.describe("Archived missions", () => {
       .not.toBeInTheDocument();
   });
 
-  test("mission page shows the archived message when the server announces the archive", async ({
+  test("mission page reloads and shows the archived message when the server announces the archive", async ({
     page,
     mission,
   }) => {
@@ -131,6 +135,7 @@ test.describe("Archived missions", () => {
     // Another mission's announcement does not affect this page.
     await mission.emitServerSocketEvent("missionArchived", mission.id + 1);
     await expect.element(page.getByText(/This mission has been archived/)).not.toBeInTheDocument();
+    expect(reloadCurrentPageMock).not.toHaveBeenCalled();
 
     // The document is not changed, as when the archive change never reached this tab by sync.
     await mission.emitServerSocketEvent("missionArchived", mission.id);
@@ -138,10 +143,11 @@ test.describe("Archived missions", () => {
     await expect
       .element(page.getByLabelText("missionNameHeader", { exact: true }))
       .not.toBeInTheDocument();
+    expect(reloadCurrentPageMock).toHaveBeenCalledTimes(1);
     expect((await mission.read()).archivedAt).toBeNull();
   });
 
-  test("dashboard shows the archived message when the server announces the archive", async ({
+  test("dashboard reloads and shows the archived message when the server announces the archive", async ({
     page,
     mission,
   }) => {
@@ -153,6 +159,7 @@ test.describe("Archived missions", () => {
     await expect
       .element(page.getByText("No EVA is currently running.", { exact: true }))
       .not.toBeInTheDocument();
+    expect(reloadCurrentPageMock).toHaveBeenCalledTimes(1);
   });
 
   test("dashboard shows the archived message from the document when the catalog summary cannot be read", async ({

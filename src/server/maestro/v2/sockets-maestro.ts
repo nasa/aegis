@@ -154,10 +154,16 @@ export const setupMaestroNamespace = (
             socket.disconnect();
             return;
           }
+          const isStillJoined = (): boolean =>
+            globalValues.maestroV2.visitorData[missionId]?.some((v) => v.socketId === socket.id) ??
+            false;
+          // The socket may have been disconnected by an archive or left the room during the lookup.
+          if (!isStillJoined()) return;
 
           // Attach automerge listener for this mission if not already attached
           // The listener will be removed when the last maestro visitor for this mission disconnects
           await addMaestroDocListenerForMission(missionId);
+          if (!isStillJoined()) return;
 
           // Update the inspector room on the default namespace
           globalValues.socketio

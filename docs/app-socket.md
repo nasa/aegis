@@ -26,7 +26,8 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
     visitor messages below.
   - `NotificationBannerBar`: `bannersChanged` and manager `reconnect`.
   - The mission page and dashboard: `missionArchived` (payload: mission id). When it matches the
-    page's mission, the page shows the archived message.
+    page's mission, the page shows the archived message and reloads the page if the document had
+    been loaded so in-memory Automerge state is discarded.
   - Admin pages `serverSocketStatus`, `maestroV2`, `dustV1`: after `isLoggedIn()` confirms a super
     admin, call `joinInspectorRoom`, which sends `inspectorJoin` now (if connected) and on every
     reconnect, and sends `inspectorLeave` on cleanup. It reports `connected` only when the

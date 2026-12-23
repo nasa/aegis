@@ -105,6 +105,10 @@ export const setupDustNamespace = (
         socket.disconnect();
         return;
       }
+      const isStillJoined = (): boolean =>
+        globalValues.dustV1.visitorData[missionId]?.some((v) => v.socketId === socket.id) ?? false;
+      // The socket may have been disconnected by an archive or left the room during the lookup.
+      if (!isStillJoined()) return;
 
       // Attach automerge listener for this mission if not already attached
       // The listener will be removed when the last dust visitor for this mission disconnects
@@ -132,6 +136,7 @@ export const setupDustNamespace = (
         });
         return;
       }
+      if (!isStillJoined()) return;
 
       // Update the inspector room on the default namespace
       globalValues.socketio

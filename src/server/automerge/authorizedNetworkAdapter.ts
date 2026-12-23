@@ -160,10 +160,11 @@ export const attachAutomergeUpgradeHandler = (
  * sync socket. Each connection is bound to an authenticated {@link AppUser} snapshot (see
  * {@link AuthorizedNetworkAdapter.authorize}) and every message carrying a `documentId` is checked
  * against the mission's permissions in `Doc_Listing_db`. Users without view permission receive
- * `doc-unavailable`, as do messages for archived missions; view-only users may read and sync but
- * cannot push changes (their socket is closed with 1008) and cannot publish ephemeral messages.
- * Editing or deleting a user closes that user's sockets so a revoked permission does not outlive
- * the change.
+ * `doc-unavailable`, as do non-change messages for archived missions (pushing changes to an
+ * archived mission closes the socket with 1008 `"Mission archived"` so the client reloads and
+ * discards unaccepted local edits); view-only users may read and sync but cannot push changes
+ * (their socket is closed with 1008) and cannot publish ephemeral messages. Editing or deleting a
+ * user closes that user's sockets so a revoked permission does not outlive the change.
  */
 export class AuthorizedNetworkAdapter extends NodeWSServerAdapter {
   /** The authenticated user for each socket, fixed for the connection's lifetime. */
@@ -347,6 +348,19 @@ export class AuthorizedNetworkAdapter extends NodeWSServerAdapter {
     if (await this.#documentIsArchived(documentId, permission.missionId)) {
       // The socket may have been closed during the catalog lookup.
       if (socket.readyState !== WebSocket.OPEN) return;
+      if (message.type === "sync" || message.type === "request") {
+        const decoded = decodeSyncMessage(message.data as Uint8Array);
+        if (decoded.changes.length > 0) {
+          serverLogger.info({
+            logId: "server:authorizedNetworkAdapter:closedSocketSendingChangesToArchivedMission",
+            logValue: `Closed socket for peer ${message.senderId} that tried to push ${decoded.changes.length} change(s) to archived document ${documentId}.`,
+            appUsername: appUser.username,
+            missionId: permission.missionId,
+          });
+          socket.close(1008, "Mission archived");
+          return;
+        }
+      }
       this.#sendDocUnavailable(documentId, message.senderId);
       serverLogger.info({
         logId: "server:authorizedNetworkAdapter:refusedDocumentMessageForArchivedMission",
