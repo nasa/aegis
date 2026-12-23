@@ -105,6 +105,26 @@ z:db-export:silver:
     - .db-export-template
     - .silver-access
 
+z:db-export:tin:
+  extends:
+    - .db-export-template
+    - .tin-access
+
+z:db-export:uranium:
+  extends:
+    - .db-export-template
+    - .uranium-access
+
+z:db-export:xenon:
+  extends:
+    - .db-export-template
+    - .xenon-access
+
+z:db-export:zinc:
+  extends:
+    - .db-export-template
+    - .zinc-access
+
 #
 # Adds jobs to trigger log collection on various servers.
 #
@@ -193,6 +213,26 @@ z:logs:silver:
     - .container-logs-template
     - .silver-access
 
+z:logs:tin:
+  extends:
+    - .container-logs-template
+    - .tin-access
+
+z:logs:uranium:
+  extends:
+    - .container-logs-template
+    - .uranium-access
+
+z:logs:xenon:
+  extends:
+    - .container-logs-template
+    - .xenon-access
+
+z:logs:zinc:
+  extends:
+    - .container-logs-template
+    - .zinc-access
+
 z:logs:int:
   extends: .container-logs-template
   tags: ["emss-aegis-int"]
@@ -263,6 +303,26 @@ z:restart-containers:silver:
   extends:
     - .restart-containers-template
     - .silver-access
+
+z:restart-containers:tin:
+  extends:
+    - .restart-containers-template
+    - .tin-access
+
+z:restart-containers:uranium:
+  extends:
+    - .restart-containers-template
+    - .uranium-access
+
+z:restart-containers:xenon:
+  extends:
+    - .restart-containers-template
+    - .xenon-access
+
+z:restart-containers:zinc:
+  extends:
+    - .restart-containers-template
+    - .zinc-access
 
 z:restart-containers:int:
   extends: .restart-containers-template
