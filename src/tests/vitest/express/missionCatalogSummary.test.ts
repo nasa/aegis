@@ -8,6 +8,7 @@ import supertest from "supertest";
 import app from "server/express/restApi";
 import { createMockAutomergeRepo } from "../helpers/mockAutomergeRepo";
 import { seedMissionCatalog } from "../helpers/seedMissionCatalog";
+import { serverLogger } from "utils/logging/serverLogger";
 
 const archivedAt = 1_700_000_000_000;
 let testAppUser: App_User_db;
@@ -56,11 +57,24 @@ describe("GET /api/v1/missionCatalog/:missionId", () => {
     expect(res.statusCode).toBe(401);
   });
 
-  test("rejects a mission the user cannot view", async () => {
-    const res = await supertest(app)
-      .get(`/api/v1/missionCatalog/${unpermittedMissionId}`)
-      .set("Cookie", sessionCookies);
-    expect(res.statusCode).toBe(401);
+  test("rejects and logs a mission the user cannot view", async () => {
+    const apiRouteSpy = vi.spyOn(serverLogger, "apiRoute").mockImplementation(() => {});
+    try {
+      const res = await supertest(app)
+        .get(`/api/v1/missionCatalog/${unpermittedMissionId}`)
+        .set("Cookie", sessionCookies);
+      expect(res.statusCode).toBe(401);
+      expect(apiRouteSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          logId: "api-route:missionCatalog:GET:unauthorizedRequestMissingViewPermission",
+          responseStatus: 401,
+          appUsername: testAppUser.username,
+          missionId: unpermittedMissionId,
+        })
+      );
+    } finally {
+      apiRouteSpy.mockRestore();
+    }
   });
 
   test("rejects an invalid mission id", async () => {

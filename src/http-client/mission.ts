@@ -1,3 +1,5 @@
+import { clientLogger } from "utils/logging/clientLogger";
+
 export async function getMissionDems(missionId: number): Promise<MissionDem[]> {
   const response = await fetch(`/api/v1/missionAutomerge/dems?missionId=${missionId}`);
   const result = await response.json();
@@ -11,12 +13,23 @@ export async function getMissionSummaries(): Promise<WrappedResponse<MissionSumm
   return res.json();
 }
 
-/** Get one mission's catalog summary without loading the mission document. */
-export async function getMissionSummary(
-  missionId: number
-): Promise<WrappedResponse<MissionSummary>> {
-  const res = await fetch(`/api/v1/missionCatalog/${missionId}`);
-  return res.json();
+/**
+ * Get one mission's catalog summary without loading the mission document. Returns null when the
+ * summary cannot be read, so the caller loads the mission normally.
+ */
+export async function getMissionSummaryOrNull(missionId: number): Promise<MissionSummary | null> {
+  try {
+    const res = await fetch(`/api/v1/missionCatalog/${missionId}`);
+    const summaryResponse: WrappedResponse<MissionSummary> = await res.json();
+    return summaryResponse.status === "success" ? (summaryResponse.data ?? null) : null;
+  } catch (error) {
+    clientLogger.warning({
+      logId: "http-client:getMissionSummaryOrNull:couldNotReadMissionCatalogSummary",
+      missionId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
 }
 
 export async function setMissionArchived(missionId: number, archive: boolean): Promise<void> {

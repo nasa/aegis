@@ -11,7 +11,7 @@ import aegisTooltipStyles from "styles/aegis-tooltip.module.css";
 import { setAppUser } from "store/user";
 import { Tooltip } from "react-tooltip";
 import { isLoggedIn } from "http-client/login";
-import { getMissionSummary } from "http-client/mission";
+import { getMissionSummaryOrNull } from "http-client/mission";
 import { useNavigate } from "react-router";
 
 import DashboardHeader from "components/dashboard/header";
@@ -43,6 +43,7 @@ const Main = (): JSX.Element => {
   const automergeRepo = useRepo();
   const partialMission = useMissionDocSelector(
     (doc) => ({
+      archivedAt: doc.archivedAt,
       name: doc.name,
       serverFileGrid: doc.serverFileGrid,
       planet: doc.planet,
@@ -75,22 +76,11 @@ const Main = (): JSX.Element => {
     if (!intMissionId) return;
     (async () => {
       // Get permissions and the catalog archive status in parallel. If the catalog cannot be
-      // read, the dashboard loads normally.
+      // read, the dashboard loads normally and the document's archivedAt is checked instead.
       let missionPerms: Permission = null;
-      const [response, missionIsArchived] = await Promise.all([
+      const [response, missionSummary] = await Promise.all([
         isLoggedIn(),
-        getMissionSummary(intMissionId).then(
-          (summaryResponse) =>
-            Boolean(summaryResponse.status === "success" && summaryResponse.data?.archivedAt),
-          (error): boolean => {
-            clientLogger.warning({
-              logId: "dashboardPage:loadMissionCatalogSummary:couldNotReadArchiveStatusFromCatalog",
-              missionId: intMissionId,
-              error: error instanceof Error ? error.message : String(error),
-            });
-            return false;
-          }
-        ),
+        getMissionSummaryOrNull(intMissionId),
       ]);
       if (response.status !== "success") {
         navigate("/"); // Kick user out back to homepage
@@ -119,7 +109,9 @@ const Main = (): JSX.Element => {
         page: "dashboard",
       });
 
-      setIsArchived(missionIsArchived);
+      // The title effect reads the document, which is not loaded for an archived mission
+      if (missionSummary?.archivedAt) document.title = `${missionSummary.name} - AEGIS`;
+      setIsArchived(Boolean(missionSummary?.archivedAt));
       setMissionPerms(missionPerms);
     })();
   }, [navigate, intMissionId, dispatch]);
@@ -189,7 +181,7 @@ const Main = (): JSX.Element => {
   }, [dispatch, storeIsPopulated, runningRexUuid, runningRexEvaUuid]);
 
   // Archived missions show only the message, without the dashboard header and background
-  if (missionPerms && isArchived) return <ArchivedMissionMessage />;
+  if (missionPerms && (isArchived || partialMission?.archivedAt)) return <ArchivedMissionMessage />;
 
   return (
     <>

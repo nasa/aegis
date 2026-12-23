@@ -1,19 +1,17 @@
 import { test as base, expect } from "./missionHarness";
 
-for (const path of ["/api/v1/docListing"]) {
-  const handlers: Record<string, BrowserRequestHandler> = {};
-  const test = base.extend<{ requestHandlers: Record<string, BrowserRequestHandler> }>({
-    requestHandlers: handlers,
-  });
-  test(`${path} failure hides editable content and Retry recovers exactly once without mutations`, async ({
-    page,
-    mission,
-  }) => {
+const listingFailureHandlers: Record<string, BrowserRequestHandler> = {};
+const listingFailureTest = base.extend<{ requestHandlers: Record<string, BrowserRequestHandler> }>({
+  requestHandlers: listingFailureHandlers,
+});
+listingFailureTest(
+  "/api/v1/docListing failure hides editable content and Retry recovers exactly once without mutations",
+  async ({ page, mission }) => {
     const before = await mission.read();
-    const response = await fetch(`${path}?missionId=${mission.id}`);
+    const response = await fetch(`/api/v1/docListing?missionId=${mission.id}`);
     const success = await response.json();
     let requests = 0;
-    handlers[path] = () => {
+    listingFailureHandlers["/api/v1/docListing"] = () => {
       requests++;
       return requests === 1
         ? Response.json({ status: "error", message: "Temporary fixture outage" }, { status: 503 })
@@ -37,10 +35,10 @@ for (const path of ["/api/v1/docListing"]) {
       expect(requests).toBe(2);
       expect(await mission.read()).toEqual(before);
     } finally {
-      delete handlers[path];
+      delete listingFailureHandlers["/api/v1/docListing"];
     }
-  });
-}
+  }
+);
 
 const handlers: Record<string, BrowserRequestHandler> = {};
 const gatedTest = base.extend<{ requestHandlers: Record<string, BrowserRequestHandler> }>({

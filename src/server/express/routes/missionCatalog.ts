@@ -48,6 +48,16 @@ router.get("/:missionId", async (req: Request, res: Response) => {
       emssToken: req.headers["emss-token"] as string,
     })
   ) {
+    serverLogger.apiRoute({
+      logId: "api-route:missionCatalog:GET:unauthorizedRequestMissingViewPermission",
+      logLevel: "warning",
+      httpMethod: "GET",
+      responseStatus: 401,
+      routeName: "missionCatalog",
+      appUsername: req.session?.appUser?.username,
+      missionId,
+      message: "Unauthorized",
+    });
     res.status(401).json({ status: "failure", message: "Unauthorized" });
     return;
   }

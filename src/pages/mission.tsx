@@ -5,7 +5,7 @@ import styles from "./mission.module.css";
 import { setAppUser } from "store/user";
 import { Tooltip } from "react-tooltip";
 import { isLoggedIn } from "http-client/login";
-import { getMissionSummary } from "http-client/mission";
+import { getMissionSummaryOrNull } from "http-client/mission";
 import { useNavigate } from "react-router";
 import Header from "components/interface/header";
 import { NavGutter } from "components/interface/side-controls";
@@ -80,20 +80,9 @@ const Main: React.FunctionComponent = () => {
       // Get permissions and the catalog archive status in parallel. If the catalog cannot be
       // read, the mission loads normally and the document's archivedAt is checked instead.
       let missionPerms: Permission = null;
-      const [response, missionIsArchived] = await Promise.all([
+      const [response, missionSummary] = await Promise.all([
         isLoggedIn(),
-        getMissionSummary(intMissionId).then(
-          (summaryResponse) =>
-            Boolean(summaryResponse.status === "success" && summaryResponse.data?.archivedAt),
-          (error): boolean => {
-            clientLogger.warning({
-              logId: "missionPage:loadMissionCatalogSummary:couldNotReadArchiveStatusFromCatalog",
-              missionId: intMissionId,
-              error: error instanceof Error ? error.message : String(error),
-            });
-            return false;
-          }
-        ),
+        getMissionSummaryOrNull(intMissionId),
       ]);
       if (response.status !== "success") {
         navigate("/"); // Kick user out back to homepage
@@ -121,7 +110,9 @@ const Main: React.FunctionComponent = () => {
         page: "mission",
       });
 
-      setIsArchived(missionIsArchived);
+      // The title effect reads the document, which is not loaded for an archived mission
+      if (missionSummary?.archivedAt) document.title = `${missionSummary.name} - AEGIS`;
+      setIsArchived(Boolean(missionSummary?.archivedAt));
       setMissionPerms(missionPerms);
     })();
   }, [dispatch, intMissionId, navigate]);

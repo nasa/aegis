@@ -110,22 +110,14 @@ export const test = base.extend<BrowserMissionFixtures>({
           const catalogMissionId = url.pathname.match(/^\/api\/v1\/missionCatalog\/(\d+)$/)?.[1];
           const catalogMission = handles.get(Number(catalogMissionId))?.doc();
           if (catalogMission) {
-            const runningRex = Object.values(catalogMission.rexes).find((rex) => rex.isRunning);
             return success({
               id: Number(catalogMissionId),
               name: catalogMission.name,
               archivedAt: catalogMission.archivedAt ?? null,
               actionSystemVersion: catalogMission.actionSystemVersion,
               createdAt: catalogMission.createdAt,
-              runningRex: runningRex
-                ? {
-                    uuid: runningRex.uuid,
-                    name: runningRex.name,
-                    petRunning: runningRex.petRunning,
-                    petStartStopTimestamp: runningRex.petStartStopTimestamp,
-                    petValueAtStartStop: runningRex.petValueAtStartStop,
-                  }
-                : null,
+              // The pages read only the name and archive status
+              runningRex: null,
             } satisfies MissionSummary);
           }
           unexpectedRequests.push(`${init?.method ?? "GET"} ${url.pathname}`);
