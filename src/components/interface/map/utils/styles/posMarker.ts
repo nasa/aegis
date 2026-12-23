@@ -2,7 +2,7 @@
  * POS Marker Styles — style function for Position Entry (POS) markers.
  *
  * A POS marker is a composite: a stack of per-posType icons (astronaut SVG for
- * "EV*" types, emoji canvas otherwise) offset diagonally, with a stack of thin
+ * "EV*" types, the posType's icon otherwise) offset diagonally, with a stack of thin
  * colored bars hanging below. This reproduces the former `PosMarkerContent`
  * overlay layout (icon center on the anchor, bars below) as a vector-feature
  * `StyleFunction` so POS entries are real OL features — hit-testable and
@@ -18,11 +18,12 @@
 import { Style, Icon } from "ol/style";
 import type { FeatureLike } from "ol/Feature";
 import { EV_ICON_SRC, type ModeConfig } from "../modeConfig";
-import { renderEmojiToCanvas } from "../emojiRenderer";
+import { createEmojiIcon } from "../emojiIcon";
 
+import { PICK_AN_ICON } from "utils/emojis";
 /** One posType's contribution to a POS marker, top-to-bottom in stack order. */
 export interface PosMarkerIcon {
-  /** Emoji hex code (e.g. "1f535") — used when `isEV` is false. */
+  /** Emoji hex code (e.g. "1f535") or custom icon name (e.g. "station") — used when `isEV` is false. */
   emoji: string;
   /** True for "EV*" posTypes → render the astronaut SVG instead of the emoji. */
   isEV: boolean;
@@ -91,22 +92,11 @@ export function buildPosMarkerStyleFunction(
     // offset each stacked icon down-and-right, so shift x right and y down
     // (negative). Index 0 (first posType) sits centered on top.
     posMarkers.forEach((marker, i) => {
-      const displacement: [number, number] = [i * STACK_OFFSET_PX, -i * STACK_OFFSET_PX];
       const image = marker.isEV
-        ? new Icon({
-            src: EV_ICON_SRC,
-            width: iconSize,
-            height: iconSize,
-            displacement,
-            opacity,
-          })
-        : new Icon({
-            img: renderEmojiToCanvas(marker.emoji || "2754", iconSize),
-            width: iconSize,
-            height: iconSize,
-            displacement,
-            opacity,
-          });
+        ? new Icon({ src: EV_ICON_SRC, width: iconSize, height: iconSize })
+        : createEmojiIcon(marker.emoji || PICK_AN_ICON, iconSize);
+      image.setDisplacement([i * STACK_OFFSET_PX, -i * STACK_OFFSET_PX]);
+      image.setOpacity(opacity);
       styles.push(new Style({ image, zIndex: 100 - i }));
     });
 

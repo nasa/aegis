@@ -280,7 +280,12 @@ const RightAction: FunctionComponent<{
                 </>
               )}
               <div className={actionStyles.actionHeadingTitleIcon}>
-                <EmojiRenderer iconValue={action.icon ? action.icon : "2800"} customSizeEm={1.5} />
+                {/* A braille blank keeps the icon space when the action has no icon. */}
+                {action.icon ? (
+                  <EmojiRenderer iconValue={action.icon} customSizeEm={1.5} />
+                ) : (
+                  "\u2800"
+                )}
               </div>
               {partialMission.actionSystemVersion === 1 || !action.stmAction ? (
                 <div className={actionStyles.actionHeadingTitle}>

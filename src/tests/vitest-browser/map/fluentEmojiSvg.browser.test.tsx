@@ -2,8 +2,8 @@
  * Browser-mode tests for Fluent emoji SVGs in `EmojiRenderer` and `renderEmojiToCanvas`.
  *
  * `getFluentEmojiSvg` is mocked so these tests do not depend on which emojis the Fluent set
- * includes. An existing public SVG stands in for a Fluent emoji SVG, and a missing URL exercises
- * the system font fallback.
+ * includes. Existing public SVGs stand in for Fluent emoji SVGs (including the pick-an-icon icon),
+ * and a missing URL exercises the system font fallback for an SVG that fails to load.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +24,9 @@ import {
 import { createReactHarness, type ReactHarness } from "./helpers/reactBrowserHarness";
 
 const SVG_UNIFIED = "1f9d1-200d-1f680";
+const SPLIT_GLYPH_SVG_UNIFIED = "1f9d1-1f680";
 const MISSING_SVG_UNIFIED = "1f6f8";
+const PICK_AN_ICON_SVG_SRC = "/images/lander.svg";
 
 vi.mock("utils/emojis", async (importOriginal) => {
   const original = await importOriginal<typeof EmojisModule>();
@@ -32,7 +34,9 @@ vi.mock("utils/emojis", async (importOriginal) => {
     ...original,
     getFluentEmojiSvg: (iconValue: string) => {
       if (iconValue === "1f9d1-200d-1f680") return { src: "/images/station.svg", alt: "🧑‍🚀" };
+      if (iconValue === "1f9d1-1f680") return { src: "/images/station.svg", alt: "🧑🚀" };
       if (iconValue === "1f6f8") return { src: "/images/missing-fluent-emoji.svg", alt: "🛸" };
+      if (iconValue === "2754") return { src: "/images/lander.svg", alt: "❔" };
       return undefined;
     },
   };
@@ -106,6 +110,19 @@ describe("renderEmojiToCanvas with Fluent emoji SVGs", () => {
     } finally {
       imageConstructor.mockRestore();
     }
+  });
+
+  it("draws the pick-an-icon icon, never the system font glyph, for an emoji without an SVG", async () => {
+    const svgLoaded = nextFluentEmojiSvgLoad();
+    const unsupported = renderEmojiToCanvas("1f534", 36);
+    const pickAnIcon = renderEmojiToCanvas("2754", 36);
+    // Before the SVG loads, both show the ❔ glyph rather than 🔴.
+    expect(unsupported.toDataURL()).toBe(pickAnIcon.toDataURL());
+    const glyphPixels = unsupported.toDataURL();
+    await svgLoaded;
+    await expect.poll(() => unsupported.toDataURL()).not.toBe(glyphPixels);
+    await expect.poll(() => pickAnIcon.toDataURL()).toBe(unsupported.toDataURL());
+    expect(countNonTransparentPixels(unsupported)).toBeGreaterThan(20);
   });
 
   it("stops notifying a listener after it unsubscribes", async () => {
@@ -196,14 +213,14 @@ describe("EmojiRenderer with Fluent emoji SVGs", () => {
     expect(image.getBoundingClientRect().width).toBe(20);
   });
 
-  it("centers the SVG in the space the system font glyph takes", () => {
+  it("centers the SVG in a single emoji glyph box even when the system font splits the glyph", () => {
     harness.render(
       <div style={{ fontSize: "20px" }}>
         <div style={{ display: "flex", width: "40px" }}>
-          <span data-testid="systemGlyph">🧑‍🚀</span>
+          <span data-testid="systemGlyph">🚀</span>
         </div>
         <div style={{ display: "flex", width: "40px" }}>
-          <EmojiRenderer iconValue={SVG_UNIFIED} />
+          <EmojiRenderer iconValue={SPLIT_GLYPH_SVG_UNIFIED} />
         </div>
       </div>
     );
@@ -240,19 +257,16 @@ describe("EmojiRenderer with Fluent emoji SVGs", () => {
     expect(harness.container.textContent).toBe("🛸");
   });
 
-  it("renders a literal emoji character as text, the same as the map marker does", () => {
-    harness.render(<EmojiRenderer iconValue="🔴" />);
-    expect(harness.container.textContent).toBe("🔴");
-  });
-
-  it("renders nothing for a hex value that is not a valid code point", () => {
-    harness.render(<EmojiRenderer iconValue="110000" />);
-    expect(harness.container.innerHTML).toBe("");
-  });
-
-  it("renders system font text for an emoji without a Fluent emoji SVG", () => {
-    harness.render(<EmojiRenderer iconValue="1f534" />);
-    expect(harness.container.querySelector("img")).toBeNull();
-    expect(harness.container.textContent).toBe("🔴");
+  it.each([
+    ["an emoji", "1f534"],
+    ["a literal emoji character", "🔴"],
+    ["a hex value that is not a valid code point", "110000"],
+  ])("renders the pick-an-icon SVG, never system font text, for %s without an SVG", (_, value) => {
+    harness.render(<EmojiRenderer iconValue={value} />);
+    const images = harness.container.querySelectorAll("img");
+    expect(images).toHaveLength(1);
+    expect(images[0].getAttribute("src")).toBe(PICK_AN_ICON_SVG_SRC);
+    expect(images[0].alt).toBe("❔");
+    expect(harness.container.textContent).toBe("");
   });
 });

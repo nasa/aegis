@@ -19,6 +19,7 @@ import type { FeatureLike } from "ol/Feature";
 import type { ModeConfig } from "../modeConfig";
 import { createEmojiIcon } from "../emojiIcon";
 
+import { PICK_AN_ICON } from "utils/emojis";
 export function buildStationStyleFunction(
   config: ModeConfig,
   selectedStationUuid: string | null,
@@ -46,7 +47,7 @@ export function buildStationStyleFunction(
     const iconSize = config.station.iconSize;
     styles.push(
       new Style({
-        image: createEmojiIcon(emoji || "2754", iconSize),
+        image: createEmojiIcon(emoji || PICK_AN_ICON, iconSize),
         zIndex: baseZIndex,
       })
     );
@@ -122,7 +123,7 @@ export function buildActionStyleFunction(
     // Marker icon
     styles.push(
       new Style({
-        image: createEmojiIcon(emoji || "2754", iconSize),
+        image: createEmojiIcon(emoji || PICK_AN_ICON, iconSize),
         zIndex: baseZIndex,
       })
     );
@@ -145,7 +146,7 @@ export function buildAssetStyleFunction(
 
   return (feature: FeatureLike, _resolution: number): Style[] => {
     const uuid = feature.getId() as string;
-    const emoji = (feature.get("emoji") as string) || "2754";
+    const emoji = (feature.get("emoji") as string) || PICK_AN_ICON;
     const isSelected = uuid === selectedAssetUuid;
     const showSelectionOutline = isSelected && !feature.get("hasRadius");
 

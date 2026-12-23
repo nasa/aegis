@@ -66,6 +66,7 @@ import { buildPosMarkerStyleFunction, type PosMarkerIcon } from "../utils/styles
 import { buildUncertaintyRadiusStyleFunction } from "../utils/styles/uncertaintyRadius";
 import { Z_INDEX } from "../utils/zIndex";
 
+import { PICK_AN_ICON } from "utils/emojis";
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -216,7 +217,7 @@ export function PosEntries(): null {
         .map((ptUuid) => {
           const pt = posTypes.find((p) => p.uuid === ptUuid);
           return {
-            emoji: pt?.icon ?? "2754",
+            emoji: pt?.icon ?? PICK_AN_ICON,
             isEV: (pt?.name ?? "").substring(0, 2) === "EV",
             color: pt?.pathColor ?? "#888",
           };
