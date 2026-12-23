@@ -409,7 +409,11 @@ describe("VersionGatedNetworkAdapter", () => {
     const callsWhenBlocked = inner.connectCalls;
     await vi.advanceTimersByTimeAsync(15_000);
     expect(inner.connectCalls).toBe(callsWhenBlocked);
-    expect(fetch).not.toHaveBeenCalled();
+    // The policy-violation warning may be sent to the remote log endpoint; only the epoch poll must stop.
+    expect(fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining("/api/v1/version"),
+      expect.anything()
+    );
   });
 
   test("drops send when the underlying socket is already closing", () => {
