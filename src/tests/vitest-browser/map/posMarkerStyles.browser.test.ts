@@ -65,6 +65,13 @@ describe("buildPosMarkerStyleFunction", () => {
     expect(icon.getSrc()).toContain("astronaut_outline.svg");
   });
 
+  it("uses the image of a custom icon for non-EV posTypes", () => {
+    const fn = buildPosMarkerStyleFunction(MODE_CONFIGS.editor);
+    const styles = fn(makeFeature([{ emoji: "station", isEV: false, color: "#888888" }]), 1);
+    const icon = iconStyles(styles)[0];
+    expect(icon.getSrc()).toContain("station.svg");
+  });
+
   it("stacks the first posType on top (highest zIndex)", () => {
     const fn = buildPosMarkerStyleFunction(MODE_CONFIGS.editor);
     const styles = fn(
