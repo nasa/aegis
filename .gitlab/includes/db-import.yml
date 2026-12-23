@@ -78,21 +78,29 @@ z:db-import:tin:
   extends:
     - .db-import-template
     - .tin-deploy
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
 
 z:db-import:uranium:
   extends:
     - .db-import-template
     - .uranium-deploy
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
 
 z:db-import:xenon:
   extends:
     - .db-import-template
     - .xenon-deploy
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
 
 z:db-import:zinc:
   extends:
     - .db-import-template
     - .zinc-deploy
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
 
 z:db-import:int:
   extends: .db-import-template

@@ -677,6 +677,8 @@ deploy:tin:
   extends:
     - .deploy-template:dev
     - .tin-deploy
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
   when: manual
   before_script:
     # This is currently our hack to change out a necessary var for Launchpad Auth.
@@ -688,6 +690,8 @@ deploy:uranium:
   extends:
     - .deploy-template:dev
     - .uranium-deploy
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
   when: manual
   before_script:
     # This is currently our hack to change out a necessary var for Launchpad Auth.
@@ -699,6 +703,8 @@ deploy:xenon:
   extends:
     - .deploy-template:dev
     - .xenon-deploy
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
   when: manual
   before_script:
     # This is currently our hack to change out a necessary var for Launchpad Auth.
@@ -710,6 +716,8 @@ deploy:zinc:
   extends:
     - .deploy-template:dev
     - .zinc-deploy
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
   when: manual
   before_script:
     # This is currently our hack to change out a necessary var for Launchpad Auth.

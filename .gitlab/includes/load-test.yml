@@ -100,6 +100,8 @@ setup-load-test:tin:
   extends:
     - .setup-load-test-template
     - .tin-deploy # use the deploy template since we are modifying the database
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
   needs:
     - deploy:tin
 
@@ -107,6 +109,8 @@ setup-load-test:uranium:
   extends:
     - .setup-load-test-template
     - .uranium-deploy # use the deploy template since we are modifying the database
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
   needs:
     - deploy:uranium
 
@@ -114,6 +118,8 @@ setup-load-test:xenon:
   extends:
     - .setup-load-test-template
     - .xenon-deploy # use the deploy template since we are modifying the database
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
   needs:
     - deploy:xenon
 
@@ -121,6 +127,8 @@ setup-load-test:zinc:
   extends:
     - .setup-load-test-template
     - .zinc-deploy # use the deploy template since we are modifying the database
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
   needs:
     - deploy:zinc
 
