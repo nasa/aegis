@@ -96,6 +96,42 @@ setup-load-test:silver:
   needs:
     - deploy:silver
 
+setup-load-test:tin:
+  extends:
+    - .setup-load-test-template
+    - .tin-deploy # use the deploy template since we are modifying the database
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
+  needs:
+    - deploy:tin
+
+setup-load-test:uranium:
+  extends:
+    - .setup-load-test-template
+    - .uranium-deploy # use the deploy template since we are modifying the database
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
+  needs:
+    - deploy:uranium
+
+setup-load-test:xenon:
+  extends:
+    - .setup-load-test-template
+    - .xenon-deploy # use the deploy template since we are modifying the database
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
+  needs:
+    - deploy:xenon
+
+setup-load-test:zinc:
+  extends:
+    - .setup-load-test-template
+    - .zinc-deploy # use the deploy template since we are modifying the database
+  # The shared template's allow_failure exit_codes would make this manual job block the pipeline
+  allow_failure: true
+  needs:
+    - deploy:zinc
+
 # Runs the actual load test on 16 shards. Each one will start 30 (defined in startLoadTest.ts) clients
 .run-load-test-template:
   when: manual
@@ -115,7 +151,7 @@ setup-load-test:silver:
     - source .env
 
     - npm run test:loadtest:build
-    - npm run test:loadtest https://${SERVER_SUBDOMAIN}.fit.nasa.gov/
+    - npm run test:loadtest https://${SERVER_HOST}/
 
 run-load-test:int:
   extends: .run-load-test-template
@@ -124,7 +160,7 @@ run-load-test:int:
     - install_dependencies
     - make-dotenv:fit
   variables:
-    SERVER_SUBDOMAIN: aegis-int
+    SERVER_HOST: aegis-int.fit.nasa.gov
   resource_group: int # prevents concurrent executions on this environment when there are multiple pipelines
   only:
     - int
@@ -136,7 +172,7 @@ run-load-test:argon:
     - install_dependencies
     - make-dotenv:fit
   variables:
-    SERVER_SUBDOMAIN: argon-emss-dev
+    SERVER_HOST: argon-emss-dev.fit.nasa.gov
 
 run-load-test:carbon:
   extends: .run-load-test-template
@@ -145,7 +181,7 @@ run-load-test:carbon:
     - install_dependencies
     - make-dotenv:fit
   variables:
-    SERVER_SUBDOMAIN: carbon-emss-dev
+    SERVER_HOST: carbon-emss-dev.fit.nasa.gov
 
 run-load-test:gold:
   extends: .run-load-test-template
@@ -154,7 +190,7 @@ run-load-test:gold:
     - install_dependencies
     - make-dotenv:fit
   variables:
-    SERVER_SUBDOMAIN: gold-emss-dev
+    SERVER_HOST: gold-emss-dev.fit.nasa.gov
 
 run-load-test:helium:
   extends: .run-load-test-template
@@ -163,7 +199,7 @@ run-load-test:helium:
     - install_dependencies
     - make-dotenv:fit
   variables:
-    SERVER_SUBDOMAIN: helium-emss-dev
+    SERVER_HOST: helium-emss-dev.fit.nasa.gov
 
 run-load-test:iron:
   extends: .run-load-test-template
@@ -172,7 +208,7 @@ run-load-test:iron:
     - install_dependencies
     - make-dotenv:fit
   variables:
-    SERVER_SUBDOMAIN: iron-emss-dev
+    SERVER_HOST: iron-emss-dev.fit.nasa.gov
 
 run-load-test:neon:
   extends: .run-load-test-template
@@ -181,7 +217,7 @@ run-load-test:neon:
     - install_dependencies
     - make-dotenv:fit
   variables:
-    SERVER_SUBDOMAIN: neon-emss-dev
+    SERVER_HOST: neon-emss-dev.fit.nasa.gov
 
 run-load-test:oxygen:
   extends: .run-load-test-template
@@ -190,7 +226,7 @@ run-load-test:oxygen:
     - install_dependencies
     - make-dotenv:fit
   variables:
-    SERVER_SUBDOMAIN: oxygen-emss-dev
+    SERVER_HOST: oxygen-emss-dev.fit.nasa.gov
 
 run-load-test:silver:
   extends: .run-load-test-template
@@ -199,4 +235,40 @@ run-load-test:silver:
     - install_dependencies
     - make-dotenv:fit
   variables:
-    SERVER_SUBDOMAIN: silver-emss-dev
+    SERVER_HOST: silver-emss-dev.fit.nasa.gov
+
+run-load-test:tin:
+  extends: .run-load-test-template
+  needs:
+    - setup-load-test:tin
+    - install_dependencies
+    - make-dotenv:fit
+  variables:
+    SERVER_HOST: tin.xi-emss.jsc.nasa.gov
+
+run-load-test:uranium:
+  extends: .run-load-test-template
+  needs:
+    - setup-load-test:uranium
+    - install_dependencies
+    - make-dotenv:fit
+  variables:
+    SERVER_HOST: uranium.xi-emss.jsc.nasa.gov
+
+run-load-test:xenon:
+  extends: .run-load-test-template
+  needs:
+    - setup-load-test:xenon
+    - install_dependencies
+    - make-dotenv:fit
+  variables:
+    SERVER_HOST: xenon.xi-emss.jsc.nasa.gov
+
+run-load-test:zinc:
+  extends: .run-load-test-template
+  needs:
+    - setup-load-test:zinc
+    - install_dependencies
+    - make-dotenv:fit
+  variables:
+    SERVER_HOST: zinc.xi-emss.jsc.nasa.gov
