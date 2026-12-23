@@ -290,7 +290,6 @@ const NavTimeline: FunctionComponent = () => {
         selectedPosEntryUuid
       );
     }
-    // do not include rexPetTime in the dependencies array
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     selectedEva,
@@ -306,20 +305,6 @@ const NavTimeline: FunctionComponent = () => {
     processEvaDataFromStoreCallback, //this will trigger if the storeRef changes
     processPosEntriesFromStore, //this will trigger if the posRef changes
   ]);
-
-  //handle pet rex seconds moving during rex and blink
-  useEffect(() => {
-    if (!runningRexPetTime || !paperGroupsRef?.current?.petLine?.firstChild) return;
-
-    TimelineDrawing.drawPetLine(
-      paperDataRef,
-      paperGroupsRef,
-      runningRexPetTime,
-      selectedRex?.petRunning
-    );
-    /* TODO #920*/
-    // eslint-disable-next-line react-hooks/refs
-  }, [runningRexPetTime, paperGroupsRef?.current?.petLine, selectedRex]);
 
   //redraw entire timeline
   useEffect(() => {
