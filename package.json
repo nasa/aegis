@@ -212,7 +212,7 @@
     "unique-names-generator": "4.7.1",
     "use-window-size-v2": "2.2.5",
     "uuid": "14.0.3",
-    "vite": "8.3.5",
+    "vite": "8.3.7",
     "vite-plugin-svgr": "5.2.0",
     "vite-plugin-wasm": "3.6.0",
     "vitest": "5.1.0",
