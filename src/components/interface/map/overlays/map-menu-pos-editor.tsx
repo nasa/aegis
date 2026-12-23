@@ -1,11 +1,12 @@
 import type { CSSProperties, FunctionComponent } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { faBan, faCrosshairs, faFloppyDisk, faXmark } from "@fortawesome/free-solid-svg-icons";
 
 import { LastEditedNumeric } from "components/interface/_global-elements";
 import assetStyles from "./map-menu-assets.module.css";
 import posStyles from "./map-menu-pos.module.css";
 import { PositionWalkback } from "./map-menu-pos-walkback";
+import { useSyncFieldTextWithEditValues } from "./map-menu-assets-editor";
 import {
   Button,
   InLineEditInput,
@@ -154,29 +155,16 @@ export const PositionEditor: FunctionComponent<PositionEditorProps> = ({
     coordinateText.trim() && coordinateText.trim() !== formattedLocation.trim()
       ? parseCoordinateEntry(coordinateText, coordinateContext).error
       : null;
-  useEffect(() => {
-    setFieldText((previous) => ({ ...previous, coordinates: formattedLocation }));
-    setSubmitError(null);
-  }, [formattedLocation]);
 
-  useEffect(() => {
-    setFieldText((previous) =>
-      Number(previous.radius) === values.uncertaintyMeters
-        ? previous
-        : { ...previous, radius: String(values.uncertaintyMeters) }
-    );
-  }, [values.uncertaintyMeters]);
+  // Show values set outside the fields, such as a map placement or the current PET.
+  useSyncFieldTextWithEditValues(setFieldText, { formattedLocation, formattedPet, values }, () =>
+    setSubmitError(null)
+  );
+
   const radiusError =
     composeValidators(...RADIUS_VALIDATORS)(radiusText, {}) ||
     validatePosEntryRadius(Number(radiusText));
 
-  useEffect(() => {
-    setFieldText((previous) =>
-      parsePetSeconds(previous.pet) === values.petSeconds
-        ? previous
-        : { ...previous, pet: formattedPet }
-    );
-  }, [values.petSeconds, formattedPet]);
   const petError = validators.mustBeHHMMSS(petText);
   const notesError = composeValidators(...NOTES_VALIDATORS)(fieldText.notes, {});
   const currentPetAvailable = petSecondsAt(rex, getAccurateNow().getTime()) !== null;

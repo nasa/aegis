@@ -79,9 +79,11 @@ const EnvironmentConfigEntry: FunctionComponent<{
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   // Keep the input in sync when the parent hands us a fresh entry.
-  useEffect(() => {
+  const [syncedValue, setSyncedValue] = useState(entry.config?.value);
+  if (syncedValue !== entry.config?.value) {
+    setSyncedValue(entry.config?.value);
     setInput(entry.config?.value ?? "");
-  }, [entry.config?.value]);
+  }
 
   const flashSuccess = () => {
     setSaveSuccess(true);

@@ -1,6 +1,6 @@
 import { getPlanetRadius } from "utils/planets";
 import type { FunctionComponent } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import paneStyles from "../global-pane-styles.module.css";
 import stationStyles from "./station.module.css";
 import {
@@ -190,15 +190,7 @@ const Info_Panel: FunctionComponent<{
     }
   }, [selectedStation, gridSystem, partialMission.planetRadius, gridCornerPoint, resolvedGrid]);
 
-  const [saveButtonState, setSaveButtonState] = useState<saveButtonState>("disabled");
-
-  useEffect(() => {
-    if (elevationPendingIndex > -1) {
-      setSaveButtonState("pending");
-    } else {
-      setSaveButtonState("enabled");
-    }
-  }, [elevationPendingIndex]);
+  const saveButtonState: saveButtonState = elevationPendingIndex > -1 ? "pending" : "enabled";
 
   //get names
   const consumablesDisplay: EquipmentItemDisplay[] = [];

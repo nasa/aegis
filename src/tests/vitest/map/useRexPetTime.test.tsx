@@ -139,8 +139,8 @@ describe("useRexPetTime", () => {
     ]);
     render();
 
-    // Initial mount: useState defaults to "" until the first 100ms tick.
-    expect(captured).toBe("");
+    // Initial mount computes the running PET without waiting for the first 100ms tick.
+    expect(captured).toBe("+01:00:00");
 
     act(() => {
       vi.advanceTimersByTime(100);

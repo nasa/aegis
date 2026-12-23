@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useState, type ForwardedRef } from "react";
+import { forwardRef, useImperativeHandle, useState, type ForwardedRef } from "react";
 import styles from "./admin.module.css";
 import { upsertLayers } from "http-client/layer";
 import { getAccurateNow } from "utils/formatting";
@@ -10,11 +10,8 @@ function LayerEditInner(
   props: { layer: Layer; missionId: number; refreshLayerList: Function },
   ref: ForwardedRef<LayerEditHandle>
 ) {
+  // callers set `key` to the layer uuid so opening a different layer remounts with fresh state
   const [layer, setLayer] = useState<Layer>(props.layer);
-
-  useEffect(() => {
-    setLayer(props.layer);
-  }, [props.layer]);
 
   useImperativeHandle(
     ref,

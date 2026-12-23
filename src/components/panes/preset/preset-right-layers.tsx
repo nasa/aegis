@@ -41,6 +41,20 @@ const getLayerUIState = (
   { uuid, name, type }: { uuid: string; name: string; type: "layer" | "sublayer" }
 ): LayerUIState => layerUIStates?.[uuid] ?? { expanded: true, tabSelected: null, name, type };
 
+/** Datetimes of the first visible time-based sublayer, or null when none is visible */
+function getVisibleTimeSeries(
+  missionSublayers: Sublayer[],
+  presetMapLayerControls: MapSublayerControls
+): string[] | null {
+  const timeLayer = missionSublayers.find(
+    (sublayer) =>
+      sublayer.isTimeBased &&
+      sublayer.timeLayerManifest &&
+      presetMapLayerControls[sublayer.uuid]?.visible
+  );
+  return timeLayer ? timeLayer.timeLayerManifest.map((manifest) => manifest.datetime) : null;
+}
+
 const Layers_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
   const dispatch = useAppDispatch();
   const missionLayers: Layer[] = useMissionDocSelector(selectLayers, deepEqual) ?? EMPTY_DOC_LIST;
@@ -62,8 +76,21 @@ const Layers_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) =>
   );
 
   const [timePreviewEnabled, setTimePreviewEnabled] = useState(false);
-  const [timeSeries, setTimeSeries] = useState<string[]>(null);
-  const [timeSeriesIndex, setTimeSeriesIndex] = useState<number>(null);
+  const [timeSeries, setTimeSeries] = useState<string[]>(() =>
+    getVisibleTimeSeries(missionSublayers, presetMapLayerControls)
+  );
+  const [timeSeriesIndex, setTimeSeriesIndex] = useState<number>(() => (timeSeries ? 0 : null));
+
+  //Check for time-based layers and reset the time bounds when the visible time series changes
+  const visibleTimeSeries = getVisibleTimeSeries(missionSublayers, presetMapLayerControls);
+  const [syncedVisibleTimeSeries, setSyncedVisibleTimeSeries] = useState(visibleTimeSeries);
+  if (!deepEqual(syncedVisibleTimeSeries, visibleTimeSeries)) {
+    setSyncedVisibleTimeSeries(visibleTimeSeries);
+    if (visibleTimeSeries) {
+      setTimeSeries(visibleTimeSeries);
+      setTimeSeriesIndex(0);
+    }
+  }
 
   let orderedLayerUuids: PresetLayerOrder[]; //contains all actions in order
   if (selectedPreset?.layerOrder) {
@@ -112,21 +139,6 @@ const Layers_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) =>
       })
     );
   }
-
-  //Check for time-based layers and set time bounds
-  useEffect(() => {
-    const visibleTimeSublayers = missionSublayers.filter(
-      (sublayer) =>
-        sublayer.isTimeBased &&
-        sublayer.timeLayerManifest &&
-        presetMapLayerControls[sublayer.uuid]?.visible
-    );
-    if (visibleTimeSublayers.length > 0) {
-      const timeLayer = visibleTimeSublayers[0];
-      setTimeSeries(timeLayer.timeLayerManifest.map((manifest) => manifest.datetime));
-      setTimeSeriesIndex(0);
-    }
-  }, [missionSublayers, presetMapLayerControls]);
 
   useEffect(() => {
     if (!timeSeries || !timePreviewEnabled) {

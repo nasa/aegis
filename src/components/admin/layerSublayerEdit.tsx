@@ -61,13 +61,13 @@ function SublayerEditInner(props: SublayerProps, ref: ForwardedRef<SublayerEditH
   const loading = useAsyncStatus("Loading data files...");
   const { run: runLoad } = loading;
   const metadata = useAsyncStatus();
+  // callers set `key` to the sublayer uuid so opening a different sublayer remounts with fresh state
   const [sublayer, setSublayer] = useState<Sublayer>(props.sublayer);
   const [boundingBox, setBoundingBox] = useState<string>(props.sublayer.boundingBox?.toString());
   const [legend, setLegend] = useState<string>(
     props.sublayer.legend ? JSON.stringify(props.sublayer.legend) : ""
   );
   const [isExternal, setIsExternal] = useState<boolean>(props.sublayer.path?.startsWith("http"));
-  const [refreshDirectoryListing, setRefreshDirectoryListing] = useState(true);
   // geoJSON file names
   const [dataDirGeoJSONs, setDataDirGeoJSONs] = useState<string[]>([]);
   const [propertiesErrs, setPropertiesErrs] = useState<ErrorObject[]>([]);
@@ -100,20 +100,8 @@ function SublayerEditInner(props: SublayerProps, ref: ForwardedRef<SublayerEditH
     [sublayer, props.allSublayers, metadata.pending, loading.pending]
   );
 
-  // update fields when swapping between sublayers
-  useEffect(() => {
-    setSublayer(props.sublayer);
-    setBoundingBox(props.sublayer.boundingBox?.toString());
-    setLegend(props.sublayer.legend ? JSON.stringify(props.sublayer.legend) : "");
-    setIsExternal(props.sublayer.path?.startsWith("http"));
-  }, [props.sublayer]);
-
   // call API to get a list of geojson files in mission_id/Data
   useEffect(() => {
-    if (!refreshDirectoryListing) {
-      return;
-    }
-
     runLoad("Loading data files...", async () => {
       const path = `missionFiles/${props.missionId}/Data`;
       const fileList: GISfile[] | void = await listFiles(path);
@@ -130,9 +118,7 @@ function SublayerEditInner(props: SublayerProps, ref: ForwardedRef<SublayerEditH
           .map((file) => file.name)
       );
     });
-
-    setRefreshDirectoryListing(false);
-  }, [props.missionId, refreshDirectoryListing, runLoad]);
+  }, [props.missionId, runLoad]);
 
   //save the current editing sublayer to db
 

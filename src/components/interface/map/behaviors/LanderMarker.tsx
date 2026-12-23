@@ -8,7 +8,7 @@
  * Returns null — headless behavior component.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
 import VectorLayer from "ol/layer/Vector";
@@ -56,7 +56,9 @@ export function LanderMarker(): null {
   const layerRef = useRef<VectorLayer<VectorSource<Feature<Geometry>>> | null>(null);
   const featureRef = useRef<Feature<Point> | null>(null);
   const translateRef = useRef<Translate | null>(null);
-  const [featureExists, setFeatureExists] = useState(false);
+  // The feature sync effect keeps a lander feature exactly when the lander has a location
+  const featureExists =
+    !!landerLocation && landerLocation.lat != null && landerLocation.lng != null;
 
   // --- Layer setup (once) ---
   useEffect(() => {
@@ -82,10 +84,9 @@ export function LanderMarker(): null {
     if (!layer) return;
     const source = layer.getSource()!;
 
-    if (!landerLocation || landerLocation.lat == null || landerLocation.lng == null) {
+    if (!featureExists) {
       source.clear();
       featureRef.current = null;
-      setFeatureExists(false);
       return;
     }
 
@@ -107,9 +108,8 @@ export function LanderMarker(): null {
       feature.setStyle(style);
       source.addFeature(feature);
       featureRef.current = feature;
-      setFeatureExists(true);
     }
-  }, [landerLocation, toMapCoord, config.lander.iconSize]);
+  }, [featureExists, landerLocation, toMapCoord, config.lander.iconSize]);
 
   // --- Click handler ---
   useEffect(() => {
