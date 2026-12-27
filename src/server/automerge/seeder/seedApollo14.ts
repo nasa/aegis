@@ -24,6 +24,7 @@ import {
   apollo14StmLevel1s,
   apollo14StmLevel2s,
   apollo14StmLevel3s,
+  apollo14StmRules,
   apollo14Sublayers,
   buildApollo14Mission,
   stampMissionId,
@@ -138,7 +139,7 @@ const seed = async (): Promise<void> => {
       `${Object.keys(mission.rexes).length} REX(es), ` +
       `${apollo14Layers.length} layer(s), ${apollo14Sublayers.length} sublayer(s), 1 preset, ` +
       `${apollo14StmLevel1s.length} STM level1(s), ${apollo14StmLevel2s.length} STM level2(s), ` +
-      `${apollo14StmLevel3s.length} STM level3(s).`,
+      `${apollo14StmLevel3s.length} STM level3(s), ${apollo14StmRules.length} STM rule(s).`,
   });
 };
 
