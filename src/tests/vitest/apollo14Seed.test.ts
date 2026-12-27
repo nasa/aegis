@@ -9,13 +9,20 @@
  */
 import { currentMissionValidator } from "utils/validateSchemaServer";
 import { selectAsPlannedStations } from "store/selectors";
+import { getEvaColumns } from "utils/evaReportColumns";
+import { computeColumnCoverage } from "utils/stmEvaCoverage";
 import {
   apollo14Layers,
   apollo14Preset,
+  apollo14StmRules,
   apollo14Sublayers,
   buildApollo14Mission,
   stampMissionId,
 } from "server/automerge/seeder/apollo14SeedData";
+
+const HILLSHADE_SUBLAYER_UUID = "a1000000-0000-4000-9000-000000000002";
+const AQUA_EVA_UUID = "469d97d4-dbdb-4865-b952-0af9e497a324";
+const AQUA_START_MS = Date.parse("2026-10-25T14:00:00.000Z");
 
 const VALID_SUBLAYER_TYPES: SublayerType[] = ["vector", "tile", "vector-tile"];
 
@@ -144,6 +151,44 @@ describe("Apollo 14 seed data", () => {
         expect(visibleUuids.has(uuid), `Seeded station ${uuid} is hidden from planning`).toBe(true);
       }
     });
+
+    it("matches the 2 m DEM and seeds EVA start time plus STM coverage rules", () => {
+      const mission = buildApollo14Mission();
+      expect(mission.demFilePath).toBe("Data/NAC_DTM_APOLLO14.TIF");
+      expect(mission.demResolution).toBe(2);
+
+      const aqua = mission.evas[AQUA_EVA_UUID];
+      expect(aqua?.name).toBe("Aqua");
+      expect(aqua?.datetime).toBe(AQUA_START_MS);
+
+      const level3Uuids = new Set(Object.keys(mission.stmLevel3s));
+      const verbUuids = new Set(Object.keys(mission.actionDefinitions?.verbs ?? {}));
+      const nounUuids = new Set(Object.keys(mission.actionDefinitions?.nouns ?? {}));
+      const adjectiveUuids = new Set(Object.keys(mission.actionDefinitions?.adjectives ?? {}));
+      expect(Object.keys(mission.stmRules)).toEqual(apollo14StmRules.map((rule) => rule.uuid));
+
+      for (const rule of Object.values(mission.stmRules)) {
+        expect(
+          level3Uuids.has(rule.stmUuid),
+          `STM rule ${rule.uuid} references missing level 3`
+        ).toBe(true);
+        for (const uuid of rule.verbUuids) expect(verbUuids.has(uuid)).toBe(true);
+        for (const uuid of rule.nounUuids) expect(nounUuids.has(uuid)).toBe(true);
+        for (const uuid of rule.adjectiveUuids) expect(adjectiveUuids.has(uuid)).toBe(true);
+      }
+
+      const aquaColumn = getEvaColumns(mission).find((column) => column.evaUuid === AQUA_EVA_UUID);
+      if (!aquaColumn) throw new Error("Aqua EVA column is missing from the seed mission");
+      const coverage = computeColumnCoverage({
+        mission,
+        level3s: Object.values(mission.stmLevel3s),
+        rules: Object.values(mission.stmRules),
+        column: aquaColumn,
+        rexStatusFilter: "all",
+      });
+      const satisfied = Object.values(coverage).filter((level) => level.status === "satisfied");
+      expect(satisfied).toHaveLength(apollo14StmRules.length);
+    });
   });
 
   describe("apollo14Layers and apollo14Sublayers", () => {
@@ -199,6 +244,17 @@ describe("Apollo 14 seed data", () => {
           ).toBe(true);
         }
       }
+    });
+
+    it("shows the hillshade above the opaque ortho with multiply blending", () => {
+      const hillshade = apollo14Preset.mapSublayerControls[HILLSHADE_SUBLAYER_UUID];
+      expect(hillshade.visible).toBe(true);
+      expect(hillshade.style.blendMode).toBe("multiply");
+      expect(apollo14Preset.layerOrder[0]?.sublayerUuids).toEqual([
+        "a1000000-0000-4000-9000-000000000004",
+        HILLSHADE_SUBLAYER_UUID,
+        "a1000000-0000-4000-9000-000000000001",
+      ]);
     });
   });
 });

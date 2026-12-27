@@ -9,6 +9,7 @@ import {
   generateBlankStmLvl1,
   generateBlankStmLvl2,
   generateBlankStmLvl3,
+  generateBlankStmRule,
 } from "store/storeUtils/stm";
 import { defaultSublayerStyle, generateBlankSublayer } from "store/storeUtils/sublayer";
 import { generateBlankTraverse } from "store/storeUtils/traverse";
@@ -656,7 +657,7 @@ const actions: { [uuid: string]: Action } = {
 const evas: { [uuid: string]: Eva } = {
   "469d97d4-dbdb-4865-b952-0af9e497a324": generateBlankEVA({
     createdAt: 1700000000000,
-    datetime: null,
+    datetime: Date.parse("2026-10-25T14:00:00.000Z"),
     description: "",
     duration: 240,
     name: "Aqua",
@@ -1010,6 +1011,66 @@ export const apollo14StmLevel3s: STMLevel3[] = Object.values({
   }),
 });
 
+const SEED_TIMESTAMP = 1700000000000;
+
+const seedStmRule = ({
+  uuid,
+  stmUuid,
+  verbUuid,
+  nounUuid,
+  adjectiveUuid,
+}: {
+  uuid: string;
+  stmUuid: string;
+  verbUuid: string;
+  nounUuid: string;
+  adjectiveUuid: string;
+}): STMRule => ({
+  ...generateBlankStmRule({ stmUuid }),
+  uuid,
+  count: 1,
+  verbUuids: [verbUuid],
+  nounUuids: [nounUuid],
+  adjectiveUuids: [adjectiveUuid],
+  createdAt: SEED_TIMESTAMP,
+  updatedAt: SEED_TIMESTAMP,
+});
+
+/**
+ * STM rules that match the four seeded STM actions, so EVA Coverage reports
+ * have something to score on the demo mission.
+ */
+export const apollo14StmRules: STMRule[] = [
+  seedStmRule({
+    uuid: "a3000000-0000-4000-9000-000000000001",
+    stmUuid: "4ffdba0e-6763-49fa-b467-f3b562c85823",
+    verbUuid: "a0520f89-0a0d-4e1d-a8bd-21e4dce19c94",
+    nounUuid: "ceb692fe-0750-4733-afaa-99d09b39ef25",
+    adjectiveUuid: "9bede51a-7ff8-47c2-ae16-567c29c5221a",
+  }),
+  seedStmRule({
+    uuid: "a3000000-0000-4000-9000-000000000002",
+    stmUuid: "fab55a0d-a68b-4626-9297-38eec6f5139d",
+    verbUuid: "59375d58-fda7-4036-9cb1-2a04abf2bfec",
+    nounUuid: "b96c47c5-4278-4746-85ad-64493b01e6c0",
+    adjectiveUuid: "1b3f4104-db3f-4346-a0c2-620642e3c173",
+  }),
+  seedStmRule({
+    uuid: "a3000000-0000-4000-9000-000000000003",
+    stmUuid: "f6ae009e-6633-47cc-81cb-fa32998b512f",
+    verbUuid: "01b7d9e1-3d9d-4f63-80be-690dfeec5d04",
+    nounUuid: "51d6eba0-5892-43a9-bfbc-dbde82b9798b",
+    adjectiveUuid: "99641ec4-800c-4fac-b974-d78b79834c4e",
+  }),
+  seedStmRule({
+    uuid: "a3000000-0000-4000-9000-000000000004",
+    stmUuid: "afa76b13-43a1-4a88-991d-3cc73d9ed065",
+    verbUuid: "17e6e6d9-4bad-4a02-8efb-5af3aa1d8661",
+    nounUuid: "169c90f2-1413-49b0-82e8-3f8fd37f470a",
+    adjectiveUuid: "0d8c842f-2272-433b-955b-6a8e726f2ca8",
+  }),
+];
+
 /**
  * Build the Apollo 14 demo mission document. `id` is set to a placeholder (1); the seed
  * runner stamps the real, next-available id onto the mission at seed time via
@@ -1038,7 +1099,7 @@ export const buildApollo14Mission = (): Mission =>
         walkbackRate: 2,
         defaultEvaDuration: 240,
         demFilePath: "Data/NAC_DTM_APOLLO14.TIF",
-        demResolution: 10,
+        demResolution: 2,
         projIsCustom: false,
         projEpsg: "EPSG:3857",
         projProj4String:
@@ -1064,6 +1125,7 @@ export const buildApollo14Mission = (): Mission =>
       stmLevel1s: byUuid(apollo14StmLevel1s),
       stmLevel2s: byUuid(apollo14StmLevel2s),
       stmLevel3s: byUuid(apollo14StmLevel3s),
+      stmRules: byUuid(apollo14StmRules),
     })
   );
 
@@ -1145,17 +1207,22 @@ export const apollo14Sublayers: Sublayer[] = [
   }),
 ];
 
-const sublayerControl = (uuid: string, name: string, visible: boolean): MapSublayerControl => ({
+const sublayerControl = (
+  uuid: string,
+  name: string,
+  visible: boolean,
+  style: Partial<MapSublayerStyle> = {}
+): MapSublayerControl => ({
   name,
   sublayerUuid: uuid,
   visible,
-  style: { ...defaultSublayerStyle },
+  style: { ...defaultSublayerStyle, ...style },
 });
 
 /**
- * The mission-default map preset. Shows the NAC ortho by default with the other
- * sublayers available but hidden. References the deterministic layer/sublayer uuids
- * above.
+ * The mission-default map preset. Shows the NAC ortho with the 2 m hillshade
+ * multiplied on top so relief is visible, plus the traverse overlay. References
+ * the deterministic layer/sublayer uuids above.
  */
 export const apollo14Preset: Preset = generateBlankPreset({
   uuid: PRESET_UUID,
@@ -1166,14 +1233,16 @@ export const apollo14Preset: Preset = generateBlankPreset({
     [SUBLAYER_HILLSHADE_UUID]: sublayerControl(
       SUBLAYER_HILLSHADE_UUID,
       "NAC DTM 2m Hillshade",
-      false
+      true,
+      { blendMode: "multiply" }
     ),
     [SUBLAYER_TRAVERSES_UUID]: sublayerControl(SUBLAYER_TRAVERSES_UUID, "Traverses", true),
   },
   layerOrder: [
     {
       layerUuid: DEMO_LAYER_UUID,
-      sublayerUuids: [SUBLAYER_TRAVERSES_UUID, SUBLAYER_ORTHO_UUID, SUBLAYER_HILLSHADE_UUID],
+      // Index 0 is the top of the layer list and draws above later entries.
+      sublayerUuids: [SUBLAYER_TRAVERSES_UUID, SUBLAYER_HILLSHADE_UUID, SUBLAYER_ORTHO_UUID],
     },
   ],
 });
