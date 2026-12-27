@@ -2,6 +2,8 @@ type IconProp = import("@fortawesome/fontawesome-svg-core").IconProp;
 
 interface PaneType {
   title: string;
+  /** Short label shown under the left-rail icon */
+  shortTitle: string;
   leftPane: React.FunctionComponent;
   rightPane: React.FunctionComponent;
   color: string;

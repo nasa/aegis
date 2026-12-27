@@ -1328,7 +1328,7 @@ describe("MapAssetsMenu", () => {
       );
       expect(nextCellStyle.borderTopWidth).toBe("0px");
       flushSync(() => firstRow.click());
-      expect(getComputedStyle(firstRow).backgroundColor).toBe("rgb(224, 224, 224)");
+      expect(getComputedStyle(firstRow).backgroundColor).toBe("rgb(238, 241, 246)");
       expect(getComputedStyle(firstRow).color).toBe("rgb(0, 0, 0)");
       expect(getComputedStyle(firstRowCells[0]).color).toBe("rgb(0, 0, 0)");
 
@@ -1382,7 +1382,7 @@ describe("MapAssetsMenu", () => {
       expect(q("[aria-label='Cancel']")).not.toBeNull();
       expect(q("dialog[open]")).toBeNull();
       expect(q("[aria-label='Save']")).not.toBeNull();
-      expect(getComputedStyle(firstRow).backgroundColor).toBe("rgb(224, 224, 224)");
+      expect(getComputedStyle(firstRow).backgroundColor).toBe("rgb(238, 241, 246)");
       expect(
         getComputedStyle(q(`[data-testid='asset-detail-row-${first.uuid}']`)!.querySelector("td")!)
           .borderBottomWidth

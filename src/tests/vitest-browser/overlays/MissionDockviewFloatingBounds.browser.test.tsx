@@ -55,7 +55,11 @@ function makeStore() {
     },
     // The widget is available in every section, with no REX selected.
     preloadedState: {
-      interface: { ...interfaceInitialState, sectionSelectedLabel: "station" },
+      interface: {
+        ...interfaceInitialState,
+        sectionSelectedLabel: "station",
+        rexMenuIsMinimized: false,
+      },
       rex: { ...rexInitialState, selectedRexUuid: null },
     },
   });

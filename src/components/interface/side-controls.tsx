@@ -360,14 +360,15 @@ export const NavGutter: FunctionComponent<{ selectedNavItem: InterfaceSection }>
                         className={paneStyles.iconSvg}
                         style={
                           {
-                            width: "30px",
-                            height: "30px",
+                            width: "22px",
+                            height: "22px",
                             color: pane.color,
                           } as React.CSSProperties
                         }
                       />
                     );
                   })()}
+                <span className={styles.iconLabel}>{pane.shortTitle}</span>
               </div>
             </div>
           );

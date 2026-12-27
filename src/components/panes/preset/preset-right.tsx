@@ -34,6 +34,11 @@ const PresetEditorRight: FunctionComponent = () => {
     (state) => state.user.missionPerms.permissions.edit && state.mission.isInEditMode,
     refEqual
   );
+  const canToggleLayerVisibility = useAppSelector(
+    (state) =>
+      Boolean(state.user.missionPerms?.permissions.edit || state.user.appUser?.isSuperAdmin),
+    refEqual
+  );
   const selectedPresetUuid = useAppSelector((state) => state.preset.selectedPresetUuid, refEqual);
   const selectedPreset = useMissionDocSelector(
     (mission) => mission.presets?.[selectedPresetUuid],
@@ -135,7 +140,11 @@ const PresetEditorRight: FunctionComponent = () => {
           </div>
         </div>
 
-        <ActiveComponent className={paneStyles.rightActiveWindow} editMode={isInEditMode} />
+        <ActiveComponent
+          className={paneStyles.rightActiveWindow}
+          editMode={isInEditMode}
+          canToggleVisibility={canToggleLayerVisibility}
+        />
       </>
     )
   );
