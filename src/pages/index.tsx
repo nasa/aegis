@@ -69,14 +69,9 @@ const Login = () => {
   };
 
   return (
-    <>
-      <input
-        type="button"
-        value={"Login as Guest"}
-        className={styles.guestButton}
-        onClick={() => handleLogin(true)}
-      />
+    <div className={styles.loginCard}>
       <div className={styles.title}>Login to AEGIS</div>
+      <p className={styles.loginHint}>Sign in to open a mission, or continue as a guest.</p>
       <form className={styles.login} onSubmit={handleSubmit}>
         <div className={styles.errorMessage}>{errorMessage}</div>
         <div className={styles.loginFormField}>
@@ -87,6 +82,7 @@ const Login = () => {
             id="usernameField"
             className={styles.loginFormInput}
             type="text"
+            autoComplete="username"
             value={username}
             onChange={(event) => {
               setUsername(event.target.value);
@@ -101,13 +97,14 @@ const Login = () => {
             id="passwordField"
             className={styles.loginFormInput}
             type="password"
+            autoComplete="current-password"
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);
             }}
           />
         </div>
-        <div className={styles.loginFormField}>
+        <div className={styles.loginActions}>
           <button
             className={styles.loginFormButton}
             type={"submit"}
@@ -117,9 +114,15 @@ const Login = () => {
           >
             Login
           </button>
+          <input
+            type="button"
+            value={"Login as Guest"}
+            className={styles.guestButton}
+            onClick={() => handleLogin(true)}
+          />
         </div>
       </form>
-    </>
+    </div>
   );
 };
 
@@ -146,12 +149,10 @@ const Logout = () => {
   };
 
   return (
-    <div className={styles.login}>
-      <div className={styles.loginFormField}>
-        <button className={styles.logoutButton} onClick={handleLogoutButtonClick}>
-          Logout
-        </button>
-      </div>
+    <div className={styles.logoutRow}>
+      <button className={styles.logoutButton} onClick={handleLogoutButtonClick}>
+        Logout
+      </button>
     </div>
   );
 };
@@ -187,11 +188,14 @@ const MissionSelect = ({ appUser }: { appUser: AppUser }) => {
   return (
     <div className={styles.missionSelect}>
       <div className={styles.title}>Select a Mission</div>
+      <p className={styles.loginHint}>Choose a mission to open the editor.</p>
       <div className={`${styles.container}`}>
-        <table className={styles.table}>
-          <tbody>
-            {missionHomepageItems &&
-              missionHomepageItems.map((missionHomepageItem) => {
+        {missionHomepageItems.length === 0 ? (
+          <div className={styles.emptyMissions}>No missions are available for this account.</div>
+        ) : (
+          <table className={styles.table}>
+            <tbody>
+              {missionHomepageItems.map((missionHomepageItem) => {
                 return (
                   <MissionHomepageItem
                     key={missionHomepageItem.id}
@@ -199,8 +203,9 @@ const MissionSelect = ({ appUser }: { appUser: AppUser }) => {
                   />
                 );
               })}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );

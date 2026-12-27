@@ -31,9 +31,10 @@
 }
 
 .missionName {
-  color: white;
-  font-weight: 700;
-  font-size: 1.1em;
+  color: #ffffff;
+  font-weight: 650;
+  font-size: 1.05em;
+  letter-spacing: 0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;

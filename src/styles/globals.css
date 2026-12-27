@@ -1,6 +1,6 @@
 * {
   box-sizing: border-box;
-  font-family: Roboto, sans-serif;
+  font-family: Inter, Roboto, sans-serif;
   font-feature-settings: "tnum";
 
   /* scrollbar styles */
@@ -17,15 +17,17 @@
 body {
   margin: 0;
   background-color: black;
+  color: #f4f6fb;
+  line-height: 1.45;
 }
 
 :root {
   --grey0: #1e1f2b;
   --grey1: #313440;
   --grey2: #424653;
-  --grey3: #616574;
-  --grey4: #a9a9a9;
-  --grey5: #e0e0e0;
+  --grey3: #7b8194;
+  --grey4: #c5cad6;
+  --grey5: #eef1f6;
   --base: #00f0ff;
   /* --tools: #ff7539; */
   --mission: #e861a9;
