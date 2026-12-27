@@ -55,7 +55,10 @@ function getVisibleTimeSeries(
   return timeLayer ? timeLayer.timeLayerManifest.map((manifest) => manifest.datetime) : null;
 }
 
-const Layers_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) => {
+const Layers_Panel: FunctionComponent<{ editMode: boolean; canToggleVisibility?: boolean }> = ({
+  editMode,
+  canToggleVisibility = false,
+}) => {
   const dispatch = useAppDispatch();
   const missionLayers: Layer[] = useMissionDocSelector(selectLayers, deepEqual) ?? EMPTY_DOC_LIST;
   const missionSublayers: Sublayer[] =
@@ -284,6 +287,7 @@ const Layers_Panel: FunctionComponent<{ editMode: boolean }> = ({ editMode }) =>
                                       selectedPreset={selectedPreset}
                                       layerUIStates={presetsLayersUIStates}
                                       editMode={editMode}
+                                      canToggleVisibility={canToggleVisibility}
                                     />
                                   );
                                 })}
@@ -310,7 +314,8 @@ const Sublayer: FunctionComponent<{
   selectedPreset: Preset;
   layerUIStates: LayerUIStates | undefined;
   editMode: boolean;
-}> = ({ sublayer, selectedPreset, layerUIStates, editMode }) => {
+  canToggleVisibility: boolean;
+}> = ({ sublayer, selectedPreset, layerUIStates, editMode, canToggleVisibility }) => {
   const dispatch = useAppDispatch();
   const presetSublayerControls = selectedPreset?.mapSublayerControls;
   const sublayerUIState = getLayerUIState(layerUIStates, {
@@ -353,32 +358,28 @@ const Sublayer: FunctionComponent<{
             />
           </a>
         )}
-        {editMode ? (
-          <div
-            className={styles.visibility}
-            onClick={() => {
-              if (!editMode) return;
-              withMissionChange((m) =>
-                applyTogglePresetSublayerVisible(m, {
-                  presetUuid: selectedPreset.uuid,
-                  sublayerUuid: sublayer.uuid,
-                })
-              );
-            }}
-          >
-            {presetSublayerControls[sublayer.uuid]?.visible ? (
-              <div className={styles.visible}>
-                <FontAwesomeIcon icon={faEye} size="xs" />
-              </div>
-            ) : (
-              <div className={styles.inVisible}>
-                <FontAwesomeIcon icon={faEyeSlash} size="xs" />
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className={styles.visibility} />
-        )}
+        <div
+          className={styles.visibility}
+          onClick={() => {
+            if (!canToggleVisibility) return;
+            withMissionChange((m) =>
+              applyTogglePresetSublayerVisible(m, {
+                presetUuid: selectedPreset.uuid,
+                sublayerUuid: sublayer.uuid,
+              })
+            );
+          }}
+        >
+          {presetSublayerControls[sublayer.uuid]?.visible ? (
+            <div className={styles.visible}>
+              <FontAwesomeIcon icon={faEye} size="xs" />
+            </div>
+          ) : (
+            <div className={styles.inVisible}>
+              <FontAwesomeIcon icon={faEyeSlash} size="xs" />
+            </div>
+          )}
+        </div>
         <div className={styles.sublayerTitle}>
           {sublayer.name} {sublayer.type && `(${sublayer.type})`}
           {sublayer.isTimeBased && " [timed]"}

@@ -9,6 +9,7 @@ import { presetSlice } from "store/preset";
 import { generateBlankLayer } from "store/storeUtils/layer";
 import { generateBlankSublayer } from "store/storeUtils/sublayer";
 import { generateBlankPreset } from "store/storeUtils/preset";
+import { defaultSublayerStyle } from "store/storeUtils/sublayer";
 import { createReactHarness, type ReactHarness } from "./map/helpers/reactBrowserHarness";
 
 const fixture = vi.hoisted(() => ({ mission: null as Mission | null }));
@@ -172,6 +173,25 @@ describe("Preset layers panel", () => {
     renderPanel();
     expect(harness.container.textContent).toContain("Added Layer");
     expect(harness.container.textContent).toContain("Added Sublayer Under New Layer");
+  });
+
+  it("toggles sublayer visibility while Edit is off", () => {
+    fixture.mission.presets[preset.uuid].mapSublayerControls[existingSublayer.uuid] = {
+      name: existingSublayer.name,
+      sublayerUuid: existingSublayer.uuid,
+      visible: true,
+      style: { ...defaultSublayerStyle },
+    };
+    harness.render(
+      <Provider store={store}>
+        <Layers_Panel editMode={false} canToggleVisibility />
+      </Provider>
+    );
+
+    harness.container.querySelector<HTMLElement>(`.${styles.visibility}`)?.click();
+    expect(
+      fixture.mission.presets[preset.uuid].mapSublayerControls[existingSublayer.uuid].visible
+    ).toBe(false);
   });
 
   it("collapses a layer when its name is clicked", () => {

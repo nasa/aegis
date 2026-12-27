@@ -305,6 +305,15 @@
   color: #ffffff;
 }
 
+.adminButton {
+  width: 60px;
+  padding: 5px;
+  margin-top: 10px;
+  border: 1px solid #cccccc;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
 .login .errorMessage {
   color: #ff8d8d;
   font-size: 0.86em;

@@ -8,7 +8,7 @@ export const initialState: InterfaceState = {
   rightPanelIsOpen: true,
   bottomPanelIsOpen: true,
   mapMenuIsOpen: false,
-  rexMenuIsMinimized: false,
+  rexMenuIsMinimized: true,
   autoRightPanelOpen: true,
   autoBottomPanelOpen: true,
   elevationPendingItemUuids: [],

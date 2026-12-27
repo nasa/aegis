@@ -1,5 +1,5 @@
 import type { FunctionComponent } from "react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   DockviewDefaultTab,
   type DockviewApi,
@@ -178,18 +178,21 @@ export const RexMenuHeaderActions: FunctionComponent<IDockviewHeaderActionsProps
 
 /**
  * Manages the floating Rex Menu widget's two dockview panels (Positions + Assets tabs): creates
- * them once a mission is loaded, in every section and with or without a selected REX, removes
- * them otherwise, toggles the group's visibility when minimized, and shows the Assets tab on
- * request (e.g. an asset marker click).
+ * them once a mission is loaded, in every section, removes them otherwise, keeps the widget
+ * minimized while no REX is selected, opens it when a REX is selected, toggles visibility when
+ * minimized, and shows the Assets tab on request (e.g. an asset marker click).
  */
 export function useRexMenuDockviewPanel(api: DockviewApi | null): void {
+  const dispatch = useAppDispatch();
   usePosEntryEditSession();
   const showRexMenu = useMissionDocSelector((mission) => !!mission, refEqual) ?? false;
   const rexMenuIsMinimized = useAppSelector(
     (state) => state.interface.rexMenuIsMinimized,
     refEqual
   );
+  const selectedRexUuid = useAppSelector((state) => state.rex.selectedRexUuid, refEqual);
   const assetsTabRequestId = useAppSelector((state) => state.asset.assetsTabRequestId, refEqual);
+  const previousSelectedRexUuid = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
     if (!api) return;
@@ -207,6 +210,17 @@ export function useRexMenuDockviewPanel(api: DockviewApi | null): void {
     if (!mapBounds) return;
     createRexMenuPanels(api, getRexMenuFloatingBounds(mapBounds));
   }, [api, showRexMenu]);
+
+  useEffect(() => {
+    if (previousSelectedRexUuid.current === selectedRexUuid) return;
+    const isFirstSelection = previousSelectedRexUuid.current === undefined;
+    previousSelectedRexUuid.current = selectedRexUuid;
+    if (selectedRexUuid) {
+      dispatch(setRexMenuIsMinimized(false));
+    } else if (!isFirstSelection) {
+      dispatch(setRexMenuIsMinimized(true));
+    }
+  }, [dispatch, selectedRexUuid]);
 
   useEffect(() => {
     if (!api || !showRexMenu) return;

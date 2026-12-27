@@ -231,23 +231,24 @@ const MissionHomepageItem = ({
         <td>{missionHomepageItem.name}</td>
         <td className={styles.rightFlexbox}>
           {missionHomepageItem.runningRex && (
-            <>
-              <div className={styles.rexWrapper}>
-                <span className={styles.petTime}>{rexPetTime}</span>
-                <button
-                  className={`${styles.tableButton}`}
-                  data-tooltip-id="aegis-tooltip"
-                  data-tooltip-content="View Dashboard"
-                  onClick={() => {
-                    navigate(`/dashboard/${missionHomepageItem.id}`);
-                  }}
-                >
-                  <FontAwesomeIcon icon={faPersonWalkingArrowRight} size="1x" />{" "}
-                  <FontAwesomeIcon icon={faTv} size="lg" />
-                </button>
-              </div>
-            </>
+            <div className={styles.rexWrapper}>
+              <span className={styles.petTime}>{rexPetTime}</span>
+            </div>
           )}
+
+          <button
+            className={`${styles.tableButton}`}
+            data-tooltip-id="aegis-tooltip"
+            data-tooltip-content="View Dashboard"
+            onClick={() => {
+              navigate(`/dashboard/${missionHomepageItem.id}`);
+            }}
+          >
+            {missionHomepageItem.runningRex && (
+              <FontAwesomeIcon icon={faPersonWalkingArrowRight} size="1x" />
+            )}{" "}
+            <FontAwesomeIcon icon={faTv} size="lg" /> Dashboard
+          </button>
 
           <button
             className={`${styles.tableButton} ${styles.selectButton}`}
@@ -267,6 +268,7 @@ const MissionHomepageItem = ({
 
 const Left: FunctionComponent = () => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const appUser = useAppSelector((state) => state.user.appUser, deepEqual);
 
   // Populate the user store with iron session login state via API call
@@ -348,6 +350,17 @@ const Left: FunctionComponent = () => {
         {appUser ? (
           <>
             <MissionSelect appUser={appUser} />
+            {(appUser.isAdmin || appUser.isSuperAdmin) && (
+              <button
+                type="button"
+                className={styles.adminButton}
+                onClick={() => {
+                  navigate("/admin");
+                }}
+              >
+                Admin
+              </button>
+            )}
             <Logout />
           </>
         ) : (

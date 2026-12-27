@@ -29,8 +29,8 @@ import { refEqual, useAppSelector } from "utils/useAppSelector";
 
 import styles from "./missionDockviewLayout.module.css";
 
-const LEFT_OPEN_WIDTH = 400;
-const LEFT_CLOSED_WIDTH = 40;
+const LEFT_OPEN_WIDTH = 416;
+const LEFT_CLOSED_WIDTH = 56;
 const BOTTOM_OPEN_HEIGHT = 256;
 const BOTTOM_CLOSED_HEIGHT = 0;
 const RIGHT_OPEN_WIDTH = 480;
