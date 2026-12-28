@@ -185,6 +185,11 @@ export const addDustDocListenerForMission = async (missionId: number): Promise<v
 
     // A disconnect or archive may have cancelled this reservation while the document loaded.
     if (listeners.get(missionId) !== reservation) return;
+    // An archive that finished while the document loaded found no listener to remove.
+    if (missionDocHandle.doc()?.archivedAt) {
+      discardDustSetupState(missionId);
+      return;
+    }
 
     // Save the reference to the handle so we can access the document faster without having to find it.
     globalValues.dustV1.docHandles.set(missionId, missionDocHandle);
@@ -237,6 +242,13 @@ export const addDustDocListenerForMission = async (missionId: number): Promise<v
  * This is only called if the dust room for the mission is empty.
  */
 export const cleanupDust = (missionId: number): void => {
+  // An archived mission has no listener or doc handle, but its visitors stay in the room
+  if (
+    !globalValues.dustV1.docListeners.has(missionId) &&
+    !globalValues.dustV1.docHandles.has(missionId)
+  )
+    return;
+
   // Remove the docHandle change listener and delete the reference from global
   const removeListenerFn = globalValues.dustV1.docListeners.get(missionId);
   if (!removeListenerFn) {
@@ -266,4 +278,40 @@ export const cleanupDust = (missionId: number): void => {
     logId: "socket-dust-v1:cleanupDust:cleanedUpListenerDocHandleAndSnapshot",
     logValue: `cleanupDust - Cleaned up listener, docHandle, and snapshot for mission ${missionId}`,
   });
+};
+
+/**
+ * Stops sending updates for an archived mission and tells its room. DUST visitors stay in the
+ * room so they can be told when it is unarchived.
+ */
+export const pauseDustForArchivedMission = (missionId: number): void => {
+  cleanupDust(missionId);
+  globalValues.dustV1.socketio
+    ?.to(getDustSocketRoomName(missionId))
+    .emit("missionArchived", missionId);
+};
+
+/**
+ * Attaches the document listener for an unarchived mission that still has DUST visitors and tells
+ * its room. Updates resume on the next document change.
+ */
+export const resumeDustForUnarchivedMission = async (missionId: number): Promise<void> => {
+  if ((globalValues.dustV1.visitorData[missionId]?.length ?? 0) === 0) return;
+  try {
+    await addDustDocListenerForMission(missionId);
+  } catch (error) {
+    // The mission is already unarchived; DUST visitors can join again to retry.
+    serverLogger.error(
+      {
+        logId:
+          "socket-dust-v1:resumeDustForUnarchivedMission:failedToAttachDocListenerAfterUnarchive",
+        logValue: `Could not attach the DUST document listener for unarchived mission ${missionId}`,
+        missionId,
+      },
+      error instanceof Error ? error : new Error(String(error))
+    );
+  }
+  globalValues.dustV1.socketio
+    ?.to(getDustSocketRoomName(missionId))
+    .emit("missionUnarchived", missionId);
 };

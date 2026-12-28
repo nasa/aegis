@@ -70,11 +70,12 @@ export const removeRevokedUsersFromInspectorRoom = async (userIds: number[]): Pr
 /**
  * Tells every tab in a mission's room that the mission was archived or unarchived. Tabs stay in
  * the room while archived so visitor presence remains visible to admins and unarchiving can
- * notify them.
+ * notify them. Also tells the inspector room, whose admin pages refetch the mission catalog.
+ * Called after the catalog is updated.
  */
 export function notifyMissionArchiveChange(missionId: number, archived: boolean): void {
   globalValues.socketio
-    ?.to(missionRoomName(missionId))
+    ?.to([missionRoomName(missionId), "inspector"])
     .emit(archived ? "missionArchived" : "missionUnarchived", missionId);
 }
 

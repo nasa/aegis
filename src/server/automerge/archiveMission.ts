@@ -1,10 +1,14 @@
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim";
 import { globalValues } from "server/express/global";
 import { getAutomergeDocListing } from "server/express/routes/docListing";
-import { cleanupMaestro } from "server/maestro/v2/sockets-maestro-emitters";
-import { getMaestroSocketRoomName } from "server/maestro/v2/sockets-maestro";
-import { cleanupDust } from "server/dust/v1/sockets-dust-emitters";
-import { getDustSocketRoomName } from "server/dust/v1/sockets-dust";
+import {
+  pauseMaestroForArchivedMission,
+  resumeMaestroForUnarchivedMission,
+} from "server/maestro/v2/sockets-maestro-emitters";
+import {
+  pauseDustForArchivedMission,
+  resumeDustForUnarchivedMission,
+} from "server/dust/v1/sockets-dust-emitters";
 import { refreshMissionCatalog, missionDocumentsAreRetained } from "./missionCatalogRuntime";
 import { releaseMissionDocument } from "./releaseMissionDocument";
 import { notifyMissionArchiveChange } from "server/express/sockets";
@@ -46,31 +50,20 @@ async function updateArchive(
   });
   const document = handle.doc();
   await refreshMissionCatalog(repo, handle);
+  // Socket joins read the catalog after joining their room, so notify the rooms only after the
+  // catalog is updated: a join either is in the room now or sees the updated catalog row.
+  // Visitors stay in their rooms so they can be told when the archive status changes again.
+  notifyMissionArchiveChange(missionId, archive);
   if (!archive) {
-    notifyMissionArchiveChange(missionId, false);
+    await resumeMaestroForUnarchivedMission(missionId);
+    await resumeDustForUnarchivedMission(missionId);
     return true;
   }
 
-  // Socket joins read the catalog after joining their room, so notify or disconnect them only
-  // after the catalog is updated: a join either is in the room now or sees the archived row.
-  notifyMissionArchiveChange(missionId, true);
-  globalValues.maestroV2.socketio?.in(getMaestroSocketRoomName(missionId)).disconnectSockets();
-  globalValues.dustV1.socketio?.in(getDustSocketRoomName(missionId)).disconnectSockets();
-
-  // Disconnect handlers usually do this. Also cancel joins whose lookups are still in flight.
-  if (
-    globalValues.maestroV2.docListeners.has(missionId) ||
-    globalValues.maestroV2.docHandles.has(missionId)
-  )
-    cleanupMaestro(missionId);
-  if (
-    globalValues.dustV1.docListeners.has(missionId) ||
-    globalValues.dustV1.docHandles.has(missionId)
-  )
-    cleanupDust(missionId);
-  globalValues.maestroV2.evaSubscriptions.delete(missionId);
-  delete globalValues.maestroV2.visitorData[missionId];
-  delete globalValues.dustV1.visitorData[missionId];
+  // Stop sending updates to Maestro and DUST. This also cancels joins whose document lookups are
+  // still in flight.
+  pauseMaestroForArchivedMission(missionId);
+  pauseDustForArchivedMission(missionId);
 
   await repo.flush([handle.documentId]);
   releaseRequest?.();

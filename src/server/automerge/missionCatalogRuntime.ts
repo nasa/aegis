@@ -60,12 +60,14 @@ export function startMissionCatalogRuntime(
   const unusedSince = new Map<DocumentId, number>();
   const inUse = (handle: DocHandle<Mission>) => {
     const mission = handle.doc();
+    // Browser, Maestro and DUST visitors stay in an archived mission's rooms, but nothing reads
+    // its document
+    if (mission.archivedAt) return false;
     return (
-      (!mission.archivedAt &&
-        (Object.values(mission.rexes ?? {}).some((rex) => rex.isRunning) ||
-          globalValues.serverSocketStatus.visitorsData.some(
-            (visitor) => visitor.missionId === mission.id
-          ))) ||
+      Object.values(mission.rexes ?? {}).some((rex) => rex.isRunning) ||
+      globalValues.serverSocketStatus.visitorsData.some(
+        (visitor) => visitor.missionId === mission.id
+      ) ||
       (globalValues.maestroV2.visitorData[mission.id]?.length ?? 0) > 0 ||
       (globalValues.dustV1.visitorData[mission.id]?.length ?? 0) > 0 ||
       [

@@ -61,6 +61,8 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
   the mission is archived, it sends `missionArchived` to that socket while keeping it in the room so
   admin visitor presence still shows who is on the archived link and unarchiving can notify them.
   Archiving sends `missionArchived` to everyone in the room; unarchiving sends `missionUnarchived`.
+  The same emit also goes to the `inspector` room, and the admin visitors page fetches
+  `GET /api/v1/missionCatalog` again on either event to update its "Archived" badges.
 
 ## HTTP server (`server/express/httpServer.ts`)
 

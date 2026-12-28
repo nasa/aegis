@@ -10,6 +10,7 @@ import type {
   MaestroVisitorDebugEntry,
 } from "./types/socketioMaestro";
 import { onChangeListener, setMaestroSnapshot, clearMaestroSnapshot } from "./onChangeListener";
+import { getMaestroSocketRoomName } from "./sockets-maestro";
 
 /**
  * Removes the given EVA uuids from global eva subscriptions
@@ -53,6 +54,11 @@ export const addMaestroDocListenerForMission = async (missionId: number): Promis
     // A leave/disconnect can cancel this join while the document is loading. Don't
     // install an orphaned subscription (or overwrite a subsequent join's reservation).
     if (globalValues.maestroV2.docListeners.get(missionId) !== reservation) return;
+    // An archive that finished while the document loaded found no listener to remove.
+    if (missionDocHandle.doc()?.archivedAt) {
+      globalValues.maestroV2.docListeners.delete(missionId);
+      return;
+    }
 
     // Save the reference to the handle so we can access the document faster without having to find it.
     globalValues.maestroV2.docHandles.set(missionId, missionDocHandle);
@@ -106,6 +112,13 @@ export const addMaestroDocListenerForMission = async (missionId: number): Promis
  * @param missionId
  */
 export const cleanupMaestro = (missionId: number): void => {
+  // An archived mission has no listener or doc handle, but its visitors stay in the room
+  if (
+    !globalValues.maestroV2.docListeners.has(missionId) &&
+    !globalValues.maestroV2.docHandles.has(missionId)
+  )
+    return;
+
   // Remove the docHandle change listener and delete the reference from global
   const removeListenerFn = globalValues.maestroV2.docListeners.get(missionId);
   if (!removeListenerFn) {
@@ -135,6 +148,31 @@ export const cleanupMaestro = (missionId: number): void => {
     logId: "socket-maestro-v2:cleanupMaestro:cleanedUpListenerDocHandleAndSnapshot",
     logValue: `cleanupMaestro - Cleaned up listener, docHandle, and snapshot for mission ${missionId}`,
   });
+};
+
+/**
+ * Stops sending updates for an archived mission and tells its room. Maestro visitors stay in the
+ * room so they can be told when it is unarchived. The mission's EVA subscriptions are cleared, so
+ * Maestro subscribes to EVAs again after the unarchive.
+ */
+export const pauseMaestroForArchivedMission = (missionId: number): void => {
+  cleanupMaestro(missionId);
+  globalValues.maestroV2.evaSubscriptions.delete(missionId);
+  globalValues.maestroV2.socketio
+    ?.to(getMaestroSocketRoomName(missionId))
+    .emit("missionArchived", missionId);
+};
+
+/**
+ * Attaches the document listener for an unarchived mission that still has Maestro visitors and
+ * tells its room. Updates resume on the next document change.
+ */
+export const resumeMaestroForUnarchivedMission = async (missionId: number): Promise<void> => {
+  if ((globalValues.maestroV2.visitorData[missionId]?.length ?? 0) === 0) return;
+  await addMaestroDocListenerForMission(missionId);
+  globalValues.maestroV2.socketio
+    ?.to(getMaestroSocketRoomName(missionId))
+    .emit("missionUnarchived", missionId);
 };
 
 /**

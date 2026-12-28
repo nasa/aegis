@@ -133,14 +133,12 @@ export const setupMaestroNamespace = (
           maestroVisitor.socketId = socket.id;
           maestroVisitors.push(maestroVisitor);
 
-          // Checked after joining the room: an archive that finishes first is in the catalog, and one
-          // that finishes later disconnects this socket. The disconnect handler removes the visitor.
-          let archiveCheckFailure: string | null = null;
+          // Checked after joining the room: an archive or unarchive that finishes first is in the
+          // catalog, and one that finishes later finds this visitor in the room.
+          let isArchived: boolean;
           try {
-            if (await missionIsArchivedInCatalog(missionId))
-              archiveCheckFailure = "Mission is archived";
+            isArchived = await missionIsArchivedInCatalog(missionId);
           } catch (error) {
-            archiveCheckFailure = `Could not check whether mission ${missionId} is archived`;
             serverLogger.error(
               {
                 logId: "socket-maestro-v2:missionJoin:failedToReadMissionArchiveStatusFromCatalog",
@@ -148,17 +146,32 @@ export const setupMaestroNamespace = (
               },
               error instanceof Error ? error : new Error(String(error))
             );
-          }
-          if (archiveCheckFailure) {
-            callback?.({ status: "error", message: archiveCheckFailure });
+            callback?.({
+              status: "error",
+              message: `Could not check whether mission ${missionId} is archived`,
+            });
             socket.disconnect();
             return;
           }
           const isStillJoined = (): boolean =>
             globalValues.maestroV2.visitorData[missionId]?.some((v) => v.socketId === socket.id) ??
             false;
-          // The socket may have been disconnected by an archive or left the room during the lookup.
+          // The socket may have disconnected or left the room during the lookup.
           if (!isStillJoined()) return;
+
+          // The visitor stays in the room of an archived mission without loading its document, and
+          // unarchiving attaches the listener.
+          if (isArchived) {
+            globalValues.socketio
+              .to("inspector")
+              .emit("inspectorUpdate", globalValues.serverSocketStatus);
+            socket.emit("missionArchived", missionId);
+            callback?.({
+              status: "success",
+              message: `Joined mission ${missionId}. The mission is archived, so no data is sent until it is unarchived.`,
+            });
+            return;
+          }
 
           // Attach automerge listener for this mission if not already attached
           // The listener will be removed when the last maestro visitor for this mission disconnects
@@ -261,7 +274,6 @@ export const setupMaestroNamespace = (
         try {
           if (await missionIsArchivedInCatalog(missionId)) {
             callback({ status: "error", message: "Mission is archived" });
-            socket.disconnect();
             return;
           }
           const data = await RequestContext.create(globalValues.orm.em, () =>

@@ -156,7 +156,7 @@ afterEach(async () => {
   globalValues.dustV1.socketio = null;
 });
 
-test("archiving notifies mission tabs, refuses sync without closing sockets, releases running documents and preserves saved data", async () => {
+test("archiving notifies mission tabs and Maestro/DUST without removing them, refuses sync without closing sockets, releases running documents and preserves saved data", async () => {
   const rex = generateBlankRex({ isRunning: true, evaUuid: "eva" });
   handle.change((mission) => {
     mission.rexes[rex.uuid] = rex;
@@ -178,10 +178,17 @@ test("archiving notifies mission tabs, refuses sync without closing sockets, rel
   await vi.waitFor(() => expect(rooms.get("mission:42")?.has(browser.id)).toBe(true));
   const maestro = await socketClient("/maestro/v2");
   const dust = await socketClient("/dust/v1");
+  const externalArchivedNotices: string[] = [];
+  maestro.on("missionArchived", (missionId: number) =>
+    externalArchivedNotices.push(`maestro:${missionId}`)
+  );
+  dust.on("missionArchived", (missionId: number) =>
+    externalArchivedNotices.push(`dust:${missionId}`)
+  );
   for (const socket of [maestro, dust]) {
     expect(
       await socket.timeout(2_000).emitWithAck("missionJoin", 42, { name: "Test", connectedAt: 1 })
-    ).toMatchObject({ status: "success" });
+    ).toMatchObject({ status: "success", message: "Joined mission 42" });
   }
   globalValues.maestroV2.evaSubscriptions.set(42, ["eva"]);
   globalValues.maestroV2.evaSubscriptions.set(43, ["keep"]);
@@ -195,23 +202,33 @@ test("archiving notifies mission tabs, refuses sync without closing sockets, rel
   expect(repo.handles[other.documentId]).toBe(other);
   await vi.waitFor(() => {
     expect(archivedNotices).toEqual([42]);
-    expect(maestro.connected).toBe(false);
-    expect(dust.connected).toBe(false);
+    expect(externalArchivedNotices.sort()).toEqual(["dust:42", "maestro:42"]);
   });
+  // Every visitor stays in its room so it can be told when the mission is unarchived
   expect(rooms.get("mission:42")?.has(browser.id)).toBe(true);
   const visitor = globalValues.serverSocketStatus.visitorsData.find(
     (v) => v.socketId === browser.id
   );
   expect(visitor).toMatchObject({ missionId: 42, permission: "editor" });
-  browser.emit("visitorPageChange", { page: "mission", missionId: 43, permission: "viewer" });
-  await vi.waitFor(() => expect(rooms.get("mission:43")?.has(browser.id)).toBe(true));
-  expect(rooms.has("mission:42")).toBe(false);
+  expect(maestro.connected).toBe(true);
+  expect(dust.connected).toBe(true);
+  expect(globalValues.maestroV2.visitorData[42]).toEqual([
+    expect.objectContaining({ socketId: maestro.id }),
+  ]);
+  expect(globalValues.dustV1.visitorData[42]).toEqual([
+    expect.objectContaining({ socketId: dust.id }),
+  ]);
+  // Without document listeners or handles, nothing is sent to or accepted from Maestro and DUST
   expect(globalValues.maestroV2.docHandles.has(42)).toBe(false);
   expect(globalValues.dustV1.docHandles.has(42)).toBe(false);
   expect(globalValues.maestroV2.docListeners.has(42)).toBe(false);
   expect(globalValues.dustV1.docListeners.has(42)).toBe(false);
   expect(globalValues.maestroV2.evaSubscriptions.has(42)).toBe(false);
   expect(globalValues.maestroV2.evaSubscriptions.get(43)).toEqual(["keep"]);
+  expect(await maestro.timeout(2_000).emitWithAck("subscribeToEva", 42, "eva")).toMatchObject({
+    status: "error",
+  });
+  expect(globalValues.maestroV2.evaSubscriptions.has(42)).toBe(false);
 
   // The shared socket stays open and keeps syncing the other mission until a client tries to push
   // changes to the archived mission, which closes the socket so the client reloads and discards
@@ -242,42 +259,62 @@ test("archiving notifies mission tabs, refuses sync without closing sockets, rel
   expect(saved.doc().rexes[rex.uuid].isRunning).toBe(true);
 });
 
-test("archived missions deny reconnects without loading, and unarchiving restores access", async () => {
+test("archived missions keep new visitors without loading, and unarchiving reloads tabs and resumes Maestro and DUST", async () => {
+  const rex = generateBlankRex({ isRunning: true, evaUuid: "eva" });
+  handle.change((mission) => {
+    mission.rexes[rex.uuid] = rex;
+  });
   await archiveMission(42, true);
   const find = vi.spyOn(repo, "find");
   await expectSyncRefused(handle.url);
   expect(find).not.toHaveBeenCalled();
   expect(repo.handles[handle.documentId]).toBeUndefined();
 
+  const externalEvents: string[] = [];
+  const externalSockets: Record<string, Socket> = {};
   for (const namespace of ["/maestro/v2", "/dust/v1"]) {
     const socket = await socketClient(namespace);
+    externalSockets[namespace] = socket;
+    for (const event of ["missionArchived", "missionUnarchived", "dataAll", "posEntriesUpdate"]) {
+      socket.on(event, () => externalEvents.push(`${namespace}:${event}`));
+    }
     expect(
       await socket.timeout(2_000).emitWithAck("missionJoin", 42, { name: "Retry", connectedAt: 1 })
-    ).toMatchObject({ status: "error", message: "Mission is archived" });
-    await vi.waitFor(() => expect(socket.connected).toBe(false));
-    const resync = await socketClient(namespace);
-    expect(await resync.timeout(2_000).emitWithAck("getEverything", 42)).toMatchObject({
+    ).toMatchObject({
+      status: "success",
+      message: expect.stringContaining("The mission is archived"),
+    });
+    expect(await socket.timeout(2_000).emitWithAck("getEverything", 42)).toMatchObject({
       status: "error",
       message: "Mission is archived",
     });
-    await vi.waitFor(() => expect(resync.connected).toBe(false));
+    expect(socket.connected).toBe(true);
   }
-  expect(globalValues.maestroV2.visitorData[42] ?? []).toEqual([]);
-  expect(globalValues.dustV1.visitorData[42] ?? []).toEqual([]);
+  await vi.waitFor(() =>
+    expect([...externalEvents].sort()).toEqual([
+      "/dust/v1:missionArchived",
+      "/maestro/v2:missionArchived",
+    ])
+  );
+  expect(globalValues.maestroV2.visitorData[42]).toHaveLength(1);
+  expect(globalValues.dustV1.visitorData[42]).toHaveLength(1);
 
-  // A tab that missed the archive (for example while disconnected) is told when it rejoins, stays
-  // in the mission room for admin presence, and is notified again when the mission is unarchived.
+  // A tab that joins an archived mission, for example after missing the archive while
+  // disconnected, is told so and stays in the room.
   const browser = await socketClient();
-  const archivedNotices: number[] = [];
-  const unarchivedNotices: number[] = [];
-  browser.on("missionArchived", (missionId: number) => archivedNotices.push(missionId));
-  browser.on("missionUnarchived", (missionId: number) => unarchivedNotices.push(missionId));
+  const archiveNotices: string[] = [];
+  browser.on("missionArchived", (missionId: number) =>
+    archiveNotices.push(`archived:${missionId}`)
+  );
+  browser.on("missionUnarchived", (missionId: number) =>
+    archiveNotices.push(`unarchived:${missionId}`)
+  );
   browser.emit("visitorJoin", {
     clientAppVersion: globalValues.appVersion,
     connectedAt: Date.now(),
   });
   browser.emit("visitorPageChange", { page: "mission", missionId: 42, permission: "viewer" });
-  await vi.waitFor(() => expect(archivedNotices).toEqual([42]));
+  await vi.waitFor(() => expect(archiveNotices).toEqual(["archived:42"]));
   expect(globalValues.serverSocketStatus.visitorsData[0]).toMatchObject({
     socketId: browser.id,
     page: "mission",
@@ -287,8 +324,35 @@ test("archived missions deny reconnects without loading, and unarchiving restore
   expect(io.of("/").adapter.rooms.get("mission:42")?.has(browser.id)).toBe(true);
   expect(find).not.toHaveBeenCalled();
 
+  externalEvents.length = 0;
   await archiveMission(42, false);
-  await vi.waitFor(() => expect(unarchivedNotices).toEqual([42]));
+
+  // Unarchiving clears archivedAt in the document and the catalog
+  expect(repo.handles[handle.documentId].doc().archivedAt).toBeNull();
+  expect(await missionIsArchivedInCatalog(42)).toBe(false);
+  // Maestro and DUST are told, but no data is sent until the next document change
+  await vi.waitFor(() => {
+    expect(archiveNotices).toEqual(["archived:42", "unarchived:42"]);
+    expect([...externalEvents].sort()).toEqual([
+      "/dust/v1:missionUnarchived",
+      "/maestro/v2:missionUnarchived",
+    ]);
+  });
+  repo.handles[handle.documentId].change((mission) => {
+    mission.name = "Unarchived mission";
+  });
+  await vi.waitFor(() =>
+    expect(externalEvents).toEqual(
+      expect.arrayContaining(["/maestro/v2:dataAll", "/dust/v1:posEntriesUpdate"])
+    )
+  );
+  expect(globalValues.maestroV2.docListeners.has(42)).toBe(true);
+  expect(globalValues.dustV1.docListeners.has(42)).toBe(true);
+  // Maestro subscribes to EVAs again after the unarchive
+  expect(globalValues.maestroV2.evaSubscriptions.has(42)).toBe(false);
+  expect(
+    await externalSockets["/dust/v1"].timeout(2_000).emitWithAck("getEverything", 42)
+  ).toMatchObject({ status: "success" });
   const enabled = await syncClient();
   expect((await enabled.client.find<Mission>(handle.url)).doc().archivedAt).toBeNull();
 });
@@ -299,19 +363,26 @@ test.each(["/maestro/v2", "/dust/v1"])(
     let finishLookup: (listings: AutomergeDocListing[]) => void;
     mocks.listings.mockReturnValueOnce(new Promise((resolve) => (finishLookup = resolve)));
     const socket = await socketClient(namespace);
+    const archivedNotice = new Promise<void>((resolve) =>
+      socket.once("missionArchived", () => resolve())
+    );
     socket.emit("missionJoin", 42, { name: "Joining", connectedAt: 1 });
     await vi.waitFor(() => expect(mocks.listings).toHaveBeenCalled());
     await archiveMission(42, true);
+    await archivedNotice;
     const find = vi.spyOn(repo, "find");
     finishLookup([{ missionId: 42, automergeUrl: handle.url }]);
-    await vi.waitFor(() => expect(socket.connected).toBe(false));
+    await new Promise((resolve) => setTimeout(resolve, 25));
     expect(find).not.toHaveBeenCalled();
     expect(repo.handles[handle.documentId]).toBeUndefined();
+    expect(socket.connected).toBe(true);
+    expect(globalValues.maestroV2.docListeners.has(42)).toBe(false);
+    expect(globalValues.dustV1.docListeners.has(42)).toBe(false);
   }
 );
 
 test.each(["/maestro/v2", "/dust/v1"])(
-  "archiving while %s missionJoin awaits the catalog check does not reload the document or orphan a listener",
+  "archiving while %s missionJoin awaits the catalog check does not orphan a listener",
   async (namespace) => {
     let finishArchiveCheck: ((archived: boolean) => void) | undefined;
     vi.mocked(missionIsArchivedInCatalog).mockImplementationOnce(
@@ -321,18 +392,22 @@ test.each(["/maestro/v2", "/dust/v1"])(
         })
     );
     const socket = await socketClient(namespace);
-    socket.emit("missionJoin", 42, { name: "Joining", connectedAt: 1 });
+    const archivedNotice = new Promise<void>((resolve) =>
+      socket.once("missionArchived", () => resolve())
+    );
+    const joinResponse = socket
+      .timeout(2_000)
+      .emitWithAck("missionJoin", 42, { name: "Joining", connectedAt: 1 });
     await vi.waitFor(() => expect(finishArchiveCheck).toBeTypeOf("function"));
     await archiveMission(42, true);
-    await vi.waitFor(() => expect(socket.connected).toBe(false));
+    await archivedNotice;
 
-    const find = vi.spyOn(repo, "find");
-    // The query started before the archive and returns false after the socket was disconnected.
+    // The query started before the archive and returns false after it finished. The join loads
+    // the document, sees archivedAt, and attaches nothing.
     finishArchiveCheck!(false);
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    await joinResponse;
 
-    expect(find).not.toHaveBeenCalled();
-    expect(repo.handles[handle.documentId]).toBeUndefined();
+    expect(socket.connected).toBe(true);
     expect(globalValues.maestroV2.docListeners.has(42)).toBe(false);
     expect(globalValues.maestroV2.docHandles.has(42)).toBe(false);
     expect(globalValues.dustV1.docListeners.has(42)).toBe(false);

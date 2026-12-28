@@ -7,8 +7,8 @@ interface ServerToClientEvents {
   version: (version: AppVersion) => void; // server version sent to client
   inspectorUpdate: (payload: ServerSocketStatus) => void;
   bannersChanged: () => void; // notification banners changed; clients refetch them over REST
-  missionArchived: (missionId: number) => void; // sent to tabs in the mission room; they show the archived message
-  missionUnarchived: (missionId: number) => void; // sent to tabs in the mission room; archived tabs reload
+  missionArchived: (missionId: number) => void; // sent to tabs in the mission room, which show the archived message, and to the inspector room, which refetches the mission catalog
+  missionUnarchived: (missionId: number) => void; // sent to tabs in the mission room, where archived tabs reload, and to the inspector room, which refetches the mission catalog
 }
 
 interface ClientToServerEvents {
