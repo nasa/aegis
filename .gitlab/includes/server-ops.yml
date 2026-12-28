@@ -1,0 +1,174 @@
+#
+# Manual trigger jobs that start a child pipeline with one server's operation jobs: export and
+# import the database, collect container logs, and restart the containers. Each server has one
+# trigger job so the parent pipeline stays under GitLab's 100-job display limit.
+# Included in commit pipelines and backup scheduled pipelines.
+#
+
+.server-ops-trigger-template:
+  stage: stageless
+  when: manual
+  needs: []
+  variables:
+    # The child z:db-import job downloads the z:db-export:prod artifact from this pipeline
+    SERVER_OPS_PARENT_PIPELINE_ID: $CI_PIPELINE_ID
+
+z:server-ops:argon:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: argon
+
+z:server-ops:carbon:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: carbon
+
+z:server-ops:gold:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: gold
+
+z:server-ops:helium:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: helium
+
+z:server-ops:iron:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: iron
+
+z:server-ops:neon:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: neon
+
+z:server-ops:oxygen:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: oxygen
+
+z:server-ops:silver:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: silver
+
+z:server-ops:tin:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: tin
+
+z:server-ops:uranium:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: uranium
+
+z:server-ops:xenon:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: xenon
+
+z:server-ops:zinc:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: zinc
+
+z:server-ops:int:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: int
+
+z:server-ops:prod:
+  extends: .server-ops-trigger-template
+  trigger:
+    include:
+      - local: .gitlab/run-server-ops.gitlab-ci.yml
+        inputs:
+          server: prod
+
+#
+# These jobs are used for restoring a database from a .sql dump file.
+#
+
+# The .sql file must be uploaded to the /d1/aegis/ directory on gold (jsfitdaegis01) before running
+# This job takes the .sql file and puts in it's artifacts so the next job can use it
+z:db-restore:artifactize-db-file:gold:
+  needs: []
+  extends:
+    - .gold-access
+  when: manual
+  stage: stageless
+  timeout: 10 minutes
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - sudo cp /d1/aegis/aegis.sql "${PROJECT_DIR}/aegis.sql"
+  artifacts:
+    paths:
+      - aegis.sql
+    expire_in: 1 day
+
+z:db-restore:int-from-gold:
+  extends: .db-import-template
+  # Overrides the `needs` from the template and get .sql artifact from a different job
+  needs: ["z:db-restore:artifactize-db-file:gold"]
+  tags: ["emss-aegis-int"]
+  resource_group: int # prevents concurrent executions on this environment when there are multiple pipelines
+  environment:
+    name: integration
+    url: ${URL}
+  variables:
+    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_INT} #CI/CD Variable
+    URL: https://aegis-int.fit.nasa.gov
+# z:db-restore:prod-from-gold:
+#   extends: .db-import-template
+#   # Overrides the `needs` from the template and get .sql artifact from a different job
+#   needs: ["z:db-restore:artifactize-db-file:gold"]
+#   tags: ["emss-aegis-prod"]
+#   resource_group: prod # prevents concurrent executions on this environment when there are multiple pipelines
+#   environment:
+#     name: production
+#     url: ${URL}
+#   variables:
+#     DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_PROD} #CI/CD Variable
+#     URL: https://aegis.fit.nasa.gov
+

@@ -22,10 +22,6 @@ include:
       # Retag job template
       - "/jobs/container-retag.gitlab-ci.yml"
 
-  # Adds jobs to export/import db, dump logs, and load tests on servers
-  - local: .gitlab/includes/server-jobs.yml
-  - local: .gitlab/includes/load-test.yml
-
 # Override FIT template jobs to require manual trigger
 # (eegitlabregistry images are inaccessible; these are slow/noisy on every commit)
 yaml-lint:
@@ -671,3 +667,236 @@ deploy:prod:
     - chmod +x ./scripts/upgrade-db.sh
     - ./scripts/upgrade-db.sh
     - sed -i "s/INSERT_LOG_DATA_SERVER_NAME/prod/g" .env
+
+#
+# Exports the prod database. Used by the Playwright tests and by the z:db-import jobs in the
+# server operations child pipelines.
+#
+z:db-export:prod:
+  extends: .db-export-template
+  when: always
+  tags: ["emss-aegis-prod"]
+  resource_group: prod # prevents concurrent executions on this environment when there are multiple pipelines
+  variables:
+    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_PROD} #CI/CD Variable
+
+#
+# Manual trigger jobs that start a child pipeline that sets up and runs the load test against one
+# server. Each server has one trigger job so the pipeline stays under GitLab's 100-job display limit.
+#
+.load-test-trigger-template:
+  stage: stageless
+  when: manual
+  variables:
+    # The child jobs download the install_dependencies and make-dotenv:fit artifacts from this pipeline
+    LOAD_TEST_PARENT_PIPELINE_ID: $CI_PIPELINE_ID
+
+z:load-test:argon:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:argon # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: argon
+          server-host: argon-emss-dev.fit.nasa.gov
+
+z:load-test:carbon:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:carbon # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: carbon
+          server-host: carbon-emss-dev.fit.nasa.gov
+
+z:load-test:gold:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:gold # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: gold
+          server-host: gold-emss-dev.fit.nasa.gov
+
+z:load-test:helium:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:helium # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: helium
+          server-host: helium-emss-dev.fit.nasa.gov
+
+z:load-test:iron:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:iron # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: iron
+          server-host: iron-emss-dev.fit.nasa.gov
+
+z:load-test:neon:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:neon # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: neon
+          server-host: neon-emss-dev.fit.nasa.gov
+
+z:load-test:oxygen:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:oxygen # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: oxygen
+          server-host: oxygen-emss-dev.fit.nasa.gov
+
+z:load-test:silver:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:silver # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: silver
+          server-host: silver-emss-dev.fit.nasa.gov
+
+z:load-test:tin:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:tin # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: tin
+          server-host: tin.xi-emss.jsc.nasa.gov
+
+z:load-test:uranium:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:uranium # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: uranium
+          server-host: uranium.xi-emss.jsc.nasa.gov
+
+z:load-test:xenon:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:xenon # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: xenon
+          server-host: xenon.xi-emss.jsc.nasa.gov
+
+z:load-test:zinc:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:zinc # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: zinc
+          server-host: zinc.xi-emss.jsc.nasa.gov
+
+z:load-test:int:
+  extends: .load-test-trigger-template
+  needs:
+    - job: deploy:int # ensure the database is deployed before running this job
+      artifacts: false
+    - job: install_dependencies
+      artifacts: false
+    - job: make-dotenv:fit
+      artifacts: false
+  only:
+    - int
+  trigger:
+    include:
+      - local: .gitlab/run-load-test.gitlab-ci.yml
+        inputs:
+          server: int
+          server-host: aegis-int.fit.nasa.gov

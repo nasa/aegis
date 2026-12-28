@@ -143,7 +143,7 @@ download_prod_dump() {
   info "Extracting aegis.sql and stripping PostGIS content..."
   local sql_tmp="${TMP_DIR}/${DUMP_NAME}"
   # IMPORTANT: Keep the PostGIS pattern synchronized with .gitlab/scripts/load-sql-dump.mjs,
-  # scripts/upgrade-db.sh, .gitlab/includes/db-import.yml, and .gitlab/includes/server-jobs.yml
+  # scripts/upgrade-db.sh, and .gitlab/includes/server-jobs.yml
   if ! unzip -p "$zip" aegis.sql |
     sed -E '/^CREATE EXTENSION.*(postgis|tiger|topology|fuzzystrmatch).*;$/d; /^COMMENT ON EXTENSION (postgis|tiger|topology|fuzzystrmatch).*;$/d; /^CREATE SCHEMA (tiger|tiger_data|topology);$/d; /^ALTER SCHEMA (tiger|tiger_data|topology) OWNER TO .*;$/d; /^COMMENT ON SCHEMA (tiger|tiger_data|topology) .*;$/d; /^COPY (public\.spatial_ref_sys|tiger\.[a-z_]+|topology\.[a-z_]+) .* FROM stdin;$/,/^\\.$/d' \
       >"$sql_tmp"; then

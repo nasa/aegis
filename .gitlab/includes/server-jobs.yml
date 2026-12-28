@@ -1,10 +1,12 @@
-# Contains server related jobs
+# Hidden job templates for server related jobs. The jobs that use them are in the commit
+# pipeline (prod export), the server operations child pipeline, and the db restore jobs.
 #   Exporting the database
 #   Collecting container logs
 #   Restarting the containers
+#   Importing a database dump
 
 #
-# Adds jobs to export the database from various servers.
+# Exports the database from a server.
 #
 
 .db-export-template:
@@ -31,7 +33,7 @@
     # but pg_dump can still emit the empty schema shell. Import jobs also strip (defense-
     # in-depth for old cached dumps that predate --exclude-schema on the export side).
     # IMPORTANT: Keep the PostGIS pattern synchronized with .gitlab/scripts/load-sql-dump.mjs,
-    # scripts/upgrade-db.sh, and .gitlab/includes/db-import.yml
+    # scripts/upgrade-db.sh, and the import template below
     - sudo docker compose exec database pg_dump -U postgres aegis
       --exclude-schema=tiger
       --exclude-schema=tiger_data
@@ -50,83 +52,8 @@
       - aegis.sql
     expire_in: 1 day
 
-z:db-export:prod:
-  extends: .db-export-template
-  when: always
-  tags: ["emss-aegis-prod"]
-  resource_group: prod # prevents concurrent executions on this environment when there are multiple pipelines
-  variables:
-    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_PROD} #CI/CD Variable
-
-z:db-export:int:
-  extends: .db-export-template
-  tags: ["emss-aegis-int"]
-  resource_group: int # prevents concurrent executions on this environment when there are multiple pipelines
-  variables:
-    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_INT} #CI/CD Variable
-
-z:db-export:argon:
-  extends:
-    - .db-export-template
-    - .argon-access
-
-z:db-export:carbon:
-  extends:
-    - .db-export-template
-    - .carbon-access
-
-z:db-export:gold:
-  extends:
-    - .db-export-template
-    - .gold-access
-
-z:db-export:helium:
-  extends:
-    - .db-export-template
-    - .helium-access
-
-z:db-export:iron:
-  extends:
-    - .db-export-template
-    - .iron-access
-
-z:db-export:neon:
-  extends:
-    - .db-export-template
-    - .neon-access
-
-z:db-export:oxygen:
-  extends:
-    - .db-export-template
-    - .oxygen-access
-
-z:db-export:silver:
-  extends:
-    - .db-export-template
-    - .silver-access
-
-z:db-export:tin:
-  extends:
-    - .db-export-template
-    - .tin-access
-
-z:db-export:uranium:
-  extends:
-    - .db-export-template
-    - .uranium-access
-
-z:db-export:xenon:
-  extends:
-    - .db-export-template
-    - .xenon-access
-
-z:db-export:zinc:
-  extends:
-    - .db-export-template
-    - .zinc-access
-
 #
-# Adds jobs to trigger log collection on various servers.
+# Collects container logs from a server.
 #
 
 .container-logs-template:
@@ -173,80 +100,8 @@ z:db-export:zinc:
       - ./log_artifacts
     expire_in: 1 day
 
-z:logs:argon:
-  extends:
-    - .container-logs-template
-    - .argon-access
-
-z:logs:carbon:
-  extends:
-    - .container-logs-template
-    - .carbon-access
-
-z:logs:gold:
-  extends:
-    - .container-logs-template
-    - .gold-access
-
-z:logs:helium:
-  extends:
-    - .container-logs-template
-    - .helium-access
-
-z:logs:iron:
-  extends:
-    - .container-logs-template
-    - .iron-access
-
-z:logs:neon:
-  extends:
-    - .container-logs-template
-    - .neon-access
-
-z:logs:oxygen:
-  extends:
-    - .container-logs-template
-    - .oxygen-access
-
-z:logs:silver:
-  extends:
-    - .container-logs-template
-    - .silver-access
-
-z:logs:tin:
-  extends:
-    - .container-logs-template
-    - .tin-access
-
-z:logs:uranium:
-  extends:
-    - .container-logs-template
-    - .uranium-access
-
-z:logs:xenon:
-  extends:
-    - .container-logs-template
-    - .xenon-access
-
-z:logs:zinc:
-  extends:
-    - .container-logs-template
-    - .zinc-access
-
-z:logs:int:
-  extends: .container-logs-template
-  tags: ["emss-aegis-int"]
-  variables:
-    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_INT} #CI/CD Variable
-
-z:logs:prod:
-  extends: .container-logs-template
-  tags: ["emss-aegis-prod"]
-  variables:
-    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_PROD} #CI/CD Variable
-
 #
-# Add jobs to restart all containers on a given environment.
+# Restarts all containers on a server.
 #
 
 .restart-containers-template:
@@ -264,76 +119,37 @@ z:logs:prod:
     - sudo docker compose down
     - sudo docker compose up -d
 
-z:restart-containers:argon:
-  extends:
-    - .restart-containers-template
-    - .argon-access
+#
+# Imports the prod database dump into a server's database.
+# Must have exported the prod database first
+#
 
-z:restart-containers:carbon:
-  extends:
-    - .restart-containers-template
-    - .carbon-access
-
-z:restart-containers:gold:
-  extends:
-    - .restart-containers-template
-    - .gold-access
-
-z:restart-containers:helium:
-  extends:
-    - .restart-containers-template
-    - .helium-access
-
-z:restart-containers:iron:
-  extends:
-    - .restart-containers-template
-    - .iron-access
-
-z:restart-containers:neon:
-  extends:
-    - .restart-containers-template
-    - .neon-access
-
-z:restart-containers:oxygen:
-  extends:
-    - .restart-containers-template
-    - .oxygen-access
-
-z:restart-containers:silver:
-  extends:
-    - .restart-containers-template
-    - .silver-access
-
-z:restart-containers:tin:
-  extends:
-    - .restart-containers-template
-    - .tin-access
-
-z:restart-containers:uranium:
-  extends:
-    - .restart-containers-template
-    - .uranium-access
-
-z:restart-containers:xenon:
-  extends:
-    - .restart-containers-template
-    - .xenon-access
-
-z:restart-containers:zinc:
-  extends:
-    - .restart-containers-template
-    - .zinc-access
-
-z:restart-containers:int:
-  extends: .restart-containers-template
-  tags: ["emss-aegis-int"]
-  resource_group: int # prevents concurrent executions on this environment when there are multiple pipelines
+.db-import-template:
+  when: manual
+  stage: stageless
+  needs: ["z:db-export:prod"]
+  timeout: 10 minutes
   variables:
-    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_INT}
+    GIT_STRATEGY: none
+  script:
+    # init sudo ability
+    - echo "${DEPLOY_SUDO_PASS}" | sudo -S touch /tmp/somefile
+    - PROJECT_DIR=$(pwd)
+    - cd /opt/aegis
+    # Clear the init dir before writing — removes any leftover restore-dump.sql from a prior upgrade-db run
+    # so Postgres doesn't try to replay both files when it reinitializes.
+    - sudo rm -f /d1/aegis/db-init/*.sql
+    # Strip PostGIS content from historical dumps (pre-postgres:17 migration).
+    # IMPORTANT: Keep the PostGIS pattern synchronized with .gitlab/scripts/load-sql-dump.mjs,
+    # scripts/upgrade-db.sh, and the export template above
+    - sed -E '/^CREATE EXTENSION.*(postgis|tiger|topology|fuzzystrmatch).*;$/d; /^COMMENT ON EXTENSION (postgis|tiger|topology|fuzzystrmatch).*;$/d; /^CREATE SCHEMA (tiger|tiger_data|topology);$/d; /^ALTER SCHEMA (tiger|tiger_data|topology) OWNER TO .*;$/d; /^COMMENT ON SCHEMA (tiger|tiger_data|topology) .*;$/d; /^COPY (public\.spatial_ref_sys|tiger\.[a-z_]+|topology\.[a-z_]+) .* FROM stdin;$/,/^\\.$/d' "${PROJECT_DIR}/aegis.sql" > /d1/aegis/db-init/aegis.sql
 
-z:restart-containers:prod:
-  extends: .restart-containers-template
-  tags: ["emss-aegis-prod"]
-  resource_group: prod # prevents concurrent executions on this environment when there are multiple pipelines
-  variables:
-    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_PROD}
+    # Stop docker compose, then remove database files
+    - sudo /usr/bin/docker compose down --remove-orphans
+    - sudo rm -rf /d1/aegis/postgres
+
+    # Bring docker compose back up, which will use the file at /d1/aegis/db-init/aegis.sql, then remove it
+    - sudo /usr/bin/docker compose up -d
+    - sudo rm -f /d1/aegis/db-init/aegis.sql
+
+    # Migrations will be run when the apiv1 container restarts

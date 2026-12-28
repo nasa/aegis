@@ -1,4 +1,6 @@
-.db-export-template:
+# Named differently from .db-export-template, which is also included in scheduled pipelines and
+# would otherwise be merged into this one
+.db-backup-template:
   needs: []
   # I don't think we want to do this, because I don't think we want GitLab to consider this a
   # deployment. It's just grabbing some data off of Production.
@@ -36,7 +38,7 @@
     expire_in: 60 days
 
 z:db-export:prod:
-  extends: .db-export-template
+  extends: .db-backup-template
   rules:
     - if: $SCHEDULE_TYPE == "backup"
       when: always

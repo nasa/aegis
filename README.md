@@ -352,8 +352,8 @@ When the Postgres version is updated in `docker-compose.yml`, the database must 
 Dev environments are upgraded manually via CI jobs because we cannot guarantee AEGIS is deployed on every dev server (making an automated in-place upgrade unreliable).
 
 1. Deploy to the dev environment (e.g., gold)
-2. Run the manual CI job `z:db-export:prod` to export the production database (PostGIS DDL is stripped automatically during export)
-3. Run the manual CI job `z:db-import:<env>` to import the database into the dev environment
+2. Wait for the CI job `z:db-export:prod` to export the production database (it runs automatically in every pipeline; PostGIS DDL is stripped during export)
+3. Run the manual trigger job `z:server-ops:<env>`, then run `z:db-import:<env>` in the child pipeline it starts to import the database into the dev environment
 
 To test the upgrade script itself on gold without a full deploy, un-comment and use the manual CI job `test-db-upgrade:gold`.
 
@@ -408,9 +408,9 @@ Self signed certs are allowed in order to run the load test in the local environ
 ### To start a load test in the pipeline:
 
 1.  Deploy the application to the dev environment
-2.  Run the `setup-load-test` job
-3.  Start the `run-load-test` job. The load test will run for about 3-ish minutes. Once the test is going, navigate to the dev environment in your browser and start performing actions that cause socket emits. Note that you should see the AEGIS visitor count increase as load test workers connect.
-4.  Once the duration has timed out, return back to the job in the pipeline to view the pass/fail results.
+2.  Run the manual trigger job `z:load-test:<env>`. It starts a child pipeline that runs `setup-load-test:<env>` and then `run-load-test:<env>` automatically
+3.  The load test will run for about 3-ish minutes. Once the test is going, navigate to the dev environment in your browser and start performing actions that cause socket emits. Note that you should see the AEGIS visitor count increase as load test workers connect.
+4.  Once the duration has timed out, return back to the `run-load-test` jobs in the child pipeline to view the pass/fail results.
 
 ### To start a load test locally:
 

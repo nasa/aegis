@@ -1,0 +1,114 @@
+spec:
+  inputs:
+    server:
+      description: Server to load test
+      options:
+        - argon
+        - carbon
+        - gold
+        - helium
+        - iron
+        - neon
+        - oxygen
+        - silver
+        - tin
+        - uranium
+        - xenon
+        - zinc
+        - int
+    server-host:
+      description: Full host name of the server, used in the load test URL
+---
+#
+# Child pipeline started by a z:load-test:<server> trigger job. Sets up the load test user on one
+# server, then runs the load test against it.
+#
+
+include:
+  - project: "emss/gitlab-templates"
+    ref: 2.11.0
+    file:
+      # EMSS shared dev server helpers (carbon, iron, oxygen, tin, zinc, etc)
+      - "/jobs/emss-shared-dev.gitlab-ci.yml"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "parent_pipeline"
+
+stages:
+  - stageless
+
+# Child pipelines do not inherit the parent's default image or variables
+default:
+  timeout: 10 minutes
+  image: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/node:26.13.0-alpine"
+
+variables:
+  HOME: "/tmp" # required for openshift for now
+
+# int is not a shared dev server, so its runner tag and sudo password are defined here
+.int-deploy:
+  tags: ["emss-aegis-int"]
+  resource_group: int # prevents concurrent executions on this environment when there are multiple pipelines
+  variables:
+    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_INT} #CI/CD Variable
+
+# Sets up a username and database on the docker container of the server
+.setup-load-test-template:
+  stage: stageless
+  script:
+    # init sudo ability
+    - echo "${DEPLOY_SUDO_PASS}" | sudo -S touch /tmp/somefile
+    - PROJECT_DIR=$(pwd)
+    - cd /opt/aegis
+
+    # Load environment variables from the .env artifact so we can read
+    # the LOADTEST_PASSWORD variable
+    - source .env
+
+    # Install apache2-utils for htpasswd to create a bcrypt hashed password
+    - sudo apt-get update && sudo apt-get install -y apache2-utils
+    - |
+      BCRYPT_HASH=$(htpasswd -nbB user "${LOADTEST_PASSWORD}" | cut -d: -f2)
+
+    # add user to the database only if it doesn't already exist
+    - sudo docker compose exec database psql -U postgres -d aegis -c "INSERT INTO app_user_db (username, password, is_super_admin, created_at, updated_at) SELECT 'loadtest', '${BCRYPT_HASH}', true, NOW(), NOW() WHERE NOT EXISTS (SELECT 1 FROM app_user_db WHERE username = 'loadtest');"
+
+setup-load-test:$[[ inputs.server ]]:
+  extends:
+    - .setup-load-test-template
+    - .$[[ inputs.server ]]-deploy # use the deploy template since we are modifying the database
+  needs:
+    - pipeline: $LOAD_TEST_PARENT_PIPELINE_ID
+      job: make-dotenv:fit
+
+# Runs the actual load test on 16 shards. Each one will start 30 (defined in startLoadTest.ts) clients
+.run-load-test-template:
+  stage: stageless
+  timeout: 10 minutes
+  parallel: 16
+  tags:
+    - openshift-test
+  variables:
+    GIT_COMMIT: ${CI_COMMIT_SHORT_SHA}
+  script:
+    # node_modules is shipped as a tarball artifact (see install_dependencies)
+    - tar -xf node_modules.tar
+
+    # Load environment variables from the .env artifact so we can read
+    # the LOADTEST_PASSWORD variable at runtime
+    - source .env
+
+    - npm run test:loadtest:build
+    - npm run test:loadtest https://${SERVER_HOST}/
+
+run-load-test:$[[ inputs.server ]]:
+  extends: .run-load-test-template
+  needs:
+    - setup-load-test:$[[ inputs.server ]]
+    - pipeline: $LOAD_TEST_PARENT_PIPELINE_ID
+      job: install_dependencies
+    - pipeline: $LOAD_TEST_PARENT_PIPELINE_ID
+      job: make-dotenv:fit
+  variables:
+    SERVER_HOST: $[[ inputs.server-host ]]

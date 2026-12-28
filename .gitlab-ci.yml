@@ -29,8 +29,11 @@ include:
     rules:
       - if: $CI_PIPELINE_SOURCE != "schedule"
 
+  # Hidden templates for server export, import, log, and restart jobs
+  - local: .gitlab/includes/server-jobs.yml
+
   # Other jobs that we need for both types of pipelines
-  - local: .gitlab/includes/db-import.yml
+  - local: .gitlab/includes/server-ops.yml
     rules:
       - if: $SCHEDULE_TYPE != "audit" # exclude from audit scheduled pipelines
   - local: .gitlab/includes/build-support.yml

@@ -1,0 +1,94 @@
+spec:
+  inputs:
+    server:
+      description: Server whose operation jobs this child pipeline runs
+      options:
+        - argon
+        - carbon
+        - gold
+        - helium
+        - iron
+        - neon
+        - oxygen
+        - silver
+        - tin
+        - uranium
+        - xenon
+        - zinc
+        - int
+        - prod
+---
+#
+# Child pipeline started by a z:server-ops:<server> trigger job. Holds the manual operation jobs
+# for one server.
+#
+
+include:
+  - local: .gitlab/includes/server-jobs.yml
+  - project: "emss/gitlab-templates"
+    ref: 2.11.0
+    file:
+      # EMSS shared dev server helpers (carbon, iron, oxygen, tin, zinc, etc)
+      - "/jobs/emss-shared-dev.gitlab-ci.yml"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "parent_pipeline"
+
+stages:
+  - stageless
+
+# int and prod are not shared dev servers, so their runner tags and sudo passwords are defined here
+.int-access:
+  tags: ["emss-aegis-int"]
+  resource_group: int # prevents concurrent executions on this environment when there are multiple pipelines
+  variables:
+    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_INT} #CI/CD Variable
+
+.int-deploy:
+  extends: .int-access
+  environment:
+    name: integration
+    url: https://aegis-int.fit.nasa.gov
+
+.prod-access:
+  tags: ["emss-aegis-prod"]
+  resource_group: prod # prevents concurrent executions on this environment when there are multiple pipelines
+  variables:
+    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_PROD} #CI/CD Variable
+
+# Only referenced by the import job, whose rules exclude prod
+.prod-deploy:
+  extends: .prod-access
+
+# The prod database is exported by z:db-export:prod in the parent pipeline and is never imported
+z:db-export:$[[ inputs.server ]]:
+  extends:
+    - .db-export-template
+    - .$[[ inputs.server ]]-access
+  rules:
+    - if: '"$[[ inputs.server ]]" != "prod"'
+      when: manual
+
+z:db-import:$[[ inputs.server ]]:
+  extends:
+    - .db-import-template
+    - .$[[ inputs.server ]]-deploy
+  # The AWS servers' deploy templates set allow_failure exit_codes, which would make this manual job block the pipeline
+  allow_failure: true
+  needs:
+    - pipeline: $SERVER_OPS_PARENT_PIPELINE_ID
+      job: z:db-export:prod
+  rules:
+    - if: '"$[[ inputs.server ]]" != "prod"'
+      when: manual
+
+z:logs:$[[ inputs.server ]]:
+  extends:
+    - .container-logs-template
+    - .$[[ inputs.server ]]-access
+
+z:restart-containers:$[[ inputs.server ]]:
+  extends:
+    - .restart-containers-template
+    - .$[[ inputs.server ]]-access

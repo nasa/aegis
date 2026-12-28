@@ -97,7 +97,7 @@ if [ "$RUNNING_MAJOR_VERSION" -lt "$TARGET_MAJOR_VERSION" ]; then
   # tries to import the file on first boot via /docker-entrypoint-initdb.d/ (psql aborts on the
   # first error and silently drops all subsequent statements, leaving the DB in a broken state).
   # IMPORTANT: Keep the PostGIS pattern synchronized with .gitlab/scripts/load-sql-dump.mjs,
-  # .gitlab/includes/db-import.yml, and .gitlab/includes/server-jobs.yml
+  # and .gitlab/includes/server-jobs.yml
   sed -E \
     '/^CREATE EXTENSION.*(postgis|tiger|topology|fuzzystrmatch).*;$/d;
      /^COMMENT ON EXTENSION (postgis|tiger|topology|fuzzystrmatch).*;$/d;
