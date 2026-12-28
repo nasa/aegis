@@ -38,6 +38,12 @@ test.describe("Archived missions", () => {
     // A late missionArchived announcement on a page that never loaded the document must not reload.
     await mission.emitServerSocketEvent("missionArchived", mission.id);
     expect(reloadCurrentPageMock).not.toHaveBeenCalled();
+
+    // Another mission's unarchive does not reload; this mission's unarchive reloads the archived page.
+    await mission.emitServerSocketEvent("missionUnarchived", mission.id + 1);
+    expect(reloadCurrentPageMock).not.toHaveBeenCalled();
+    await mission.emitServerSocketEvent("missionUnarchived", mission.id);
+    expect(reloadCurrentPageMock).toHaveBeenCalledTimes(1);
   });
 
   test("dashboard shows the archived message from the catalog without loading the document", async ({
@@ -62,6 +68,9 @@ test.describe("Archived missions", () => {
     expect(document.title).toBe(`${mission.name} - AEGIS`);
     expect(documentRequests).toEqual([]);
     expect(store.getState().mission.automergeUrl).toBeFalsy();
+
+    await mission.emitServerSocketEvent("missionUnarchived", mission.id);
+    expect(reloadCurrentPageMock).toHaveBeenCalledTimes(1);
   });
 
   test("archived message and logo fit a small viewport and stop growing at their maximum size", async ({
@@ -132,8 +141,9 @@ test.describe("Archived missions", () => {
       .element(page.getByLabelText("missionNameHeader", { exact: true }))
       .toBeInTheDocument();
 
-    // Another mission's announcement does not affect this page.
+    // Another mission's announcement and an unarchive on an active mission do not affect this page.
     await mission.emitServerSocketEvent("missionArchived", mission.id + 1);
+    await mission.emitServerSocketEvent("missionUnarchived", mission.id);
     await expect.element(page.getByText(/This mission has been archived/)).not.toBeInTheDocument();
     expect(reloadCurrentPageMock).not.toHaveBeenCalled();
 

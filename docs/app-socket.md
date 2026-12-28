@@ -25,9 +25,10 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
     `/versionCheck` on mismatch, except when already on that page), `statusFromServer`, and the
     visitor messages below.
   - `NotificationBannerBar`: `bannersChanged` and manager `reconnect`.
-  - The mission page and dashboard: `missionArchived` (payload: mission id). When it matches the
-    page's mission, the page shows the archived message and reloads the page if the document had
-    been loaded so in-memory Automerge state is discarded.
+  - The mission page and dashboard: `missionArchived` and `missionUnarchived` (payload: mission id).
+    When `missionArchived` matches the page's mission, the page shows the archived message and
+    reloads the page if the document had been loaded so in-memory Automerge state is discarded. When
+    `missionUnarchived` matches and the page is showing the archived message, the page reloads.
   - Admin pages `serverSocketStatus`, `maestroV2`, `dustV1`: after `isLoggedIn()` confirms a super
     admin, call `joinInspectorRoom`, which sends `inspectorJoin` now (if connected) and on every
     reconnect, and sends `inspectorLeave` on cleanup. It reports `connected` only when the
@@ -57,9 +58,9 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
   route's mission, so a visitor is never counted with another mission's permission.
 - The server re-sends a `visitorJoin` without resetting page, mission, or `connectedAt`.
 - After `visitorPageChange` joins a mission room, the server reads the mission's catalog row. If
-  the mission is archived, it removes the socket from the room, clears its mission, and sends
-  `missionArchived`. Archiving a mission sends `missionArchived` to everyone in the room and then
-  empties it.
+  the mission is archived, it sends `missionArchived` to that socket while keeping it in the room so
+  admin visitor presence still shows who is on the archived link and unarchiving can notify them.
+  Archiving sends `missionArchived` to everyone in the room; unarchiving sends `missionUnarchived`.
 
 ## HTTP server (`server/express/httpServer.ts`)
 

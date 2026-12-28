@@ -7,7 +7,7 @@ import { cleanupDust } from "server/dust/v1/sockets-dust-emitters";
 import { getDustSocketRoomName } from "server/dust/v1/sockets-dust";
 import { refreshMissionCatalog, missionDocumentsAreRetained } from "./missionCatalogRuntime";
 import { releaseMissionDocument } from "./releaseMissionDocument";
-import { endPresenceForArchivedMission } from "server/express/sockets";
+import { notifyMissionArchiveChange } from "server/express/sockets";
 
 const archiveRequests = new Map<number, Promise<boolean>>();
 
@@ -46,11 +46,14 @@ async function updateArchive(
   });
   const document = handle.doc();
   await refreshMissionCatalog(repo, handle);
-  if (!archive) return true;
+  if (!archive) {
+    notifyMissionArchiveChange(missionId, false);
+    return true;
+  }
 
-  // Socket joins read the catalog after joining their room, so disconnect them only after the
-  // catalog is updated: a join either is in the room now or sees the archived catalog row.
-  endPresenceForArchivedMission(missionId);
+  // Socket joins read the catalog after joining their room, so notify or disconnect them only
+  // after the catalog is updated: a join either is in the room now or sees the archived row.
+  notifyMissionArchiveChange(missionId, true);
   globalValues.maestroV2.socketio?.in(getMaestroSocketRoomName(missionId)).disconnectSockets();
   globalValues.dustV1.socketio?.in(getDustSocketRoomName(missionId)).disconnectSockets();
 

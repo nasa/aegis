@@ -180,9 +180,11 @@ const Main: React.FunctionComponent = () => {
     hydrationAttempt,
   ]);
 
-  // The server sends this to tabs in the mission room when the mission is archived, including a
-  // tab that rejoins the room later. Reload once the document has been loaded so the browser
-  // discards in-memory Automerge state and rechecks the catalog; otherwise just show the message.
+  const isMissionArchived = isArchived || Boolean(partialMission?.archivedAt);
+
+  // The server sends archive events to tabs in the mission room, including a tab that rejoins
+  // after an archive. Reload on archive once the document has been loaded so the browser discards
+  // in-memory Automerge state; reload on unarchive when this tab is showing the archived screen.
   useEffect(() => {
     if (!intMissionId) return;
     const socket = getClientSocket();
@@ -191,11 +193,17 @@ const Main: React.FunctionComponent = () => {
       setIsArchived(true);
       if (storeIsPopulated) reloadCurrentPage();
     };
+    const handleMissionUnarchived = (unarchivedMissionId: number) => {
+      if (unarchivedMissionId !== intMissionId) return;
+      if (isMissionArchived) reloadCurrentPage();
+    };
     socket.on("missionArchived", handleMissionArchived);
+    socket.on("missionUnarchived", handleMissionUnarchived);
     return () => {
       socket.off("missionArchived", handleMissionArchived);
+      socket.off("missionUnarchived", handleMissionUnarchived);
     };
-  }, [intMissionId, storeIsPopulated]);
+  }, [intMissionId, storeIsPopulated, isMissionArchived]);
 
   useEffect(() => {
     // update session storage information. File requests read the mission id from here

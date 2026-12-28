@@ -4,7 +4,7 @@ import type { FunctionComponent } from "react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { isLoggedIn } from "http-client/login";
-import { getMissionHomepageItems } from "http-client/mission";
+import { getMissionSummaries } from "http-client/mission";
 import React from "react";
 import uniq from "lodash/uniq";
 import { getClientSocket, joinInspectorRoom } from "utils/clientSocketHelpers";
@@ -57,11 +57,13 @@ const ServerSocketStatus: React.FunctionComponent = () => {
         return;
       }
 
-      const missionsRes = await getMissionHomepageItems();
+      const missionsRes = await getMissionSummaries();
       if (cancelled) return;
       if (missionsRes.status === "success" && missionsRes.data) {
         const nameMap = new Map<number, string>();
-        missionsRes.data.forEach((m) => nameMap.set(m.id, m.name));
+        missionsRes.data.forEach((m) =>
+          nameMap.set(m.id, m.archivedAt ? `${m.name} (archived)` : m.name)
+        );
         setMissionNames(nameMap);
       }
 

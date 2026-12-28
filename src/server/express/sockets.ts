@@ -68,28 +68,21 @@ export const removeRevokedUsersFromInspectorRoom = async (userIds: number[]): Pr
 };
 
 /**
- * Tells every tab in an archived mission's room that the mission was archived, then removes them
- * from the room and clears their tracked mission id.
+ * Tells every tab in a mission's room that the mission was archived or unarchived. Tabs stay in
+ * the room while archived so visitor presence remains visible to admins and unarchiving can
+ * notify them.
  */
-export function endPresenceForArchivedMission(missionId: number): void {
-  const io = globalValues.socketio;
-  const room = missionRoomName(missionId);
-  io?.to(room).emit("missionArchived", missionId);
-  io?.in(room).socketsLeave(room);
-  for (const visitor of globalValues.serverSocketStatus.visitorsData) {
-    if (visitor.missionId === missionId) {
-      visitor.missionId = null;
-      visitor.permission = null;
-    }
-  }
-  io?.to("inspector").emit("inspectorUpdate", globalValues.serverSocketStatus);
+export function notifyMissionArchiveChange(missionId: number, archived: boolean): void {
+  globalValues.socketio
+    ?.to(missionRoomName(missionId))
+    .emit(archived ? "missionArchived" : "missionUnarchived", missionId);
 }
 
 /**
- * Removes a visitor from a mission's room and tells its tab when the catalog lists the mission as
- * archived. Does nothing if the visitor moved to another mission during the lookup.
+ * Tells a tab that just joined a mission room when the catalog lists the mission as archived.
+ * Does nothing if the visitor moved to another mission during the lookup.
  */
-const leaveRoomIfMissionArchived = async (
+const notifySocketIfMissionArchived = async (
   socket: Socket<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, {}>,
   visitorData: VisitorData,
   missionId: number
@@ -97,13 +90,7 @@ const leaveRoomIfMissionArchived = async (
   try {
     if (!(await missionIsArchivedInCatalog(missionId))) return;
     if (visitorData.missionId !== missionId) return;
-    visitorData.missionId = null;
-    visitorData.permission = null;
-    socket.leave(missionRoomName(missionId));
     socket.emit("missionArchived", missionId);
-    const io = globalValues.socketio;
-    io.to(missionRoomName(missionId)).emit("statusFromServer", getStatusFromServer(missionId));
-    io.to("inspector").emit("inspectorUpdate", globalValues.serverSocketStatus);
   } catch (error) {
     serverLogger.error(
       {
@@ -218,7 +205,7 @@ export const setupSocketIO = (): void => {
             );
             // Checked after joining: an archive that finishes first is in the catalog, and one that
             // finishes later finds this socket in the room. Also tells a tab that missed the archive.
-            leaveRoomIfMissionArchived(socket, visitorData, visitorData.missionId);
+            notifySocketIfMissionArchived(socket, visitorData, visitorData.missionId);
           }
 
           // update the inspector room

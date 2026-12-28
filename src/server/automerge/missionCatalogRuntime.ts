@@ -61,10 +61,11 @@ export function startMissionCatalogRuntime(
   const inUse = (handle: DocHandle<Mission>) => {
     const mission = handle.doc();
     return (
-      (!mission.archivedAt && Object.values(mission.rexes ?? {}).some((rex) => rex.isRunning)) ||
-      globalValues.serverSocketStatus.visitorsData.some(
-        (visitor) => visitor.missionId === mission.id
-      ) ||
+      (!mission.archivedAt &&
+        (Object.values(mission.rexes ?? {}).some((rex) => rex.isRunning) ||
+          globalValues.serverSocketStatus.visitorsData.some(
+            (visitor) => visitor.missionId === mission.id
+          ))) ||
       (globalValues.maestroV2.visitorData[mission.id]?.length ?? 0) > 0 ||
       (globalValues.dustV1.visitorData[mission.id]?.length ?? 0) > 0 ||
       [

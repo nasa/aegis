@@ -198,13 +198,14 @@ test("archiving notifies mission tabs, refuses sync without closing sockets, rel
     expect(maestro.connected).toBe(false);
     expect(dust.connected).toBe(false);
   });
-  expect(rooms.has("mission:42")).toBe(false);
+  expect(rooms.get("mission:42")?.has(browser.id)).toBe(true);
   const visitor = globalValues.serverSocketStatus.visitorsData.find(
     (v) => v.socketId === browser.id
   );
-  expect(visitor).toMatchObject({ missionId: null, permission: null });
+  expect(visitor).toMatchObject({ missionId: 42, permission: "editor" });
   browser.emit("visitorPageChange", { page: "mission", missionId: 43, permission: "viewer" });
   await vi.waitFor(() => expect(rooms.get("mission:43")?.has(browser.id)).toBe(true));
+  expect(rooms.has("mission:42")).toBe(false);
   expect(globalValues.maestroV2.docHandles.has(42)).toBe(false);
   expect(globalValues.dustV1.docHandles.has(42)).toBe(false);
   expect(globalValues.maestroV2.docListeners.has(42)).toBe(false);
@@ -264,10 +265,13 @@ test("archived missions deny reconnects without loading, and unarchiving restore
   expect(globalValues.maestroV2.visitorData[42] ?? []).toEqual([]);
   expect(globalValues.dustV1.visitorData[42] ?? []).toEqual([]);
 
-  // A tab that missed the archive (for example while disconnected) is told when it rejoins.
+  // A tab that missed the archive (for example while disconnected) is told when it rejoins, stays
+  // in the mission room for admin presence, and is notified again when the mission is unarchived.
   const browser = await socketClient();
   const archivedNotices: number[] = [];
+  const unarchivedNotices: number[] = [];
   browser.on("missionArchived", (missionId: number) => archivedNotices.push(missionId));
+  browser.on("missionUnarchived", (missionId: number) => unarchivedNotices.push(missionId));
   browser.emit("visitorJoin", {
     clientAppVersion: globalValues.appVersion,
     connectedAt: Date.now(),
@@ -277,13 +281,14 @@ test("archived missions deny reconnects without loading, and unarchiving restore
   expect(globalValues.serverSocketStatus.visitorsData[0]).toMatchObject({
     socketId: browser.id,
     page: "mission",
-    missionId: null,
-    permission: null,
+    missionId: 42,
+    permission: "viewer",
   });
-  expect(io.of("/").adapter.rooms.has("mission:42")).toBe(false);
+  expect(io.of("/").adapter.rooms.get("mission:42")?.has(browser.id)).toBe(true);
   expect(find).not.toHaveBeenCalled();
 
   await archiveMission(42, false);
+  await vi.waitFor(() => expect(unarchivedNotices).toEqual([42]));
   const enabled = await syncClient();
   expect((await enabled.client.find<Mission>(handle.url)).doc().archivedAt).toBeNull();
 });
