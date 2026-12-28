@@ -16,6 +16,11 @@ declare global {
     navigate(path: string): Promise<void>;
     addMission(name: string): Promise<BrowserMission>;
     captureDownload(action: () => Promise<void>): Promise<BrowserDownload>;
+    /** Delivers a server event to the handlers the pages attached to the shared default-namespace socket. */
+    emitServerSocketEvent<Event extends keyof ServerToClientEvents>(
+      event: Event,
+      ...args: Parameters<ServerToClientEvents[Event]>
+    ): Promise<void>;
     read(): Promise<Mission>;
     change(mutator: (mission: Mission) => void): Promise<void>;
   }

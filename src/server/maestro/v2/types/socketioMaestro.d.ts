@@ -5,6 +5,10 @@ import type { MDAU } from "./mdau";
 
 export interface MaestroServerToClientEvents {
   dataAll: (everythingForMaestro: AegisSlice.AegisSlice) => void;
+  /** Sent to the mission's room when it is archived, and to a socket that joins an archived mission. No data is sent and EVA subscriptions are cleared until it is unarchived. */
+  missionArchived: (missionId: number) => void;
+  /** Sent to the mission's room when it is unarchived. Data is sent again on the next document change, and EVAs must be subscribed to again. */
+  missionUnarchived: (missionId: number) => void;
 }
 
 export interface MaestroClientToServerEvents {

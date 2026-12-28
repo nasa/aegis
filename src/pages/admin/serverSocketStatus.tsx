@@ -4,11 +4,12 @@ import type { FunctionComponent } from "react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { isLoggedIn } from "http-client/login";
-import { getMissionHomepageItems } from "http-client/mission";
+import { getMissionSummaries } from "http-client/mission";
 import React from "react";
 import uniq from "lodash/uniq";
 import { getClientSocket, joinInspectorRoom } from "utils/clientSocketHelpers";
 import { deepEqual, useAppSelector } from "utils/useAppSelector";
+import { clientLogger } from "utils/logging/clientLogger";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faPlug,
@@ -34,7 +35,8 @@ const ServerSocketStatus: React.FunctionComponent = () => {
   );
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("connecting");
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
-  const [missionNames, setMissionNames] = useState<Map<number, string>>(new Map());
+  // Mission catalog summaries by mission id, including archived missions
+  const [missionSummaries, setMissionSummaries] = useState<Map<number, MissionSummary>>(new Map());
   const visitorDataCount = serverSocketStatus?.visitorsData?.length;
   const uniqueUserCount = uniq(
     serverSocketStatus?.visitorsData.map((v) => v.launchpadUser?.uupic)
@@ -44,6 +46,24 @@ const ServerSocketStatus: React.FunctionComponent = () => {
   useEffect(() => {
     let cancelled = false;
     let leaveInspectorRoom: (() => void) | null = null;
+    const socket = getClientSocket();
+    const loadMissionSummaries = async () => {
+      const missionsRes = await getMissionSummaries();
+      if (cancelled) return;
+      if (missionsRes.status === "success" && missionsRes.data) {
+        setMissionSummaries(new Map(missionsRes.data.map((m) => [m.id, m])));
+      }
+    };
+    // The server sends missionArchived and missionUnarchived to the inspector room after updating
+    // the catalog
+    const handleMissionArchiveChange = () => {
+      loadMissionSummaries().catch((error) => {
+        clientLogger.warning({
+          logId: "admin-serverSocketStatus:missionArchiveChange:couldNotReloadMissionSummaries",
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+    };
     runLoad("Loading missions...", async () => {
       const response = await isLoggedIn();
       if (response.status === "success") {
@@ -57,17 +77,14 @@ const ServerSocketStatus: React.FunctionComponent = () => {
         return;
       }
 
-      const missionsRes = await getMissionHomepageItems();
+      await loadMissionSummaries();
       if (cancelled) return;
-      if (missionsRes.status === "success" && missionsRes.data) {
-        const nameMap = new Map<number, string>();
-        missionsRes.data.forEach((m) => nameMap.set(m.id, m.name));
-        setMissionNames(nameMap);
-      }
 
       // join the inspector room on the shared socket
+      socket.on("missionArchived", handleMissionArchiveChange);
+      socket.on("missionUnarchived", handleMissionArchiveChange);
       leaveInspectorRoom = joinInspectorRoom(
-        getClientSocket(),
+        socket,
         setConnectionStatus,
         (data: ServerSocketStatus) => {
           setServerSocketStatus(data);
@@ -78,6 +95,8 @@ const ServerSocketStatus: React.FunctionComponent = () => {
     });
     return () => {
       cancelled = true;
+      socket.off("missionArchived", handleMissionArchiveChange);
+      socket.off("missionUnarchived", handleMissionArchiveChange);
       leaveInspectorRoom?.();
     };
   }, [navigate, runLoad]);
@@ -170,7 +189,7 @@ const ServerSocketStatus: React.FunctionComponent = () => {
         ) : (
           <PrintUserLists
             visitorData={serverSocketStatus.visitorsData}
-            missionNames={missionNames}
+            missionSummaries={missionSummaries}
           />
         )}
       </div>
@@ -200,8 +219,8 @@ function getAllGroupsExpanded(visitorData: VisitorData[]): Record<string, boolea
 
 const PrintUserLists: FunctionComponent<{
   visitorData: VisitorData[];
-  missionNames: Map<number, string>;
-}> = ({ visitorData, missionNames }) => {
+  missionSummaries: Map<number, MissionSummary>;
+}> = ({ visitorData, missionSummaries }) => {
   const missionIds = uniq(
     visitorData.map((visitor) => visitor.missionId).filter((missionId) => missionId !== null)
   ).sort((a, b) => a - b);
@@ -231,6 +250,7 @@ const PrintUserLists: FunctionComponent<{
         const missionVisitorData = visitorData.filter((visitor) => visitor.missionId === missionId);
         const missionEditorData = missionVisitorData.filter((v) => v.permission === "editor");
         const missionViewerData = missionVisitorData.filter((v) => v.permission === "viewer");
+        const missionSummary = missionSummaries.get(missionId);
 
         return (
           <section key={groupKey} className={adminCommon.section}>
@@ -240,7 +260,10 @@ const PrintUserLists: FunctionComponent<{
               </span>
               <h2 className={adminCommon.sectionHeading}>
                 <FontAwesomeIcon icon={faUsers} className={adminCommon.mutedIcon} />
-                {missionNames.get(missionId) ?? `Mission ${missionId}`}
+                {missionSummary?.name ?? `Mission ${missionId}`}
+                {missionSummary?.archivedAt ? (
+                  <span className={adminCommon.badgeNeutral}>Archived</span>
+                ) : null}
                 <span className={adminCommon.badgeSuccess}>
                   {missionVisitorData.length} connection
                   {missionVisitorData.length !== 1 ? "s" : ""}

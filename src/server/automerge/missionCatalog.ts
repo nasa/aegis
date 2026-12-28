@@ -129,12 +129,23 @@ export async function getRunningMissionListings(): Promise<AutomergeDocListing[]
   const runningMissions = em
     .createQueryBuilder(Mission_Catalog_db)
     .select("missionId")
-    .where({ summary: { runningRex: { $ne: null } } });
+    .where({ ...activeMissionFilter, summary: { runningRex: { $ne: null } } });
   return em.find(
     Doc_Listing_db,
     { missionId: { $in: runningMissions } },
     { fields: ["missionId", "automergeUrl"], orderBy: { missionId: "asc" } }
   );
+}
+
+/**
+ * Reads a mission's archive status from the catalog without loading its document. A mission
+ * without a catalog row counts as active, matching {@link getMissionSummaries}.
+ */
+export async function missionIsArchivedInCatalog(missionId: number): Promise<boolean> {
+  const row = await globalValues.orm.em
+    .fork()
+    .findOne(Mission_Catalog_db, { missionId }, { fields: ["summary"] });
+  return Boolean(row?.summary.archivedAt);
 }
 
 /**

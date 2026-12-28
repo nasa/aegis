@@ -31,6 +31,7 @@ import { useRepo } from "@automerge/automerge-repo-react-hooks";
 import { clientLogger } from "utils/logging/clientLogger";
 import { LoadingOverlay } from "components/interface/_global-elements";
 import { ArchivedMissionMessage } from "components/page/archivedMissionMessage";
+import { getClientSocket, reloadCurrentPage } from "utils/clientSocketHelpers";
 
 type RouteParams = {
   id: string;
@@ -64,7 +65,8 @@ const Main = (): JSX.Element => {
   }, deepEqual);
 
   const [missionPerms, setMissionPerms] = useState(null);
-  // Read from the mission catalog so an archived mission's document is never loaded
+  // Read from the mission catalog so an archived mission's document is never loaded, and set by
+  // the server's missionArchived event while the page is open
   const [isArchived, setIsArchived] = useState(false);
   const [storeIsPopulated, setStoreIsPopulated] = useState(false);
 
@@ -134,6 +136,31 @@ const Main = (): JSX.Element => {
     })();
   }, [automergeRepo, dispatch, intMissionId, missionPerms, isArchived, isVersionChecked]);
 
+  const isMissionArchived = isArchived || Boolean(partialMission?.archivedAt);
+
+  // The server sends archive events to tabs in the mission room, including a tab that rejoins
+  // after an archive. Reload on archive once the document has been loaded so the browser discards
+  // in-memory Automerge state; reload on unarchive when this tab is showing the archived screen.
+  useEffect(() => {
+    if (!intMissionId) return;
+    const socket = getClientSocket();
+    const handleMissionArchived = (archivedMissionId: number) => {
+      if (archivedMissionId !== intMissionId) return;
+      setIsArchived(true);
+      if (storeIsPopulated) reloadCurrentPage();
+    };
+    const handleMissionUnarchived = (unarchivedMissionId: number) => {
+      if (unarchivedMissionId !== intMissionId) return;
+      if (isMissionArchived) reloadCurrentPage();
+    };
+    socket.on("missionArchived", handleMissionArchived);
+    socket.on("missionUnarchived", handleMissionUnarchived);
+    return () => {
+      socket.off("missionArchived", handleMissionArchived);
+      socket.off("missionUnarchived", handleMissionUnarchived);
+    };
+  }, [intMissionId, storeIsPopulated, isMissionArchived]);
+
   useEffect(() => {
     // update session storage information. File requests read the mission id from here
     window.sessionStorage.setItem("missionId", intMissionId.toString());
@@ -181,7 +208,7 @@ const Main = (): JSX.Element => {
   }, [dispatch, storeIsPopulated, runningRexUuid, runningRexEvaUuid]);
 
   // Archived missions show only the message, without the dashboard header and background
-  if (missionPerms && (isArchived || partialMission?.archivedAt)) return <ArchivedMissionMessage />;
+  if (missionPerms && isMissionArchived) return <ArchivedMissionMessage />;
 
   return (
     <>

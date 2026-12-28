@@ -25,6 +25,10 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
     `/versionCheck` on mismatch, except when already on that page), `statusFromServer`, and the
     visitor messages below.
   - `NotificationBannerBar`: `bannersChanged` and manager `reconnect`.
+  - The mission page and dashboard: `missionArchived` and `missionUnarchived` (payload: mission id).
+    When `missionArchived` matches the page's mission, the page shows the archived message and
+    reloads the page if the document had been loaded so in-memory Automerge state is discarded. When
+    `missionUnarchived` matches and the page is showing the archived message, the page reloads.
   - Admin pages `serverSocketStatus`, `maestroV2`, `dustV1`: after `isLoggedIn()` confirms a super
     admin, call `joinInspectorRoom`, which sends `inspectorJoin` now (if connected) and on every
     reconnect, and sends `inspectorLeave` on cleanup. It reports `connected` only when the
@@ -53,6 +57,12 @@ path `/api/socket`. It is shared by every page and stays open across in-app navi
   only on `/mission/:id` and `/dashboard/:id`, and only once `missionPerms.missionId` matches the
   route's mission, so a visitor is never counted with another mission's permission.
 - The server re-sends a `visitorJoin` without resetting page, mission, or `connectedAt`.
+- After `visitorPageChange` joins a mission room, the server reads the mission's catalog row. If
+  the mission is archived, it sends `missionArchived` to that socket while keeping it in the room so
+  admin visitor presence still shows who is on the archived link and unarchiving can notify them.
+  Archiving sends `missionArchived` to everyone in the room; unarchiving sends `missionUnarchived`.
+  The same emit also goes to the `inspector` room, and the admin visitors page fetches
+  `GET /api/v1/missionCatalog` again on either event to update its "Archived" badges.
 
 ## HTTP server (`server/express/httpServer.ts`)
 

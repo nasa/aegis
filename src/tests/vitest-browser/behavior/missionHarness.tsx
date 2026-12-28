@@ -21,10 +21,37 @@ import { createReactHarness } from "../map/helpers/reactBrowserHarness";
 import missionSchema from "virtual:aegis-mission-schema";
 import { observeMissionMaps } from "./mapObserver";
 import { clearLoadedGrid } from "utils/mapping/grid";
+import type * as clientSocketHelpers from "utils/clientSocketHelpers";
 import "styles/globals.css";
 
 // Socket transport and REST are the boundary; hydration, selectors and mutations stay real.
 vi.mock("components/page/socketClient", () => ({ default: (): null => null }));
+
+/** Handlers that pages attach to the shared default-namespace socket, keyed by event name. */
+const serverSocketHandlers = vi.hoisted(() => new Map<string, Set<(...args: unknown[]) => void>>());
+/** Mock for `reloadCurrentPage`, exported below so browser tests can assert reloads without navigating. */
+const reloadCurrentPageMock = vi.hoisted(() => vi.fn());
+vi.mock("utils/clientSocketHelpers", async (importOriginal) => {
+  const fakeSocket = {
+    on: (event: string, handler: (...args: unknown[]) => void) => {
+      if (!serverSocketHandlers.has(event)) serverSocketHandlers.set(event, new Set());
+      serverSocketHandlers.get(event)!.add(handler);
+      return fakeSocket;
+    },
+    off: (event: string, handler: (...args: unknown[]) => void) => {
+      serverSocketHandlers.get(event)?.delete(handler);
+      return fakeSocket;
+    },
+  };
+  return {
+    ...(await importOriginal<typeof clientSocketHelpers>()),
+    getClientSocket: () => fakeSocket,
+    // Tests assert that login and logout reconnect the socket.
+    reconnectClientSocket: vi.fn(),
+    // Tests assert that live mission archive triggers a page reload without navigating the test runner.
+    reloadCurrentPage: reloadCurrentPageMock,
+  };
+});
 
 locators.extend({
   getBySelector(selector: string) {
@@ -32,13 +59,14 @@ locators.extend({
   },
 });
 
-export { expect } from "vitest";
+export { expect, reloadCurrentPageMock };
 
 export const test = base.extend<BrowserMissionFixtures>({
   page: async ({}, runFixture) => runFixture(page),
   scenario: "planning",
   requestHandlers: async ({}, runFixture) => runFixture({}),
   mission: async ({ scenario, requestHandlers }, runFixture) => {
+    reloadCurrentPageMock.mockClear();
     const repo = new Repo({ network: [] });
     const seed = buildBehavioralMission(
       1,
@@ -263,10 +291,14 @@ export const test = base.extend<BrowserMissionFixtures>({
           return fixture(nextId);
         },
         captureDownload,
+        emitServerSocketEvent: async (event, ...args) => {
+          for (const handler of serverSocketHandlers.get(event) ?? []) handler(...args);
+        },
       });
       await runFixture(fixture(1));
     } finally {
       unmount();
+      serverSocketHandlers.clear();
       stopObservingMaps();
       await repo.shutdown();
       resetStore();

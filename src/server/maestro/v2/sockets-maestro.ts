@@ -28,6 +28,7 @@ import type {
   MaestroVisitor,
 } from "./types/socketioMaestro";
 import type { MDAU } from "./types/mdau";
+import { missionIsArchivedInCatalog } from "server/automerge/missionCatalog";
 
 /**
  * Disconnects that were requested by the client or the server. Every other reason
@@ -132,9 +133,50 @@ export const setupMaestroNamespace = (
           maestroVisitor.socketId = socket.id;
           maestroVisitors.push(maestroVisitor);
 
+          // Checked after joining the room: an archive or unarchive that finishes first is in the
+          // catalog, and one that finishes later finds this visitor in the room.
+          let isArchived: boolean;
+          try {
+            isArchived = await missionIsArchivedInCatalog(missionId);
+          } catch (error) {
+            serverLogger.error(
+              {
+                logId: "socket-maestro-v2:missionJoin:failedToReadMissionArchiveStatusFromCatalog",
+                logValue: `missionJoin - could not read the archive status of mission ${missionId}`,
+              },
+              error instanceof Error ? error : new Error(String(error))
+            );
+            callback?.({
+              status: "error",
+              message: `Could not check whether mission ${missionId} is archived`,
+            });
+            socket.disconnect();
+            return;
+          }
+          const isStillJoined = (): boolean =>
+            globalValues.maestroV2.visitorData[missionId]?.some((v) => v.socketId === socket.id) ??
+            false;
+          // The socket may have disconnected or left the room during the lookup.
+          if (!isStillJoined()) return;
+
+          // The visitor stays in the room of an archived mission without loading its document, and
+          // unarchiving attaches the listener.
+          if (isArchived) {
+            globalValues.socketio
+              .to("inspector")
+              .emit("inspectorUpdate", globalValues.serverSocketStatus);
+            socket.emit("missionArchived", missionId);
+            callback?.({
+              status: "success",
+              message: `Joined mission ${missionId}. The mission is archived, so no data is sent until it is unarchived.`,
+            });
+            return;
+          }
+
           // Attach automerge listener for this mission if not already attached
           // The listener will be removed when the last maestro visitor for this mission disconnects
           await addMaestroDocListenerForMission(missionId);
+          if (!isStillJoined()) return;
 
           // Update the inspector room on the default namespace
           globalValues.socketio
@@ -230,6 +272,10 @@ export const setupMaestroNamespace = (
           return;
         }
         try {
+          if (await missionIsArchivedInCatalog(missionId)) {
+            callback({ status: "error", message: "Mission is archived" });
+            return;
+          }
           const data = await RequestContext.create(globalValues.orm.em, () =>
             buildAegisSliceForMaestro(missionId)
           );
