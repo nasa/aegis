@@ -26,7 +26,8 @@ test("catalog lists reflect mission and running execution edits without fetching
   });
   const updated = page.locator("tr").filter({ has: page.getByText(name, { exact: true }) });
   await expect(updated).toHaveCount(1);
-  await expect(updated.locator('[data-tooltip-content="View Dashboard"]')).toHaveCount(0);
+  await expect(updated.locator('[data-tooltip-content="View Dashboard"]')).toBeVisible();
+  await expect(updated.locator('svg[data-icon="person-walking-arrow-right"]')).toHaveCount(0);
   await expect(missionRow()).toHaveCount(0);
   await page.goto("/admin/missions");
   await expect(page.locator("tr").filter({ hasText: name })).toHaveCount(1);

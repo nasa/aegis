@@ -8,6 +8,7 @@ import { isLoggedIn } from "http-client/login";
 import { getMissionSummaryOrNull } from "http-client/mission";
 import { useNavigate } from "react-router";
 import Header from "components/interface/header";
+import MissionSummary from "components/interface/missionSummary";
 import { NavGutter } from "components/interface/side-controls";
 import { MissionDockviewLayout } from "components/interface/dockview/MissionDockviewLayout";
 import { MapMenuProvider } from "components/interface/map/MapMenuProvider";
@@ -315,6 +316,7 @@ const Main: React.FunctionComponent = () => {
               <div className={styles.header}>
                 <Header />
               </div>
+              <MissionSummary />
               {paneType?.fullScreen ? (
                 <div className={styles.body}>
                   <div className={styles.leftControl}>
@@ -326,10 +328,12 @@ const Main: React.FunctionComponent = () => {
                   </div>
                 </div>
               ) : (
-                <MapMenuProvider>
-                  {/* Context is shared by the map and its separate floating Dockview menu panel. */}
-                  <MissionDockviewLayout />
-                </MapMenuProvider>
+                <div className={styles.workspace}>
+                  <MapMenuProvider>
+                    {/* Context is shared by the map and its separate floating Dockview menu panel. */}
+                    <MissionDockviewLayout />
+                  </MapMenuProvider>
+                </div>
               )}
             </div>
           )}

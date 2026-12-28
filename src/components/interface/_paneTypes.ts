@@ -26,6 +26,7 @@ export const getPaneTypes = (actionSystemVersion = 1): PaneTypes => {
   const paneTypes: PaneTypes = {
     mission: {
       title: "Mission Configuration",
+      shortTitle: "Mission",
       leftPane: MissionConfig,
       rightPane: MissionConfigRight,
       color: "var(--mission)",
@@ -34,6 +35,7 @@ export const getPaneTypes = (actionSystemVersion = 1): PaneTypes => {
     },
     preset: {
       title: "Map Display Presets",
+      shortTitle: "Maps",
       leftPane: MapSelector,
       rightPane: MapSelectorRight,
       color: "var(--preset)",
@@ -42,6 +44,7 @@ export const getPaneTypes = (actionSystemVersion = 1): PaneTypes => {
     },
     poi: {
       title: "Points of Interest",
+      shortTitle: "POIs",
       leftPane: PoiEditor,
       rightPane: PoiEditorRight,
       color: "var(--poi)",
@@ -50,6 +53,7 @@ export const getPaneTypes = (actionSystemVersion = 1): PaneTypes => {
     },
     station: {
       title: "Stations",
+      shortTitle: "Stations",
       leftPane: StationEditor,
       rightPane: StationEditorRight,
       color: "var(--station)",
@@ -58,6 +62,7 @@ export const getPaneTypes = (actionSystemVersion = 1): PaneTypes => {
     },
     evas: {
       title: "EVAs",
+      shortTitle: "EVAs",
       leftPane: EvaPlanner,
       rightPane: EvaPlannerRight,
       color: "var(--eva)",
@@ -70,6 +75,7 @@ export const getPaneTypes = (actionSystemVersion = 1): PaneTypes => {
       ...paneTypes,
       stmViewer: {
         title: "STM Viewer",
+        shortTitle: "STM",
         leftPane: (): ReactNode => null,
         rightPane: StmViewerPage,
         color: "var(--stmViewer)",
@@ -82,6 +88,7 @@ export const getPaneTypes = (actionSystemVersion = 1): PaneTypes => {
       ...paneTypes,
       stmRules: {
         title: "STM Satisfaction Rules",
+        shortTitle: "STM",
         leftPane: (): ReactNode => null,
         rightPane: StmRulesPage,
         color: "var(--stmViewer)",
@@ -90,6 +97,7 @@ export const getPaneTypes = (actionSystemVersion = 1): PaneTypes => {
       },
       reports: {
         title: "Reports",
+        shortTitle: "Reports",
         leftPane: (): ReactNode => null,
         rightPane: ReportsPage,
         color: "var(--reports)",

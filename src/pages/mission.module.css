@@ -10,16 +10,23 @@
 .header {
   display: flex;
   justify-content: space-between;
-  height: 40px;
+  height: 44px;
   background-color: var(--grey1);
-  border-bottom: 2px solid black;
+  border-bottom: 1px solid var(--grey2);
   width: 100%;
+}
+
+.workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .body {
   display: flex;
   flex-direction: row;
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: hidden;
 }
 

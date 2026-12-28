@@ -100,29 +100,70 @@ async function expectPositionMarker(page: Page, uuid: string, point: AEGISPoint)
     .toEqual(projected(point).map((coordinate) => expect.closeTo(coordinate, 3)));
 }
 
+function editorMap() {
+  return window.__aegisMaps.find(
+    (entry) => entry.mode === "editor" && entry.map.getTargetElement()?.isConnected
+  ).map;
+}
+
+function placementPixel(coordinate: number[]): { x: number; y: number } {
+  const map = editorMap();
+  const [x, y] = map.getPixelFromCoordinate(coordinate);
+  const bounds = map.getTargetElement().getBoundingClientRect();
+  return { x: bounds.left + x, y: bounds.top + y };
+}
+
+function hitIsMapCanvas(pixel: { x: number; y: number }): boolean {
+  return !!document.elementFromPoint(pixel.x, pixel.y)?.closest(".ol-viewport canvas");
+}
+
+function clearMapPixel(): { x: number; y: number } | null {
+  const canvas = editorMap().getTargetElement().querySelector(".ol-viewport canvas");
+  if (!canvas) return null;
+  const bounds = canvas.getBoundingClientRect();
+  for (let y = bounds.top + 48; y < bounds.bottom - 48; y += 16) {
+    for (let x = bounds.left + 48; x < bounds.right - 48; x += 16) {
+      if (hitIsMapCanvas({ x, y })) return { x, y };
+    }
+  }
+  return null;
+}
+
+function panCoordinateToPixel(coordinate: number[], pixel: { x: number; y: number }): void {
+  const map = editorMap();
+  const bounds = map.getTargetElement().getBoundingClientRect();
+  const current = map.getPixelFromCoordinate(coordinate);
+  const center = map.getView().getCenter();
+  if (!current || !center) return;
+  const centerPixel = map.getPixelFromCoordinate(center);
+  if (!centerPixel) return;
+  map
+    .getView()
+    .setCenter(
+      map.getCoordinateFromPixel([
+        centerPixel[0] + (current[0] - (pixel.x - bounds.left)),
+        centerPixel[1] + (current[1] - (pixel.y - bounds.top)),
+      ])
+    );
+}
+
 async function placePosition(page: Page, point: AEGISPoint): Promise<void> {
   // Selecting an offscreen position can animate the view before editing starts.
-  await expect
-    .poll(() =>
-      (() =>
-        window.__aegisMaps
-          .find((entry) => entry.mode === "editor" && entry.map.getTargetElement()?.isConnected)
-          .map.getView()
-          .getAnimating())()
-    )
-    .toBe(false);
-  const pixel = await ((coordinate) => {
-    const map = window.__aegisMaps.find(
-      (entry) => entry.mode === "editor" && entry.map.getTargetElement()?.isConnected
-    ).map;
-    const [x, y] = map.getPixelFromCoordinate(coordinate);
-    const bounds = map.getTargetElement().getBoundingClientRect();
-    return { x: bounds.left + x, y: bounds.top + y };
-  })(projected(point));
-  const hitIsMap = await (({ x, y }) => {
-    return !!document.elementFromPoint(x, y)?.closest(".ol-viewport canvas");
-  })(pixel);
-  expect(hitIsMap, "The placement gesture must land on the map canvas, clear of menus").toBe(true);
+  await expect.poll(() => editorMap().getView().getAnimating()).toBe(false);
+  const coordinate = projected(point);
+  let pixel = placementPixel(coordinate);
+  // Keep the same lat/lng, but pan if a menu covers that map pixel.
+  if (!hitIsMapCanvas(pixel)) {
+    const clearPixel = clearMapPixel();
+    expect(clearPixel, "The map canvas must have a clickable area clear of menus").toBeTruthy();
+    panCoordinateToPixel(coordinate, clearPixel!);
+    await expect.poll(() => hitIsMapCanvas(placementPixel(coordinate))).toBe(true);
+    pixel = placementPixel(coordinate);
+  }
+  expect(
+    hitIsMapCanvas(pixel),
+    "The placement gesture must land on the map canvas, clear of menus"
+  ).toBe(true);
   await commands.mapPointer("click", pixel.x, pixel.y);
 }
 
