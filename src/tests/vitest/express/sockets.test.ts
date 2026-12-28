@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { globalValues } from "server/express/global";
-import { removeRevokedUsersFromInspectorRoom, setupSocketIO } from "server/express/sockets";
+import {
+  notifyMissionArchiveChange,
+  removeRevokedUsersFromInspectorRoom,
+  setupSocketIO,
+} from "server/express/sockets";
 import { serverLogger } from "utils/logging/serverLogger";
 
 vi.mock("utils/logging/serverLogger", () => ({
@@ -10,14 +14,14 @@ vi.mock("utils/logging/serverLogger", () => ({
 type Handler = (...args: unknown[]) => unknown;
 
 /** Every emit sent through io.to(room) or socket.to(room), in order */
-let roomEmits: { room: string; event: string; payload: unknown }[];
+let roomEmits: { room: string | string[]; event: string; payload: unknown }[];
 let connectionHandler: Handler;
 
 const fakeIo = {
   on: (event: string, handler: Handler) => {
     if (event === "connection") connectionHandler = handler;
   },
-  to: (room: string) => ({
+  to: (room: string | string[]) => ({
     emit: (event: string, payload: unknown) => roomEmits.push({ room, event, payload }),
   }),
 };
@@ -101,6 +105,20 @@ afterEach(() => {
   globalValues.socketInterval = null;
   globalValues.socketio = null;
   globalValues.serverSocketStatus.visitorsData.length = 0;
+});
+
+describe("notifyMissionArchiveChange", () => {
+  test.each([
+    [true, "missionArchived"],
+    [false, "missionUnarchived"],
+  ])(
+    "archived=%s sends %s to the mission room and the inspector room in one emit",
+    (archived, event) => {
+      notifyMissionArchiveChange(4, archived);
+
+      expect(roomEmits).toEqual([{ room: ["mission:4", "inspector"], event, payload: 4 }]);
+    }
+  );
 });
 
 describe("default namespace visitors", () => {

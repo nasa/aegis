@@ -10,6 +10,7 @@ import remove from "lodash/remove";
 import { RequestContext } from "@mikro-orm/postgresql";
 import type { DefaultEventsMap, Server } from "socket.io";
 import { globalValues } from "../../express/global";
+import { missionIsArchivedInCatalog } from "server/automerge/missionCatalog";
 import { dustTokenIsValid, emssTokenIsValid } from "utils/permissions";
 import {
   addDustDocListenerForMission,
@@ -83,6 +84,45 @@ export const setupDustNamespace = (
       dustVisitor.socketId = socket.id;
       dustVisitors.push(dustVisitor);
 
+      // Checked after joining the room: an archive or unarchive that finishes first is in the
+      // catalog, and one that finishes later finds this visitor in the room.
+      let isArchived: boolean;
+      try {
+        isArchived = await missionIsArchivedInCatalog(missionId);
+      } catch (error) {
+        serverLogger.error(
+          {
+            logId: "socket-dust-v1:missionJoin:failedToReadMissionArchiveStatusFromCatalog",
+            logValue: `missionJoin - could not read the archive status of mission ${missionId}`,
+          },
+          error instanceof Error ? error : new Error(String(error))
+        );
+        callback?.({
+          status: "error",
+          message: `Could not check whether mission ${missionId} is archived`,
+        });
+        socket.disconnect();
+        return;
+      }
+      const isStillJoined = (): boolean =>
+        globalValues.dustV1.visitorData[missionId]?.some((v) => v.socketId === socket.id) ?? false;
+      // The socket may have disconnected or left the room during the lookup.
+      if (!isStillJoined()) return;
+
+      // The visitor stays in the room of an archived mission without loading its document, and
+      // unarchiving attaches the listener.
+      if (isArchived) {
+        globalValues.socketio
+          .to("inspector")
+          .emit("inspectorUpdate", globalValues.serverSocketStatus);
+        socket.emit("missionArchived", missionId);
+        callback?.({
+          status: "success",
+          message: `Joined mission ${missionId}. The mission is archived, so no updates are sent until it is unarchived.`,
+        });
+        return;
+      }
+
       // Attach automerge listener for this mission if not already attached
       // The listener will be removed when the last dust visitor for this mission disconnects
       try {
@@ -109,6 +149,7 @@ export const setupDustNamespace = (
         });
         return;
       }
+      if (!isStillJoined()) return;
 
       // Update the inspector room on the default namespace
       globalValues.socketio
@@ -130,6 +171,10 @@ export const setupDustNamespace = (
       }
 
       try {
+        if (await missionIsArchivedInCatalog(missionId)) {
+          callback({ status: "error", message: "Mission is archived" });
+          return;
+        }
         const data = await RequestContext.create(globalValues.orm.em, () =>
           getEverythingForDust(missionId)
         );

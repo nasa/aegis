@@ -53,6 +53,13 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
+test("creates an active copy of an archived mission", async () => {
+  sourceHandle.doc.mockReturnValue({ id: 50, name: "Source mission", archivedAt: 123 });
+  await supertest(app).post("/missionDup").send({ missionId: 50, copyAssets: false }).expect(200);
+  expect(createMission).toHaveBeenCalledWith(expect.objectContaining({ archivedAt: null }));
+  expect(sourceHandle.doc().archivedAt).toBe(123);
+});
+
 test("sends progress and heartbeats while GIS copying is still running", async () => {
   let finishCopy: () => void;
   copyGISAssets.mockImplementationOnce(

@@ -9,6 +9,10 @@ export interface DustServerToClientEvents {
    * Only emitted to the room for the mission the REX belongs to.
    */
   posEntriesUpdate: (payload: DustPosEntriesUpdate) => void;
+  /** Sent to the mission's room when it is archived, and to a socket that joins an archived mission. No updates are sent until it is unarchived. */
+  missionArchived: (missionId: number) => void;
+  /** Sent to the mission's room when it is unarchived. Updates are sent again on the next document change. */
+  missionUnarchived: (missionId: number) => void;
 }
 
 /** A socket connected to the /dust/v1 namespace. */

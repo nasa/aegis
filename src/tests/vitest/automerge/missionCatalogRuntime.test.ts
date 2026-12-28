@@ -298,6 +298,22 @@ test.each(["user", "maestro", "dust", "rex"] as const)(
   }
 );
 
+test("an archived mission is evicted even when browser, Maestro and DUST visitors stay in its rooms or a REX was running", async () => {
+  const archived = addDocument("archived", 1);
+  vi.mocked(archived.doc).mockReturnValue({
+    ...archived.doc(),
+    archivedAt: Date.now(),
+    rexes: { active: { isRunning: true } as Rex },
+  });
+  globalValues.serverSocketStatus.visitorsData = [
+    { missionId: 1, socketId: "parked-tab" } as VisitorData,
+  ];
+  globalValues.maestroV2.visitorData[1] = [{ socketId: "parked-maestro" } as MaestroVisitorV2];
+  globalValues.dustV1.visitorData[1] = [{ socketId: "parked-dust" } as DustVisitorV1];
+  await runtime.refresh();
+  expect(repo.handles[archived.documentId]).toBeUndefined();
+});
+
 test("reconnecting restarts the grace period after the next departure", async () => {
   const handle = addDocument("first");
   await runtime.refresh();

@@ -68,6 +68,12 @@ intercepts the final download link, verifies exactly one download, and removes
 the temporary URL and anchor. Check export contents here, and retain a small
 Playwright layer for actual browser/filesystem download delivery.
 
+The shared default-namespace socket (`getClientSocket`) is replaced with a fake
+that only records the handlers pages attach. `mission.emitServerSocketEvent(event, ...args)`
+delivers a server event to those handlers (for example `missionArchived`). It
+does not exercise the Socket.IO transport or the server; keep that in node or
+Playwright tests.
+
 Map tests use provider commands for real pointer gestures. The command translates
 iframe coordinates, including Vitest's iframe scaling, into browser coordinates;
 it does not dispatch synthetic OpenLayers events.
