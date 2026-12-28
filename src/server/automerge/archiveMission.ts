@@ -2,10 +2,12 @@ import type { AutomergeUrl } from "@automerge/automerge-repo/slim";
 import { globalValues } from "server/express/global";
 import { getAutomergeDocListing } from "server/express/routes/docListing";
 import {
+  notifyMaestroArchiveChange,
   pauseMaestroForArchivedMission,
   resumeMaestroForUnarchivedMission,
 } from "server/maestro/v2/sockets-maestro-emitters";
 import {
+  notifyDustArchiveChange,
   pauseDustForArchivedMission,
   resumeDustForUnarchivedMission,
 } from "server/dust/v1/sockets-dust-emitters";
@@ -49,21 +51,29 @@ async function updateArchive(
     mission.archivedAt = archive ? Date.now() : null;
   });
   const document = handle.doc();
-  await refreshMissionCatalog(repo, handle);
-  // Socket joins read the catalog after joining their room, so notify the rooms only after the
-  // catalog is updated: a join either is in the room now or sees the updated catalog row.
-  // Visitors stay in their rooms so they can be told when the archive status changes again.
-  notifyMissionArchiveChange(missionId, archive);
-  if (!archive) {
-    await resumeMaestroForUnarchivedMission(missionId);
-    await resumeDustForUnarchivedMission(missionId);
-    return true;
+  if (archive) {
+    // Stop Maestro and DUST before the first await so neither reads or writes the archived
+    // document through its cached handle. This also cancels joins whose document lookups are
+    // still in flight.
+    pauseMaestroForArchivedMission(missionId);
+    pauseDustForArchivedMission(missionId);
   }
-
-  // Stop sending updates to Maestro and DUST. This also cancels joins whose document lookups are
-  // still in flight.
-  pauseMaestroForArchivedMission(missionId);
-  pauseDustForArchivedMission(missionId);
+  try {
+    await refreshMissionCatalog(repo, handle);
+  } finally {
+    // Socket joins read the catalog after joining their room, so notify the rooms only after the
+    // catalog is updated: a join either is in the room now or sees the updated catalog row.
+    // The document is the source of truth, so the rooms are notified even if the catalog write
+    // failed. Visitors stay in their rooms so they can be told when the archive status changes again.
+    notifyMissionArchiveChange(missionId, archive);
+    if (!archive) {
+      await resumeMaestroForUnarchivedMission(missionId);
+      await resumeDustForUnarchivedMission(missionId);
+    }
+    notifyMaestroArchiveChange(missionId, archive);
+    notifyDustArchiveChange(missionId, archive);
+  }
+  if (!archive) return true;
 
   await repo.flush([handle.documentId]);
   releaseRequest?.();

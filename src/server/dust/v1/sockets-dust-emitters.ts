@@ -281,19 +281,16 @@ export const cleanupDust = (missionId: number): void => {
 };
 
 /**
- * Stops sending updates for an archived mission and tells its room. DUST visitors stay in the
- * room so they can be told when it is unarchived.
+ * Stops sending updates for an archived mission and removes the cached doc handle. DUST visitors
+ * stay in the room so they can be told when it is unarchived.
  */
 export const pauseDustForArchivedMission = (missionId: number): void => {
   cleanupDust(missionId);
-  globalValues.dustV1.socketio
-    ?.to(getDustSocketRoomName(missionId))
-    .emit("missionArchived", missionId);
 };
 
 /**
- * Attaches the document listener for an unarchived mission that still has DUST visitors and tells
- * its room. Updates resume on the next document change.
+ * Attaches the document listener for an unarchived mission that still has DUST visitors. Updates
+ * resume on the next document change.
  */
 export const resumeDustForUnarchivedMission = async (missionId: number): Promise<void> => {
   if ((globalValues.dustV1.visitorData[missionId]?.length ?? 0) === 0) return;
@@ -311,7 +308,11 @@ export const resumeDustForUnarchivedMission = async (missionId: number): Promise
       error instanceof Error ? error : new Error(String(error))
     );
   }
+};
+
+/** Tells the mission's DUST room that the mission was archived or unarchived. */
+export const notifyDustArchiveChange = (missionId: number, archived: boolean): void => {
   globalValues.dustV1.socketio
     ?.to(getDustSocketRoomName(missionId))
-    .emit("missionUnarchived", missionId);
+    .emit(archived ? "missionArchived" : "missionUnarchived", missionId);
 };

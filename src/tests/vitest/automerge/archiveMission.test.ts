@@ -426,6 +426,98 @@ test("a failed catalog write still refuses sync from the archived document and r
   await expectSyncRefused(handle.url);
 });
 
+/** Joins a Maestro and a DUST socket to mission 42 and records their archive events. */
+async function joinExternalSockets() {
+  const events: string[] = [];
+  for (const namespace of ["/maestro/v2", "/dust/v1"]) {
+    const socket = await socketClient(namespace);
+    for (const event of ["missionArchived", "missionUnarchived"]) {
+      socket.on(event, () => events.push(`${namespace}:${event}`));
+    }
+    expect(
+      await socket.timeout(2_000).emitWithAck("missionJoin", 42, { name: "Test", connectedAt: 1 })
+    ).toMatchObject({ status: "success", message: "Joined mission 42" });
+  }
+  return events;
+}
+
+test("archiving removes the Maestro and DUST handles before the catalog write and notifies their rooms after it", async () => {
+  const externalEvents = await joinExternalSockets();
+  globalValues.maestroV2.evaSubscriptions.set(42, ["eva"]);
+  let finishSave: () => void;
+  vi.mocked(refreshMissionCatalog).mockImplementationOnce(async (_repo, missionHandle) => {
+    await new Promise<void>((resolve) => (finishSave = resolve));
+    mocks.catalogArchivedAt.set(missionHandle.doc().id, missionHandle.doc().archivedAt ?? 0);
+    return true;
+  });
+
+  const archiving = archiveMission(42, true);
+  await vi.waitFor(() => expect(finishSave).toBeTypeOf("function"));
+  // While the catalog write is in flight, sendMDAU and subscribeToEva find no handle to write to
+  expect(globalValues.maestroV2.docHandles.has(42)).toBe(false);
+  expect(globalValues.maestroV2.docListeners.has(42)).toBe(false);
+  expect(globalValues.maestroV2.evaSubscriptions.has(42)).toBe(false);
+  expect(globalValues.dustV1.docHandles.has(42)).toBe(false);
+  expect(globalValues.dustV1.docListeners.has(42)).toBe(false);
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(externalEvents).toEqual([]);
+
+  finishSave();
+  await archiving;
+  await vi.waitFor(() =>
+    expect([...externalEvents].sort()).toEqual([
+      "/dust/v1:missionArchived",
+      "/maestro/v2:missionArchived",
+    ])
+  );
+});
+
+test("a failed catalog write still pauses or resumes Maestro and DUST and notifies every room", async () => {
+  const externalEvents = await joinExternalSockets();
+  const browser = await socketClient();
+  const browserEvents: string[] = [];
+  browser.on("missionArchived", () => browserEvents.push("missionArchived"));
+  browser.on("missionUnarchived", () => browserEvents.push("missionUnarchived"));
+  browser.emit("visitorJoin", {
+    clientAppVersion: globalValues.appVersion,
+    connectedAt: Date.now(),
+  });
+  browser.emit("visitorPageChange", { page: "mission", missionId: 42, permission: "editor" });
+  await vi.waitFor(() =>
+    expect(io.of("/").adapter.rooms.get("mission:42")?.has(browser.id)).toBe(true)
+  );
+
+  vi.mocked(refreshMissionCatalog).mockRejectedValueOnce(new Error("Save failed"));
+  await expect(archiveMission(42, true)).rejects.toThrow("Save failed");
+  expect(handle.doc().archivedAt).toBeGreaterThan(0);
+  expect(globalValues.maestroV2.docHandles.has(42)).toBe(false);
+  expect(globalValues.maestroV2.docListeners.has(42)).toBe(false);
+  expect(globalValues.dustV1.docHandles.has(42)).toBe(false);
+  expect(globalValues.dustV1.docListeners.has(42)).toBe(false);
+  await vi.waitFor(() => {
+    expect(browserEvents).toEqual(["missionArchived"]);
+    expect([...externalEvents].sort()).toEqual([
+      "/dust/v1:missionArchived",
+      "/maestro/v2:missionArchived",
+    ]);
+  });
+
+  externalEvents.length = 0;
+  vi.mocked(refreshMissionCatalog).mockRejectedValueOnce(new Error("Save failed"));
+  await expect(archiveMission(42, false)).rejects.toThrow("Save failed");
+  expect(handle.doc().archivedAt).toBeNull();
+  expect(globalValues.maestroV2.docListeners.has(42)).toBe(true);
+  expect(globalValues.maestroV2.docHandles.get(42)).toBe(handle);
+  expect(globalValues.dustV1.docListeners.has(42)).toBe(true);
+  await vi.waitFor(() => {
+    expect(browserEvents).toEqual(["missionArchived", "missionUnarchived"]);
+    expect([...externalEvents].sort()).toEqual([
+      "/dust/v1:missionUnarchived",
+      "/maestro/v2:missionUnarchived",
+    ]);
+  });
+});
+
 test("overlapping unarchive and archive requests leave the saved mission disabled and unloaded", async () => {
   await archiveMission(42, true);
   let finishSave: () => void;

@@ -151,28 +151,30 @@ export const cleanupMaestro = (missionId: number): void => {
 };
 
 /**
- * Stops sending updates for an archived mission and tells its room. Maestro visitors stay in the
- * room so they can be told when it is unarchived. The mission's EVA subscriptions are cleared, so
- * Maestro subscribes to EVAs again after the unarchive.
+ * Stops sending updates for an archived mission and removes the cached doc handle, so
+ * `sendMDAU` cannot write to it. Maestro visitors stay in the room so they can be told when it is
+ * unarchived. The mission's EVA subscriptions are cleared, so Maestro subscribes to EVAs again
+ * after the unarchive.
  */
 export const pauseMaestroForArchivedMission = (missionId: number): void => {
   cleanupMaestro(missionId);
   globalValues.maestroV2.evaSubscriptions.delete(missionId);
-  globalValues.maestroV2.socketio
-    ?.to(getMaestroSocketRoomName(missionId))
-    .emit("missionArchived", missionId);
 };
 
 /**
- * Attaches the document listener for an unarchived mission that still has Maestro visitors and
- * tells its room. Updates resume on the next document change.
+ * Attaches the document listener for an unarchived mission that still has Maestro visitors.
+ * Updates resume on the next document change.
  */
 export const resumeMaestroForUnarchivedMission = async (missionId: number): Promise<void> => {
   if ((globalValues.maestroV2.visitorData[missionId]?.length ?? 0) === 0) return;
   await addMaestroDocListenerForMission(missionId);
+};
+
+/** Tells the mission's Maestro room that the mission was archived or unarchived. */
+export const notifyMaestroArchiveChange = (missionId: number, archived: boolean): void => {
   globalValues.maestroV2.socketio
     ?.to(getMaestroSocketRoomName(missionId))
-    .emit("missionUnarchived", missionId);
+    .emit(archived ? "missionArchived" : "missionUnarchived", missionId);
 };
 
 /**
