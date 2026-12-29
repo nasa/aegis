@@ -1,3 +1,4 @@
+import { TERRAIN_PROFILE_NO_DATA_ELEVATION_METERS as NO_DATA } from "utils/elevation";
 import { seedTerrainProfile, terrainProfiles } from "tests/vitest/fixtures/terrainProfiles";
 import {
   getCalcFieldsForPoi,
@@ -223,6 +224,33 @@ describe("Calculated fields", () => {
     expect(stationCalcField.totalUnassignedTime).toEqual(1);
     expect(stationCalcField.totalDwellTime).toEqual(10);
     expect(stationCalcField.actionCount).toEqual(3);
+  });
+
+  test("a ready profile can still contain gaps in its elevation coverage", () => {
+    const traverse = generateBlankTraverse({ pathSegmentDistances: [30] });
+    const station = generateBlankStation({ walkbackPathSegmentDistances: [30] });
+    seedTerrainProfile(traverse, [[100, 110, NO_DATA, 105, 98]]);
+    const entry = terrainProfiles[traverse.uuid];
+    const result = getCalcFieldsForTraverse({
+      terrainProfiles,
+      traverse,
+      missionTraverseRate: 3,
+      evaTraverseRate: null,
+      traverseActions: [],
+    });
+    expect(result.ascentDescent).toEqual({ totalMetersClimbed: 10, totalMetersDescended: 7 });
+    expect(result.ascentDescentAvailable).toBe(false);
+    expect(result.distanceMeters).toBe(30);
+
+    const walkback = getCalcFieldsForStation({
+      terrainProfiles: { [station.uuid]: entry },
+      station,
+      missionWalkbackRate: 3,
+      stationActions: [],
+    });
+    expect(walkback.walkbackAscentDescent).toEqual(result.ascentDescent);
+    expect(walkback.walkbackAscentDescentAvailable).toBe(false);
+    expect(entry.profile.elevationsMeters).toEqual([[100, 110, NO_DATA, 105, 98]]);
   });
 
   test("getCalculatedFieldsByTraverse", async () => {

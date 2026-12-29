@@ -1,3 +1,4 @@
+import { isKnownElevation } from "utils/elevation";
 import meanBy from "lodash/meanBy";
 import isEqual from "lodash/isEqual";
 import { formatLgrsFromLatLon, LGRS_DISPLAY_PRECISION_METERS } from "utils/lgrs/display";
@@ -498,6 +499,8 @@ export const calculateAscentAndDescent = (elevations: number[][]): TotalAscentDe
   for (const elevation of elevations) {
     // loop over all but the last element (note i < elevation.length - 1)
     for (let i = 0; i < elevation.length - 1; i++) {
+      // Count only observed edges. Never count a jump into, out of, or across a gap.
+      if (!isKnownElevation(elevation[i]) || !isKnownElevation(elevation[i + 1])) continue;
       const difference = elevation[i + 1] - elevation[i];
       if (difference > 0) {
         returnValue.totalMetersClimbed += difference;

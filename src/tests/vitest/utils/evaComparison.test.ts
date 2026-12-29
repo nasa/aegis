@@ -1,3 +1,4 @@
+import { TERRAIN_PROFILE_NO_DATA_ELEVATION_METERS as NO_DATA } from "utils/elevation";
 import { seedTerrainProfile, terrainProfiles } from "tests/vitest/fixtures/terrainProfiles";
 import {
   EVA_COMPARISON_METRIC_ROWS,
@@ -416,6 +417,21 @@ describe("computeComparisonColumnValues() — campaign columns", () => {
         ...campaign,
       },
     },
+  });
+
+  test.each([
+    [100, NO_DATA, 105],
+    [NO_DATA, NO_DATA, NO_DATA],
+  ])("missing elevations (%i, %i, %i) keep EVA and campaign totals unavailable", (a, b, c) => {
+    const { mission: base } = buildFixture();
+    const mission = withCampaign(base, { memberEvaUuids: ["eva1", "eva2"] });
+    seedTerrainProfile(mission.traverses.t1, [[a, b, c]]);
+    for (const column of [evaColumn, rexColumn, campaignPlannedColumn, campaignExecutedColumn]) {
+      const metrics = computeComparisonColumnValues({ terrainProfiles, mission, column });
+      expect(metrics.totalAscent).toBeNull();
+      expect(metrics.totalDescent).toBeNull();
+      expect(metrics.totalTraverseDistance).toBe(column === campaignPlannedColumn ? 800 : 300);
+    }
   });
 
   test("campaign terrain rows are unknown while any member's profile is unavailable", () => {

@@ -17,6 +17,7 @@ import {
   makeReadableActionDefinition,
   makeReadableMissionPriority,
 } from "utils/export";
+import { TERRAIN_PROFILE_NO_DATA_ELEVATION_METERS as NO_DATA } from "utils/elevation";
 import { getLgrsGridBearing } from "utils/lgrs/bearing";
 import { moonGridSystem } from "@bfeist/planetary-grid-reference/moon";
 import { getGridSystem } from "utils/lgrs/system";
@@ -288,6 +289,25 @@ describe("Export tests", () => {
     });
     expect(exportTraverse.calculatedFields).not.toHaveProperty("ascentDescentAvailable");
     expect(exportEva.calculatedFields).not.toHaveProperty("totalTraverseAscentDescentAvailable");
+
+    // Preserve the original profile but count only edges with two observed elevations.
+    const elevations = [[100, 110, NO_DATA, 105, 98]];
+    seedTerrainProfile(traverse, elevations);
+    const [partial] = makeExportEvas({
+      mission,
+      evas: [eva],
+      terrainProfiles,
+      missionGrid: undefined,
+    });
+    const leg = partial.sequenceReadable[0] as ExportTraverse;
+    expect(leg.pathSegmentElevations).toEqual(elevations);
+    expect(leg.calculatedFields.ascentDescent).toEqual({
+      totalMetersClimbed: 10,
+      totalMetersDescended: 7,
+    });
+    expect(partial.calculatedFields.totalTraverseAscentDescent).toEqual(
+      leg.calculatedFields.ascentDescent
+    );
   });
 
   describe("grid systems", () => {
