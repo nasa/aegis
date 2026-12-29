@@ -5,6 +5,7 @@ import {
 } from "utils/mapping/geoMath";
 import { moonGridSystem } from "@bfeist/planetary-grid-reference/moon";
 import { mergeEquipmentItems } from "store/storeUtils/store";
+import { hasCompleteElevations } from "utils/elevation";
 import { isNotNumber } from "utils/formatting";
 
 export const getCalcFieldsForPoi = (params: {
@@ -104,10 +105,6 @@ const getCalcFieldsForActions = (actions: Action[]): ActionsCalculatedFields => 
     totalEquipmentItems,
   };
 };
-
-/** Ascent/descent is only meaningful once the entity's terrain profile has loaded. */
-const isTerrainReady = (entry: TerrainProfileEntry | undefined): boolean =>
-  entry?.status === "ready" && !!entry.profile;
 
 const calcTraverseEffectiveRate = (
   traverse: Traverse,
@@ -238,7 +235,7 @@ export const getCalcFieldsForStation = (params: {
     walkbackMovementDurationMinutes: walkbackDurationMinutes,
     walkbackDistanceMeters,
     walkbackAscentDescent,
-    walkbackAscentDescentAvailable: isTerrainReady(walkbackTerrain),
+    walkbackAscentDescentAvailable: hasCompleteElevations(walkbackTerrain),
     totalEquipmentItems,
     totalMass,
   };
@@ -350,7 +347,7 @@ export const getCalcFieldsForTraverse = (params: {
     movementDurationMinutes: traverseDurationMins,
     distanceMeters,
     ascentDescent,
-    ascentDescentAvailable: isTerrainReady(terrain),
+    ascentDescentAvailable: hasCompleteElevations(terrain),
     bearings: pathSegmentBearings,
   };
 
