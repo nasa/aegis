@@ -68,7 +68,7 @@ export const getCalcFieldsForPoi = (params: {
 };
 
 /** Function to calculate all necessary fields for actions */
-const getCalcFieldsForActions = (actions: Action[]): ActionsCalculatedFields => {
+export const getCalcFieldsForActions = (actions: Action[]): ActionsCalculatedFields => {
   let totalActionTime = 0;
   let totalEv1Time = 0;
   let totalEv2Time = 0;

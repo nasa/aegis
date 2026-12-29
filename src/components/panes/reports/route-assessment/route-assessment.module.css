@@ -1,0 +1,71 @@
+.tabs {
+  flex-wrap: wrap;
+}
+.body {
+  overflow: auto;
+  padding: 4px 12px 12px 4px;
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+.body p {
+  margin: 6px 0;
+  line-height: 1.5;
+}
+.body summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+.plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  align-items: start;
+  gap: 10px;
+  margin-top: 10px;
+}
+.route {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--grey1);
+  border-radius: var(--panelRadius);
+  padding: 12px;
+}
+.route h3 {
+  margin: 0;
+  font-size: 1.1em;
+}
+.route dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px 6px;
+  margin: 12px 0;
+}
+.route dt {
+  color: var(--grey4);
+}
+.route dd {
+  margin: 3px 0 0;
+  font-weight: 600;
+}
+.route details {
+  overflow-x: auto;
+}
+.route table {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+}
+.route th,
+.route td {
+  text-align: right;
+  padding: 5px;
+  border-bottom: 1px solid var(--grey3);
+  white-space: nowrap;
+}
+.route th:first-child {
+  text-align: left;
+  white-space: normal;
+  min-width: 80px;
+}
+.warning {
+  color: var(--warning);
+}
