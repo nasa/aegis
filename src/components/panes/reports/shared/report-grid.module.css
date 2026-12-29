@@ -143,6 +143,12 @@
   cursor: pointer;
 }
 
+.columnVisibilityPanelButton:disabled,
+.columnVisibilityActions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .columnVisibilityList {
   min-height: 0;
   overflow-y: auto;

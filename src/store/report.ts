@@ -92,6 +92,14 @@ export const reportSlice = createSlice({
         ? [...new Set([...report.hiddenColumns, ...columnKeys])]
         : report.hiddenColumns.filter((key) => !columnKeys.includes(key));
     },
+    reportShowOnlyColumns: (
+      state,
+      action: { payload: { reportId: ColumnReportId; allKeys: string[]; visibleKeys: string[] } }
+    ) => {
+      const { reportId, allKeys, visibleKeys } = action.payload;
+      const visible = new Set(visibleKeys);
+      state[reportId].hiddenColumns = allKeys.filter((key) => !visible.has(key));
+    },
     reportToggleColumnExpansion: (
       state,
       action: { payload: { reportId: ColumnReportId; columnKey: string } }
@@ -189,6 +197,7 @@ export const {
   reportSetRexStatusFilter,
   reportToggleHiddenColumn,
   reportSetColumnsHidden,
+  reportShowOnlyColumns,
   reportToggleColumnExpansion,
   reportSetHoveredTopItem,
   reportSetHoveredLeftItem,

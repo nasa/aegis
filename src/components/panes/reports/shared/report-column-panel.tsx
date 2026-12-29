@@ -15,7 +15,7 @@ import {
   groupCoverageColumns,
 } from "utils/evaReportColumns";
 import { useAppDispatch } from "utils/useAppDispatch";
-import { reportSetColumnsHidden } from "store/report";
+import { reportSetColumnsHidden, reportShowOnlyColumns } from "store/report";
 import { useReportId } from "../reports-context";
 
 /** A checkbox that represents all, none, or part of a set of table columns. */
@@ -299,9 +299,9 @@ const ReportColumnPanel: FunctionComponent<{
                 onChange={(event) => setQuery(event.target.value)}
               />
               <div className={styles.columnVisibilityActions}>
-                <span>
+                <span role="status">
                   {search
-                    ? `${filteredGroups.length} matching groups`
+                    ? `${filteredGroups.length} matching group${filteredGroups.length === 1 ? "" : "s"}`
                     : "Select columns to display"}
                 </span>
                 <button
@@ -326,6 +326,24 @@ const ReportColumnPanel: FunctionComponent<{
                 >
                   {search ? "Hide matches" : "Hide all"}
                 </button>
+                {search && (
+                  <button
+                    type="button"
+                    disabled={!matchingKeys.length}
+                    title="Show matching groups and hide all other columns"
+                    onClick={() =>
+                      dispatch(
+                        reportShowOnlyColumns({
+                          reportId,
+                          allKeys: allColumns.map((column) => column.key),
+                          visibleKeys: matchingKeys,
+                        })
+                      )
+                    }
+                  >
+                    Only matches
+                  </button>
+                )}
               </div>
             </div>
             <div className={styles.columnVisibilityList}>
