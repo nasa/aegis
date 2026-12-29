@@ -78,8 +78,9 @@ export function hhmmssmmmFromSeconds(secondsParam: number): string {
  * Formats any minutes into hh:mm equivalent
  */
 export function hhmmFromMinutes(minutesParam: number): string {
-  const hours = Math.abs(Math.trunc(minutesParam / 60));
-  const minutes = Math.abs(Math.ceil(minutesParam)) % 60;
+  const totalMinutes = Math.abs(Math.ceil(minutesParam));
+  const hours = Math.trunc(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
   let timeStr = padZeros(hours, 2) + ":" + padZeros(minutes, 2);
   if (minutesParam < 0) {
     timeStr = "-" + timeStr;
@@ -91,8 +92,9 @@ export function hhmmFromMinutes(minutesParam: number): string {
  * Formats any minutes into h:mm equivalent
  */
 export function hmmFromMinutes(minutesParam: number): string {
-  const hours = Math.abs(Math.trunc(minutesParam / 60));
-  const minutes = Math.abs(Math.ceil(minutesParam)) % 60;
+  const totalMinutes = Math.abs(Math.ceil(minutesParam));
+  const hours = Math.trunc(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
   let timeStr = padZeros(hours, 1) + ":" + padZeros(minutes, 2);
   if (minutesParam < 0) {
     timeStr = "-" + timeStr;
