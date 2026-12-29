@@ -1,43 +1,80 @@
+# Temporary pipeline for registering the emss/solo-proving project runners on the AEGIS int and
+# prod hosts. Every job is manual. This branch is not meant to be merged.
+
 stages:
   - stageless
 
-default:
+# Prints the host's runner configuration with tokens, secrets and environment values redacted.
+.print-runner-config:
+  script:
+    - >-
+      sudo sed -E
+      -e 's/^([[:space:]]*[A-Za-z_]*([Tt]oken|[Ss]ecret|[Pp]ass|[Kk]ey)[A-Za-z_]*[[:space:]]*=).*/\1 "[redacted]"/'
+      -e 's/^([[:space:]]*environment[[:space:]]*=).*/\1 [redacted]/'
+      /etc/gitlab-runner/config.toml
+
+.runner-host-template:
+  stage: stageless
+  when: manual
   timeout: 10 minutes
-  # Default node image unless a job specifies its own.
-  # Declared here rather than in run-on-commits.gitlab-ci.yml so it applies to
-  # scheduled pipelines too (they do not include that file).
-  image: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/node:26.13.0-alpine"
+  variables:
+    GIT_STRATEGY: none
+  before_script:
+    # init sudo ability
+    - echo "${DEPLOY_SUDO_PASS}" | sudo -S touch /tmp/somefile
 
-variables:
-  HOME: "/tmp" # required for openshift for now
+.inspect-runner-template:
+  extends: .runner-host-template
+  script:
+    - sudo gitlab-runner --version
+    - systemctl status gitlab-runner --no-pager --lines=0 || true
+    - ps -o args= -C gitlab-runner || true
+    - !reference [.print-runner-config, script]
 
-# These includes do not define the order of the pipeline. That is determined by
-# the `needs` value for each job
-include:
-  - local: .gitlab/includes/runner-setup.yml
+# SOLO_PROVING_RUNNER_TOKEN is entered when the job is started; it is never stored in the repo.
+.register-runner-template:
+  extends: .runner-host-template
+  script:
+    - test -n "${SOLO_PROVING_RUNNER_TOKEN:-}" || { echo "Start this job with SOLO_PROVING_RUNNER_TOKEN set."; exit 1; }
+    # Registering the same token twice would add a second runner manager, so skip if it is already there.
+    - set -o pipefail
+    - >-
+      if sudo grep -qF "${SOLO_PROVING_RUNNER_TOKEN}" /etc/gitlab-runner/config.toml; then
+      echo "This runner is already registered on this host.";
+      else
+      sudo gitlab-runner register --non-interactive
+      --url https://eegitlab.fit.nasa.gov
+      --token "${SOLO_PROVING_RUNNER_TOKEN}"
+      --executor shell
+      --name "${SOLO_PROVING_RUNNER_NAME}"
+      2>&1 | sed -E 's/glrt-[A-Za-z0-9_.-]+/glrt-[redacted]/g';
+      fi
+    # The running service reloads config.toml on its own, so no restart is needed.
+    - !reference [.print-runner-config, script]
+    - sudo gitlab-runner verify 2>&1 | sed -E 's/glrt-[A-Za-z0-9_.-]+/glrt-[redacted]/g'
 
-  # Jobs that run on commits and scheduled pipelines.
-  #
-  # Scheduled pipelines are used to do regular reporting on things like vulnerabilities and test
-  # coverage. We don't want them to build packages and Docker images or do deploys
-  - local: .gitlab/run-on-schedule.gitlab-ci.yml
-    rules:
-      - if: $CI_PIPELINE_SOURCE == "schedule"
+inspect-runner:int:
+  extends: .inspect-runner-template
+  tags: ["emss-aegis-int"]
+  variables:
+    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_INT}
 
-  # Jobs that run on commits only, not scheduled pipelines
-  - local: .gitlab/run-on-commits.gitlab-ci.yml
-    rules:
-      - if: $CI_PIPELINE_SOURCE != "schedule"
+inspect-runner:prod:
+  extends: .inspect-runner-template
+  tags: ["emss-aegis-prod"]
+  variables:
+    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_PROD}
 
-  # Other jobs that we need for both types of pipelines
-  - local: .gitlab/includes/db-import.yml
-    rules:
-      - if: $SCHEDULE_TYPE != "audit" # exclude from audit scheduled pipelines
-  - local: .gitlab/includes/build-support.yml
-    rules:
-      - if: $SCHEDULE_TYPE != "audit" # exclude from audit scheduled pipelines
-  - project: "emss/gitlab-templates"
-    ref: 2.11.0
-    file:
-      # EMSS shared dev server helpers (carbon, iron, oxygen, tin, zinc, etc)
-      - "/jobs/emss-shared-dev.gitlab-ci.yml"
+register-solo-proving-runner:int:
+  extends: .register-runner-template
+  tags: ["emss-aegis-int"]
+  variables:
+    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_INT}
+    SOLO_PROVING_RUNNER_NAME: "solo-proving jsfitiaegis01"
+
+register-solo-proving-runner:prod:
+  extends: .register-runner-template
+  tags: ["emss-aegis-prod"]
+  variables:
+    DEPLOY_SUDO_PASS: ${DEPLOY_SUDO_PASS_PROD}
+    SOLO_PROVING_RUNNER_NAME: "solo-proving jsfitpaegis01"
