@@ -92,6 +92,11 @@ describe("Utilities Functions", () => {
 });
 
 describe("hhmmFromMinutes", () => {
+  it("carries rounded minutes into the next hour", () => {
+    expect(hhmmFromMinutes(59.5)).toEqual("01:00");
+    expect(hhmmFromMinutes(119.5)).toEqual("02:00");
+  });
+
   it("should format positive minutes into hh:mm", () => {
     expect(hhmmFromMinutes(90)).toEqual("01:30");
     expect(hhmmFromMinutes(120)).toEqual("02:00");
@@ -122,6 +127,11 @@ describe("hhmmFromMinutes", () => {
 });
 
 describe("hmmFromMinutes", () => {
+  it("carries rounded minutes into the next hour", () => {
+    expect(hmmFromMinutes(59.5)).toEqual("1:00");
+    expect(hmmFromMinutes(119.5)).toEqual("2:00");
+  });
+
   it("should format positive minutes into hh:mm", () => {
     expect(hmmFromMinutes(90)).toEqual("1:30");
     expect(hmmFromMinutes(120)).toEqual("2:00");
