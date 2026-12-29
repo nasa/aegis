@@ -11,6 +11,18 @@ function columnName(column: EvaReportColumn): string {
   return `${column.campaignUuid ? "Campaign" : "EVA"}: ${label}`;
 }
 
+// CSV readers can drop duplicate headers. Leave existing numbered labels untouched.
+function uniqueNames(names: string[]): string[] {
+  const reserved = new Set(names);
+  const counts = new Map<string, number>();
+  return names.map((name) => {
+    let count = (counts.get(name) ?? 0) + 1;
+    while (count > 1 && reserved.has(`${name} (${count})`)) count++;
+    counts.set(name, count);
+    return count === 1 ? name : `${name} (${count})`;
+  });
+}
+
 /** Export summary values only. In Diff mode, keep the raw totals alongside the deltas. */
 export function evaComparisonCsv({
   columns,
@@ -27,12 +39,15 @@ export function evaComparisonCsv({
 }): string {
   const baseline = baselineKey ? metricsByColumnKey[baselineKey] : undefined;
   const headers = ["Metric", "Unit"];
-  for (const column of columns) {
+  const names = columns.map((column) => {
     const name = columnName(column);
-    const isBaseline = column.key === baselineKey;
-    headers.push(quote(isBaseline ? `${name} (baseline)` : name));
-    if (diffMode && !isBaseline) headers.push(quote(`Δ vs baseline: ${name}`));
-  }
+    return column.key === baselineKey ? `${name} (baseline)` : name;
+  });
+  uniqueNames(names).forEach((name, index) => {
+    headers.push(quote(name));
+    if (diffMode && columns[index].key !== baselineKey)
+      headers.push(quote(`Δ vs baseline: ${name}`));
+  });
 
   const lines = [headers.join(",")];
   for (const row of EVA_COMPARISON_METRIC_ROWS) {
@@ -41,9 +56,13 @@ export function evaComparisonCsv({
     const base = baseline?.[row.id];
     for (const column of columns) {
       const value = metricsByColumnKey[column.key]?.[row.id];
-      cells.push(value == null ? "" : String(value));
+      cells.push(Number.isFinite(value) ? String(value) : "");
       if (diffMode && column.key !== baselineKey) {
-        cells.push(value == null || base == null ? "" : String(comparisonDelta(value, base)));
+        cells.push(
+          Number.isFinite(value) && Number.isFinite(base)
+            ? String(comparisonDelta(value, base))
+            : ""
+        );
       }
     }
     lines.push(cells.join(","));

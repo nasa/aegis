@@ -229,6 +229,45 @@ test.describe("Independent report metrics", () => {
     );
   });
   scopedTest(
+    "changes to inherited mission rates refresh the open comparison",
+    async ({ page, mission }) => {
+      await mission.change((doc) => {
+        doc.traverseRate = 3;
+        doc.evas[mission.ids.evaA].traverseRate = null;
+      });
+      await mission.open();
+      await comparison(page);
+      await page.getByText("Diff", { exact: true }).click();
+      const firstValue = (metric: string) => cells(page, metric).elements()[0]?.textContent.trim();
+      await expect.poll(() => firstValue("Total ascent")).toBe("15");
+      await expect.poll(() => firstValue("Traverse time")).toBe("12");
+      await expect.poll(() => firstValue("Worst-case station walkback duration")).toBe("6");
+
+      await mission.change((doc) => {
+        doc.traverseRate = 6;
+      });
+      await expect.poll(() => firstValue("Traverse time")).toBe("6");
+      await mission.change((doc) => {
+        doc.walkbackRate = 6;
+      });
+      await expect.poll(() => firstValue("Worst-case station walkback duration")).toBe("3");
+
+      const download = await mission.captureDownload(() =>
+        page.getByRole("button", { name: "Export totals CSV" }).click()
+      );
+      const rows = (await download.text()).split("\r\n");
+      // The CSV preserves unrounded movement times.
+      const expectMinutes = (label: string, expected: number[]) => {
+        const row = rows.find((line) => line.startsWith(`"${label}",min,`));
+        const values = row?.split(",").slice(2).map(Number);
+        expect(values).toEqual(expected.map((value) => expect.closeTo(value, 10)));
+      };
+      expectMinutes("Traverse time", [6, 6, 6, 12]);
+      expectMinutes("Worst-case station walkback duration", [3, 3, 3, 3]);
+    }
+  );
+
+  scopedTest(
     "equal travel totals have neutral cells and disappear from differences-only rows",
     async ({ page, mission }) => {
       await mission.change((doc) => {

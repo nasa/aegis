@@ -32,18 +32,63 @@ describe("EVA comparison CSV", () => {
     ]);
   });
 
+  it("keeps both default-named campaigns and their deltas distinct", () => {
+    const campaign: EvaReportColumn = {
+      ...plan,
+      key: "a",
+      kind: "campaignPlanned",
+      campaignUuid: "a",
+      groupKey: "campaign:a",
+      groupLabel: "(Campaign Name)",
+      label: "Planned set",
+    };
+    const csv = evaComparisonCsv({
+      columns: [
+        plan,
+        campaign,
+        { ...campaign, key: "b", campaignUuid: "b", groupKey: "campaign:b" },
+      ],
+      baselineKey: "plan",
+      visibleRowIds: ["stationCount"],
+      diffMode: true,
+      metricsByColumnKey: {
+        plan: { stationCount: 2 },
+        a: { stationCount: 3 },
+        b: { stationCount: 7 },
+      },
+    });
+    const name = "Campaign: (Campaign Name): Planned set";
+    expect(csv.split("\r\n")).toEqual([
+      `Metric,Unit,"EVA: Alpha (baseline)","${name}","Δ vs baseline: ${name}","${name} (2)","Δ vs baseline: ${name} (2)"`,
+      '"Station count",,2,3,1,7,5',
+      "",
+    ]);
+  });
+
+  it("reserves existing numbered names before disambiguating duplicates", () => {
+    const csv = evaComparisonCsv({
+      columns: [plan, { ...plan, key: "copy" }, { ...plan, key: "numbered", label: "Alpha (2)" }],
+      baselineKey: null,
+      visibleRowIds: [],
+      diffMode: false,
+      metricsByColumnKey: {},
+    });
+    expect(csv).toBe('Metric,Unit,"EVA: Alpha","EVA: Alpha (3)","EVA: Alpha (2)"\r\n');
+  });
+
   it("uses the comparison's floating point tolerance and leaves unavailable deltas blank", () => {
     const csv = evaComparisonCsv({
       columns: [plan, run],
       baselineKey: "plan",
-      visibleRowIds: ["totalTraverseTime", "totalAscent"],
+      visibleRowIds: ["totalTraverseTime", "totalAscent", "totalTraverseDistance"],
       diffMode: true,
       metricsByColumnKey: {
-        plan: { totalTraverseTime: 0.1 + 0.2, totalAscent: 10 },
-        run: { totalTraverseTime: 0.3, totalAscent: null },
+        plan: { totalTraverseTime: 0.1 + 0.2, totalAscent: 10, totalTraverseDistance: NaN },
+        run: { totalTraverseTime: 0.3, totalAscent: null, totalTraverseDistance: 300 },
       },
     });
     expect(csv).toContain('"Traverse time",min,0.30000000000000004,0.3,0\r\n');
+    expect(csv).toContain('"Total traverse distance",m,,300,\r\n');
     expect(csv).toContain('"Total ascent",m,10,,\r\n');
   });
 

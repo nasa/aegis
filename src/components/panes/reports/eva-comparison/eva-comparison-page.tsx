@@ -100,6 +100,8 @@ const EvaComparisonPage: FunctionComponent = () => {
       landerLocation: m?.landerLocation,
       planetRadius: getPlanetRadius(m),
       defaultEvaDuration: m?.defaultEvaDuration,
+      traverseRate: m?.traverseRate,
+      walkbackRate: m?.walkbackRate,
     }),
     shallowEqual
   );
