@@ -46,6 +46,8 @@ stages:
       --url https://eegitlab.fit.nasa.gov
       --token "${SOLO_PROVING_RUNNER_TOKEN}"
       --executor shell
+      --builds-dir /local/home/gitlab-runner/builds
+      --cache-dir /local/home/gitlab-runner/cache
       --name "${SOLO_PROVING_RUNNER_NAME}"
       2>&1 | sed -E 's/glrt-[A-Za-z0-9_.-]+/glrt-[redacted]/g';
       fi
