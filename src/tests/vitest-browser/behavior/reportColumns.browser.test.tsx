@@ -206,3 +206,40 @@ for (const title of ["EVA Comparison", "EVA STM Coverage"]) {
     expect(await mission.read()).toEqual(before);
   });
 }
+
+test("EVA Comparison downloads only visible totals with optional baseline deltas", async ({
+  page,
+  mission,
+}) => {
+  await mission.change((doc) => {
+    doc.actionSystemVersion = 2;
+    doc.actionDefinitions = { verbs: {}, nouns: {}, adjectives: {} };
+  });
+  const before = await mission.read();
+  await mission.open();
+  await report(page, "EVA Comparison");
+  const button = page.getByRole("button", { name: "Export totals CSV" });
+  const panel = await selector(page);
+  await panel.getByRole("button", { name: "Hide all" }).click();
+  await expect.element(button).toBeDisabled();
+  await setChecked(panel.getByLabelText("Show Survey Alpha", { exact: true }), true);
+  await panel.getByRole("button", { name: "Close column selector" }).click();
+  await page.getByRole("button", { name: headers[0], exact: true }).click();
+  const diff = await mission.captureDownload(() => button.click());
+  const diffRows = (await diff.text()).split("\r\n");
+  expect(diffRows).toContain('"Station count",,4,4,0');
+  expect(diffRows[0]).toContain('"Δ vs baseline: REX: Stopped Alpha (Survey Alpha)"');
+  await page.getByText("Diff", { exact: true }).click();
+  const totals = await mission.captureDownload(() => button.click());
+  expect(totals.filename).toBe("eva-comparison.csv");
+  const totalRows = (await totals.text()).split("\r\n");
+  expect(totalRows).toContain('"Station count",,4,4');
+  expect(totalRows[0]).toBe(
+    'Metric,Unit,"EVA: Survey Alpha (baseline)","REX: Stopped Alpha (Survey Alpha)"'
+  );
+  await page.getByText("Differences only", { exact: true }).click();
+  const changes = await mission.captureDownload(() => button.click());
+  expect(await changes.text()).not.toContain('"Station count"');
+  expect(await changes.text()).toContain('"Actions complete"');
+  expect(await mission.read()).toEqual(before);
+});

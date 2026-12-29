@@ -1,3 +1,4 @@
+import { evaComparisonCsv } from "utils/evaComparisonCsv";
 import { getPlanetRadius } from "utils/planets";
 import type { CSSProperties, FunctionComponent } from "react";
 import { useEffect, useMemo } from "react";
@@ -106,6 +107,7 @@ const EvaComparisonPage: FunctionComponent = () => {
     (state) => state.report[REPORT_ID].hiddenColumns,
     shallowEqual
   );
+  const diffMode = useAppSelector((state) => state.report[REPORT_ID].diffMode, refEqual);
   const differencesOnly = useAppSelector(
     (state) => state.report[REPORT_ID].differencesOnly,
     refEqual
@@ -243,12 +245,38 @@ const EvaComparisonPage: FunctionComponent = () => {
 
   if (!mission) return null;
 
+  const exportTotals = () => {
+    const csv = evaComparisonCsv({
+      columns: displayedColumns,
+      metricsByColumnKey,
+      baselineKey,
+      visibleRowIds,
+      diffMode,
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    link.download = "eva-comparison.csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+
   return (
     <ReportIdProvider value={REPORT_ID}>
       <ReportControls
         allColumns={allColumns}
         baselineKey={baselineKey}
         showRexFilter={false}
+        extraControls={
+          <button
+            type="button"
+            className={styles.columnVisibilityPanelButton}
+            disabled={!displayedColumns.length || visibleRowIds?.length === 0}
+            title="Download visible totals and units. Diff mode also includes differences from the baseline."
+            onClick={exportTotals}
+          >
+            Export totals CSV
+          </button>
+        }
         differencesOnlyToolTip="Only show metric rows and columns that differ from the baseline"
       />
       <div className={styles.coverageBody}>
